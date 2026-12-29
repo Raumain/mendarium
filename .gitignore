@@ -1,0 +1,12 @@
+# Outillage local de l'orchestrateur (non versionné, supprimable une fois l'app livrée)
+tools/
+.orchestrator/
+
+# Dépendances et artefacts
+node_modules/
+dist/
+coverage/
+.env
+.env.*
+*.log
+.DS_Store
