@@ -1,6 +1,6 @@
 # Review: alimenter un journal public et une frise chronologique
 
-- Rounds: 4
+- Rounds: 5
 - Started: 2026-12-30
 
 ## Round 1 · r-7f3a
@@ -106,3 +106,28 @@
 - `apps/server/src/rooms/manager.ts:397-419` : `disconnectPlayer` ne réévalue pas l'armement du décompte. Reproduit sur le head e39472a (script Docker : 2 joueurs, `player-1` verrouille un couple inexact, `player-2` se déconnecte → `phase=investigation`, `connected=1`, `allConnectedLocked=true`, `countdown=null`, `timers=0`) : tous les joueurs connectés restants ont verrouillé mais aucun décompte n'est annoncé et la révélation ne démarre jamais (ni sur `resumePlayer`, y compris d'un joueur déjà verrouillé) avant la 20e manche ou un couple exact. Contredit la story (« Quand tous les joueurs connectés ont verrouillé, un compte à rebours… ») et le PRD 161 (« on n'attend jamais un téléphone mort »). → Dans `disconnectPlayer`, si `accusationCountdown === null` et que les joueurs encore connectés (≥ 1) ont tous un verrou, armer le décompte (`endsAt = now() + 60_000`, timer 60 000 ms) sans toucher un décompte déjà actif ; ajouter tests manager + WS — 🟡 major, backend
 - `apps/web/src/ws/client.ts:27-32` : le parser accepte `state.accusationCountdown === undefined`, alors que `PublicState` le déclare requis et que `HostAccusationCountdown` (`apps/web/src/routes/host.tsx:318`, `apps/web/src/host-view.ts:223`) ne gère que `null` : un `state` sans le champ passe le parse puis `formatHostAccusationCountdown` lit `countdown.endsAt` sur `undefined` (TypeError). Aucun test `parseServerMessage` ne couvre le champ. → Rejeter `undefined` (ou normaliser à `null`) et tester `parseServerMessage` avec `accusationCountdown` présent, `null` et absent — 🟢 minor, code-health
 - `apps/web/src/routes/host.tsx:318-328` : l'effet du tick ignore `nowProp` et fait `setNow(Date.now())` à chaque changement de `countdown`, devenant non déterministe dans un environnement DOM même quand `now` est injecté (et redémarre l'intervalle à chaque `state` reçu, l'objet étant reconstruit au parsing JSON) ; l'horloge injectée de `HostAccusationCountdown` s'arrête au montage SSR. → Utiliser `nowProp` quand il est fourni dans l'effet/intervalle (ou un ticker injectable) — 🟢 minor, frontend
+
+## Round 5 · r-a41d
+
+- Date: 2026-12-30
+- By: Raumain
+- Diff: `main...HEAD`
+- Axes: code, functional, relevancy
+- Verdict: approve
+- Score: 8/8 met, 0 unmet, 1 unverified at runtime, 0 out of the diff
+
+### Criteria
+
+- [x] (phase-1.1) `PublicState` expose `accusationCountdown` typé et la constante 60 s ; le client WS parse un `state` qui le porte — `packages/protocol/src/index.ts:172-177,214`, `apps/web/src/ws/client.ts:18-30,38-42` (`state` sans champ ou mal formé → `null`), `apps/web/test/ws-client.test.ts:34-82` ; rejeu Docker ciblé : 5 pass.
+- [x] (phase-1.2) Le manager arme le décompte au dernier verrou connecté, l'expire vers reveal avec abstentions, l'annule sur couple exact ou reveal forcé — `apps/server/src/rooms/manager.ts:537-619` (`lockAccusation` → `startAccusationCountdownIfReady`), `manager.ts:637-654` (`expireCountdown` → reveal + `buildAccusationRecords` + listener), `manager.ts:763-770` (annulation sur reveal de manche), `manager.ts:575-591` (couple exact → reveal + `cancelCountdown`), `apps/server/src/privacy/filter.ts:253` ; `apps/server/test/accusation-countdown.test.ts` (11 tests) rejoués via Docker : 11 pass ; script Docker : lobby → déconnexion n'arme rien (`countdown=null`, `timers=0`).
+- [x] (phase-1.3) L'hôte affiche « Révélation dans N s » quand le décompte est actif et rien sinon ; l'expiration diffuse `state` et `reveal` — `apps/web/src/host-view.ts:219-228`, `apps/web/src/routes/host.tsx:313-345,834`, `apps/server/src/ws.ts:126-146` (listener → `broadcastRoomUpdate`), `apps/server/src/ws.ts:255-260` (broadcast `state`/`reveal`), `apps/server/src/privacy/filter.ts:295-341` ; record gate f371c7e : `host-countdown.test.ts` (2) et `accusation-countdown-ws.test.ts` (3) pass, rejeu Docker : 5 pass.
+- [x] (phase-1.4) Les tests serveur (manager + WS) et le test de rendu hôte passent ; le gate Docker reste vert — record sur f371c7e : `docker compose build gate && docker compose run --rm gate bun run gate` → vert, biome/tsc/knip/depcruise OK, 357 pass / 0 fail ; rejeu ciblé Docker (4 fichiers) : 21 pass / 0 fail, 189 expect().
+- [x] (phase-2.1) La déconnexion d'un joueur non verrouillé arme le décompte quand les connectés restants ont tous verrouillé ; la reconnexion d'un joueur verrouillé l'arme aussi ; un décompte actif n'est ni réarmé ni annulé — `apps/server/src/rooms/manager.ts:598-619` (`startAccusationCountdownIfReady` : garde `phase === "investigation"`, `accusationCountdown === null`, `connectedPlayers.length > 0`, tous verrouillés ; arme seul), appelé dans `resumePlayer` (`manager.ts:362`), `disconnectPlayer` (`manager.ts:418`), `lockAccusation` (`manager.ts:593`) ; `apps/server/test/accusation-countdown.test.ts:328-445` (3 nouveaux tests : déconnexion + abstention, reconnexion, stabilité d'un décompte actif) et `apps/server/test/accusation-countdown-ws.test.ts:326-389` (déconnexion → `state` hôte avec décompte → expiry `state` reveal + `reveal` abstention) ; rejeu Docker : 14 pass ; script Docker : déconnexion en lobby n'arme pas, reconnexion/déconnexion après reveal ne réarment pas (`timers=1`), un décompte actif conserve `endsAt` et son timer (`cleared=false`).
+- [x] (phase-2.2) `parseServerMessage` accepte un `state` avec décompte valide ou `null` et rejette absent ou mal formé — `apps/web/src/ws/client.ts:18-30,38-42` (`null` ou `{ endsAt: number fini, durationSeconds: number fini > 0 }`, sinon `null`), `apps/web/test/ws-client.test.ts:34-82` (valide, `null`, absent, `durationSeconds: 0`, `endsAt` string, string) ; rejeu Docker : pass.
+- [x] (phase-2.3) `HostAccusationCountdown` utilise `now` fourni sans tick, ne redémarre pas l'intervalle à chaque `state` et garde le rendu SSR — `apps/web/src/routes/host.tsx:313-333` (`now = nowProp ?? tickNow`, effet court-circuité si `nowProp !== undefined || !hasCountdown`, deps `[nowProp, hasCountdown]`), `apps/web/test/host-countdown.test.ts:52-65` (SSR inchangé) ; rejeu Docker : 2 pass.
+- [x] (phase-2.4) Les tests manager, WS et client WS passent ; le gate Docker complet reste vert — record sur f371c7e : 357 pass / 0 fail, gate vert ; rejeu Docker ciblé : 21 pass / 0 fail, 189 expect().
+- Unverified at runtime: Comportement DOM du tick (`HostAccusationCountdown` : pas d'intervalle démarré quand `now` est fourni, décrément 1 s quand `now` est absent) — un run navigateur montrerait le bandeau se décrémenter chaque seconde sans redémarrage à chaque `state` et figé sur `now` fourni ; seul le rendu SSR est exécuté.
+
+### Findings
+
+Aucun finding actionnable : les 3 findings du Round 4 sont résolus (finding 1 : `manager.ts:598-619` + appels `manager.ts:362,418,593` + tests ; finding 2 : `client.ts:18-30,41` + tests ; finding 3 : `host.tsx:313-333`).
