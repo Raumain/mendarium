@@ -33,7 +33,8 @@ export function findSecretDiscovery(input: SecretDiscoveryInput): SecretDiscover
   const canDiscover =
     (evidence.role === "secret_proof" &&
       evidence.action.target.type === "suspect" &&
-      evidence.action.target.question === "confront") ||
+      evidence.action.target.question === "confront" &&
+      evidence.action.target.suspectId === evidence.secretOf) ||
     (evidence.role === "analysis" && evidence.action.family === "Analyse");
   if (!canDiscover) {
     return null;

@@ -307,7 +307,10 @@ export function resolveRoundTurn(
     if (actorLocation !== resolution.resolved.locationId) {
       return { ok: false, code: "TARGET_NOT_HERE", state };
     }
-    if (interrogation?.question === "confronte_a_piece" && actionEvidence === undefined) {
+    if (
+      interrogation?.question === "confronte_a_piece" &&
+      (actionEvidence === undefined || actionEvidence.requires.length === 0)
+    ) {
       return { ok: false, code: "TARGET_LOCKED", state };
     }
     if (actionEvidence !== undefined && actionEvidence.requires.length > 0) {
