@@ -17,6 +17,11 @@
     "apps/server": {
       "name": "@enquete/server",
       "version": "0.0.0",
+      "dependencies": {
+        "@enquete/content": "workspace:*",
+        "@enquete/engine": "workspace:*",
+        "@enquete/protocol": "workspace:*",
+      },
     },
     "apps/web": {
       "name": "@enquete/web",
