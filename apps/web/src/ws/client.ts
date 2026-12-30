@@ -35,7 +35,12 @@ function isServerMessage(value: unknown): value is ServerMessage {
     case "state":
       return isRecord(value.state) && typeof value.state.roomCode === "string";
     case "private_reading":
-      return isRecord(value.reading) && typeof value.reading.text === "string";
+      return (
+        isRecord(value.reading) &&
+        typeof value.reading.id === "string" &&
+        typeof value.reading.actorId === "string" &&
+        typeof value.reading.text === "string"
+      );
     case "secret_revealed":
       return (
         typeof value.suspectId === "string" &&

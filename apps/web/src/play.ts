@@ -1,5 +1,15 @@
-import type { JoinRoomMessage, ResumePlayerMessage } from "@enquete/protocol";
+import type { JoinRoomMessage, PrivateReading, ResumePlayerMessage } from "@enquete/protocol";
 import { normalizeRoomCode, type PlayerSession } from "./session";
+
+export function addPrivateReading(
+  readings: readonly PrivateReading[],
+  reading: PrivateReading,
+): readonly PrivateReading[] {
+  if (readings.some((existing) => existing.id === reading.id)) {
+    return readings;
+  }
+  return [...readings, reading];
+}
 
 export function buildJoinRoomMessage(code: string): JoinRoomMessage {
   return { type: "join_room", roomCode: normalizeRoomCode(code) };

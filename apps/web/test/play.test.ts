@@ -1,7 +1,12 @@
 import { expect, test } from "bun:test";
-import { ERROR_MESSAGES } from "@enquete/protocol";
+import { ERROR_MESSAGES, type PrivateReading } from "@enquete/protocol";
 import { errorText } from "../src/new-game";
-import { buildJoinRoomMessage, buildResumePlayerMessage, canSubmitJoinCode } from "../src/play";
+import {
+  addPrivateReading,
+  buildJoinRoomMessage,
+  buildResumePlayerMessage,
+  canSubmitJoinCode,
+} from "../src/play";
 import {
   clearPlayerSession,
   loadPlayerSession,
@@ -81,4 +86,42 @@ test("errorText fournit les textes français de code inconnu et de jeton joueur 
   expect(errorText("ROOM_NOT_FOUND")).toBe("Partie introuvable — vérifie le code");
   expect(errorText("ROOM_NOT_FOUND", "Message serveur")).toBe("Message serveur");
   expect(errorText("INVALID_PLAYER_TOKEN")).toBe(ERROR_MESSAGES.INVALID_PLAYER_TOKEN);
+});
+
+test("addPrivateReading ajoute les lectures dans l'ordre sans muter le tableau reçu", () => {
+  const first: PrivateReading = { id: "reading-1", actorId: "player-1", text: "Première lecture." };
+  const second: PrivateReading = {
+    id: "reading-2",
+    actorId: "player-1",
+    text: "Deuxième lecture.",
+  };
+  const initial: readonly PrivateReading[] = [];
+
+  const afterFirst = addPrivateReading(initial, first);
+  expect(afterFirst).toEqual([first]);
+  expect(initial).toEqual([]);
+
+  const afterSecond = addPrivateReading(afterFirst, second);
+  expect(afterSecond).toEqual([first, second]);
+  expect(afterFirst).toEqual([first]);
+  expect(afterSecond).not.toBe(afterFirst);
+});
+
+test("addPrivateReading déduplique par id lors du rejeu de reconnexion", () => {
+  const first: PrivateReading = { id: "reading-1", actorId: "player-1", text: "Première lecture." };
+  const second: PrivateReading = {
+    id: "reading-2",
+    actorId: "player-1",
+    text: "Deuxième lecture.",
+  };
+  const existing: readonly PrivateReading[] = [first, second];
+
+  const replay = addPrivateReading(existing, { ...first });
+  expect(replay).toBe(existing);
+  expect(replay).toEqual([first, second]);
+
+  const onlyFirst: readonly PrivateReading[] = [first];
+  const replayFirstOnly = addPrivateReading(onlyFirst, { ...first });
+  expect(replayFirstOnly).toBe(onlyFirst);
+  expect(replayFirstOnly).toEqual([first]);
 });

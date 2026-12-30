@@ -1,7 +1,12 @@
-import type { PublicState } from "@enquete/protocol";
+import type { PrivateReading, PublicState } from "@enquete/protocol";
 import { type FormEvent, useEffect, useRef, useState } from "react";
 import { errorText } from "../new-game";
-import { buildJoinRoomMessage, buildResumePlayerMessage, canSubmitJoinCode } from "../play";
+import {
+  addPrivateReading,
+  buildJoinRoomMessage,
+  buildResumePlayerMessage,
+  canSubmitJoinCode,
+} from "../play";
 import {
   clearPlayerSession,
   loadPlayerSession,
@@ -17,6 +22,7 @@ export function PlayPage() {
   );
   const [codeInput, setCodeInput] = useState("");
   const [state, setState] = useState<PublicState | null>(null);
+  const [readings, setReadings] = useState<readonly PrivateReading[]>([]);
   const [error, setError] = useState<string | null>(null);
   const [joining, setJoining] = useState(false);
   const [connected, setConnected] = useState(false);
@@ -51,6 +57,8 @@ export function PlayPage() {
           setState(message.state);
           setError(null);
           setJoining(false);
+        } else if (message.type === "private_reading") {
+          setReadings((current) => addPrivateReading(current, message.reading));
         } else if (message.type === "player_joined") {
           const next: PlayerSession = {
             roomCode: message.roomCode,
@@ -58,6 +66,7 @@ export function PlayPage() {
           };
           savePlayerSession(browserStorage(), next);
           setSession(next);
+          setReadings([]);
           setError(null);
           setJoining(false);
         } else if (message.type === "player_resumed") {
@@ -69,6 +78,7 @@ export function PlayPage() {
             clearPlayerSession(browserStorage());
             setSession(null);
             setState(null);
+            setReadings([]);
           }
           setError(errorText(message.code, message.message));
         }
@@ -122,7 +132,36 @@ export function PlayPage() {
               <dt>Joueurs connectés</dt>
               <dd>{state.connectedPlayers}</dd>
             </dl>
-            {state.phase === "lobby" ? <p>En attente du lancement de l'enquête…</p> : null}
+            {state.phase === "lobby" ? (
+              <p>En attente du lancement de l'enquête…</p>
+            ) : (
+              <div className="phone-sections">
+                <section className="phone-section">
+                  <h2>Dossier de preuves</h2>
+                  {readings.length === 0 ? (
+                    <p>Aucune lecture privée pour l'instant.</p>
+                  ) : (
+                    <ul className="evidence-list">
+                      {readings.map((reading) => (
+                        <li key={reading.id}>{reading.text}</li>
+                      ))}
+                    </ul>
+                  )}
+                </section>
+                <section className="phone-section">
+                  <h2>Carnet</h2>
+                  {readings.length === 0 ? (
+                    <p>Aucune lecture privée pour l'instant.</p>
+                  ) : (
+                    <ol className="notebook-list">
+                      {readings.map((reading) => (
+                        <li key={reading.id}>{reading.text}</li>
+                      ))}
+                    </ol>
+                  )}
+                </section>
+              </div>
+            )}
           </>
         ) : session !== null ? (
           <p>Connexion à la partie {session.roomCode}…</p>
