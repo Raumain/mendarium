@@ -198,6 +198,21 @@ export interface RevealTimelineEntry {
   readonly locations: readonly string[];
 }
 
+export type RevealEvidenceRole =
+  "key" | "raw_object" | "analysis" | "contradiction" | "secret_proof" | "mobile_proof";
+
+export interface RevealDecisiveEvidence {
+  readonly id: string;
+  readonly role: RevealEvidenceRole;
+  readonly suspectId: string;
+  readonly text: string;
+}
+
+export interface RevealPlayerPath {
+  readonly playerId: string;
+  readonly locations: readonly string[];
+}
+
 export type RevealAccusation =
   | {
       readonly playerId: string;
@@ -216,6 +231,8 @@ export interface RevealPayload {
   readonly method: string;
   readonly crimeLocationId: string;
   readonly timeline: readonly RevealTimelineEntry[];
+  readonly decisiveEvidence: readonly RevealDecisiveEvidence[];
+  readonly playerPaths: readonly RevealPlayerPath[];
   readonly accusations: readonly RevealAccusation[];
   readonly resolved: boolean;
   /** Élégance du score coopératif : manches restantes à la révélation. */

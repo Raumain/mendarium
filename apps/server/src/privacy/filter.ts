@@ -19,8 +19,10 @@ import {
   type PublicSuspect,
   type PublicTurns,
   type RevealAccusation,
+  type RevealDecisiveEvidence,
   type RevealMessage,
   type RevealPayload,
+  type RevealPlayerPath,
   type RevealTimelineEntry,
   SECRET_REVEALED,
   type SecretRevealedMessage,
@@ -56,6 +58,8 @@ export interface RoomPrivacyState {
     Record<string, { readonly suspectId: string; readonly mobileId: string }>
   >;
   readonly accusations?: readonly RevealAccusation[];
+  /** Chemin parcouru par l'avatar de chaque joueur, du lieu de départ jusqu'à sa position. */
+  readonly playerPaths?: Readonly<Record<string, readonly string[]>>;
 }
 
 export function publicStateFor(room: RoomPrivacyState): PublicState {
@@ -153,6 +157,21 @@ export function revealFor(room: RoomPrivacyState): RevealPayload {
     suspectId: suspect.id,
     locations: [...suspect.actualTimeline],
   }));
+  const decisiveEvidence: RevealDecisiveEvidence[] = room.investigation.evidence
+    .filter(
+      (evidence) =>
+        evidence.eliminates.suspects.length > 0 || evidence.eliminates.mobiles.length > 0,
+    )
+    .map((evidence) => ({
+      id: evidence.id,
+      role: evidence.role,
+      suspectId: evidence.subjectSuspectId,
+      text: evidence.text,
+    }));
+  const playerPaths: RevealPlayerPath[] = (room.players ?? []).map((player) => ({
+    playerId: player.playerId,
+    locations: [...(room.playerPaths?.[player.playerId] ?? [room.investigation.startLocationId])],
+  }));
 
   const accusations = room.accusations ?? [];
   const totalTurns = room.investigation.budget.totalTurns;
@@ -162,6 +181,8 @@ export function revealFor(room: RoomPrivacyState): RevealPayload {
     method: room.investigation.method,
     crimeLocationId: room.investigation.crime.locationId,
     timeline,
+    decisiveEvidence,
+    playerPaths,
     accusations,
     resolved: isResolutionResolved(room.investigation, accusations),
     turnsRemaining: room.turnsRemaining ?? totalTurns,

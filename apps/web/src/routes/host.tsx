@@ -4,9 +4,12 @@ import { type FormEvent, useEffect, useRef, useState } from "react";
 import {
   buildFriseEntries,
   buildHostLocationViews,
+  buildHostRevealView,
   buildRoleCardViews,
+  formatHostAccusation,
   formatHostConvocation,
   formatHostCooperativeScore,
+  formatHostPlayerPath,
 } from "../host-view";
 import { buildStartGameMessage, canStartGame, MIN_CONNECTED_PLAYERS } from "../lobby";
 import { buildCreateRoomMessage, errorText } from "../new-game";
@@ -180,6 +183,93 @@ function NewGameScreen({ themeId, seed, resume }: NewGameScreenProps) {
         </form>
       </section>
     </main>
+  );
+}
+
+export interface HostRevealSectionProps {
+  readonly reveal: RevealPayload;
+  readonly state: PublicState;
+}
+
+export function HostRevealSection({ reveal, state }: HostRevealSectionProps) {
+  const view = buildHostRevealView(reveal, state);
+  const slotCount = view.timeline.reduce(
+    (count, entry) => Math.max(count, entry.locations.length),
+    0,
+  );
+  const slots = Array.from({ length: slotCount }, (_, index) => index);
+
+  return (
+    <section aria-labelledby="reveal-heading" className="host-section reveal-section">
+      <h2 id="reveal-heading">Révélation</h2>
+      <div className="reveal-overview">
+        <div>
+          <h3>Coupable</h3>
+          <p>
+            <strong>{view.culpritName}</strong>
+            {view.culpritRole === "" ? "" : ` — ${view.culpritRole}`} — Mobile : {view.mobileLabel}{" "}
+            — Méthode : {view.method} — Lieu du crime : {view.crimeLocationName}
+          </p>
+        </div>
+        <div>
+          <h3>Score coopératif</h3>
+          <p>{formatHostCooperativeScore(reveal)}</p>
+        </div>
+      </div>
+      <h3>Timeline réelle</h3>
+      <table className="reveal-timeline">
+        <thead>
+          <tr>
+            <th>Suspect</th>
+            {slots.map((slot) => (
+              <th key={slot}>Créneau {slot}</th>
+            ))}
+          </tr>
+        </thead>
+        <tbody>
+          {view.timeline.map((row) => (
+            <tr key={row.suspectId}>
+              <th scope="row">{row.suspectName}</th>
+              {slots.map((slot) => (
+                <td key={slot}>{row.locations[slot] ?? "—"}</td>
+              ))}
+            </tr>
+          ))}
+        </tbody>
+      </table>
+      <h3>Preuves décisives</h3>
+      {view.decisiveEvidence.length === 0 ? (
+        <p>Aucune preuve décisive.</p>
+      ) : (
+        <ul className="reveal-evidence">
+          {view.decisiveEvidence.map((evidence) => (
+            <li key={evidence.id}>
+              {evidence.suspectName} — {evidence.text}
+            </li>
+          ))}
+        </ul>
+      )}
+      <h3>Chemin de chaque joueur</h3>
+      {view.playerPaths.length === 0 ? (
+        <p>Aucun joueur.</p>
+      ) : (
+        <ul className="reveal-paths">
+          {view.playerPaths.map((path) => (
+            <li key={path.playerId}>{formatHostPlayerPath(path)}</li>
+          ))}
+        </ul>
+      )}
+      <h3>Accusations individuelles</h3>
+      {view.accusations.length === 0 ? (
+        <p>Aucune accusation.</p>
+      ) : (
+        <ul className="reveal-accusations">
+          {view.accusations.map((accusation) => (
+            <li key={accusation.playerId}>{formatHostAccusation(accusation)}</li>
+          ))}
+        </ul>
+      )}
+    </section>
   );
 }
 
@@ -439,10 +529,7 @@ function RoomScreen({ roomCode }: { readonly roomCode: string }) {
         {state !== null ? (
           <div className="host-sections">
             {state.phase === "reveal" && reveal !== null ? (
-              <section aria-labelledby="score-heading" className="host-section">
-                <h2 id="score-heading">Score coopératif</h2>
-                <p>{formatHostCooperativeScore(reveal)}</p>
-              </section>
+              <HostRevealSection reveal={reveal} state={state} />
             ) : null}
             {state.phase === "investigation" ? (
               <section aria-labelledby="convocation-heading" className="host-section">

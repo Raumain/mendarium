@@ -46,7 +46,24 @@ function isServerMessage(value: unknown): value is ServerMessage {
         value.reveal.turnsRemaining >= 0 &&
         typeof value.reveal.totalTurns === "number" &&
         Number.isInteger(value.reveal.totalTurns) &&
-        value.reveal.totalTurns > 0
+        value.reveal.totalTurns > 0 &&
+        Array.isArray(value.reveal.decisiveEvidence) &&
+        value.reveal.decisiveEvidence.every(
+          (evidence) =>
+            isRecord(evidence) &&
+            typeof evidence.id === "string" &&
+            typeof evidence.role === "string" &&
+            typeof evidence.suspectId === "string" &&
+            typeof evidence.text === "string",
+        ) &&
+        Array.isArray(value.reveal.playerPaths) &&
+        value.reveal.playerPaths.every(
+          (path) =>
+            isRecord(path) &&
+            typeof path.playerId === "string" &&
+            Array.isArray(path.locations) &&
+            path.locations.every((locationId) => typeof locationId === "string"),
+        )
       );
     case "error":
       return (
