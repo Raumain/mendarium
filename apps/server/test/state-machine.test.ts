@@ -7,7 +7,11 @@ import {
   submissionKey,
 } from "../src/machine/state-machine";
 
-const SUBMISSION: SubmitMessage = { type: "submit", actionId: "action-1" };
+const SUBMISSION: SubmitMessage = {
+  type: "submit",
+  actionId: "action-1",
+  turn: { kind: "move", publicText: "Alice se déplace." },
+};
 
 type MarkerState = SubmissionState & { readonly marker: string };
 
@@ -122,7 +126,11 @@ test("deux actionId différents appellent apply deux fois et sont tous enregistr
     processedActionIds: [],
     log: [],
   };
-  const secondSubmission: SubmitMessage = { type: "submit", actionId: "action-2" };
+  const secondSubmission: SubmitMessage = {
+    type: "submit",
+    actionId: "action-2",
+    turn: { kind: "move", publicText: "Bob se déplace." },
+  };
   let applyCalls = 0;
 
   const apply = (

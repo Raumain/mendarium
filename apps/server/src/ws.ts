@@ -171,7 +171,12 @@ export function createApp(options: CreateAppOptions = {}) {
           ws.send(JSON.stringify(INVALID_MESSAGE));
           return;
         }
-        const outbound = handleClientMessage(manager, message);
+        const binding = bindings.get(ws.id);
+        const context =
+          binding === undefined
+            ? undefined
+            : { roomCode: binding.roomCode, viewer: binding.viewer };
+        const outbound = handleClientMessage(manager, message, context);
         for (const outgoing of outbound) {
           ws.send(JSON.stringify(outgoing));
         }
@@ -213,6 +218,8 @@ export function createApp(options: CreateAppOptions = {}) {
           if (message.type === "resume_host") {
             bindSocket(ws, stateMessage.state.roomCode, { role: "host" });
           } else if (message.type === "start_game") {
+            broadcastState(stateMessage.state.roomCode, ws.id);
+          } else if (message.type === "submit") {
             broadcastState(stateMessage.state.roomCode, ws.id);
           }
         }

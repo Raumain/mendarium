@@ -11,7 +11,12 @@ export type ErrorCode =
   | "INVALID_MESSAGE"
   | "ROOM_FULL"
   | "NOT_HOST"
-  | "NOT_ENOUGH_PLAYERS";
+  | "NOT_ENOUGH_PLAYERS"
+  | "NOT_PLAYER"
+  | "NO_TURNS_REMAINING"
+  | "OUT_OF_CREDITS"
+  | "ROLE_CARD_NOT_HELD"
+  | "EVIDENCE_UNVERIFIABLE";
 
 export interface ThemeSummary {
   readonly themeId: string;
@@ -203,9 +208,23 @@ export type ServerMessage =
   | PlayerJoinedMessage
   | PlayerResumedMessage;
 
+export type SubmittedTurn =
+  | {
+      readonly kind: "action";
+      readonly family: ActionFamily;
+      readonly publicText: string;
+      readonly privateText: string;
+      readonly evidenceId?: string;
+    }
+  | {
+      readonly kind: "move";
+      readonly publicText: string;
+    };
+
 export interface SubmitMessage {
   readonly type: "submit";
   readonly actionId: string;
+  readonly turn: SubmittedTurn;
 }
 
 export interface ListThemesMessage {

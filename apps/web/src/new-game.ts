@@ -20,6 +20,11 @@ const ERROR_TEXT_BY_CODE: Record<ErrorCode, string> = {
   ROOM_FULL: "La partie est complète (4 joueurs maximum).",
   NOT_HOST: "Seul l'hôte peut lancer l'enquête.",
   NOT_ENOUGH_PLAYERS: "Il faut au moins 2 joueurs connectés pour lancer l'enquête.",
+  NOT_PLAYER: "Seul un joueur peut agir.",
+  NO_TURNS_REMAINING: "Plus aucune manche disponible.",
+  OUT_OF_CREDITS: "Plus aucun crédit disponible pour ce rôle.",
+  ROLE_CARD_NOT_HELD: "La carte de rôle correspondante n'est pas détenue.",
+  EVIDENCE_UNVERIFIABLE: "La preuve liée à cette action est invérifiable.",
 };
 
 export function errorText(code: ErrorCode, message?: string | undefined): string {

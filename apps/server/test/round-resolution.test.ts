@@ -307,7 +307,16 @@ test("resolveRoundTurn ne mute jamais l'état d'entrée", () => {
   });
 });
 
-const SUBMIT_ACTION_1: SubmitMessage = { type: "submit", actionId: "action-1" };
+const SUBMIT_ACTION_1: SubmitMessage = {
+  type: "submit",
+  actionId: "action-1",
+  turn: {
+    kind: "action",
+    family: "Fouille",
+    publicText: "Alice fouille le bureau.",
+    privateText: "Indice privé d'Alice.",
+  },
+};
 
 test("submitRoundTurn engage l'action une seule fois et enregistre l'actionId scopé", () => {
   const state = makeState();
@@ -494,7 +503,16 @@ test("en 20e manche, la révélation forcée n'est déclenchée qu'une fois et l
   expect(replay.state).toBe(revealed);
   expect(replay.state).toEqual(snapshot);
 
-  const freshId: SubmitMessage = { type: "submit", actionId: "action-2" };
+  const freshId: SubmitMessage = {
+    type: "submit",
+    actionId: "action-2",
+    turn: {
+      kind: "action",
+      family: "Fouille",
+      publicText: "Alice fouille le bureau.",
+      privateText: "Indice privé d'Alice.",
+    },
+  };
   const late = submitRoundTurn(revealed, freshId, ACTION_TURN);
   expect(late.ok).toBe(false);
   if (late.ok) {
