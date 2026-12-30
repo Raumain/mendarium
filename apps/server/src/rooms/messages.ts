@@ -10,6 +10,8 @@ import {
   type ListThemesMessage,
   type PlayerJoinedMessage,
   type PlayerResumedMessage,
+  QUESTION_FAMILIES,
+  type QuestionFamily,
   type ResumeHostMessage,
   type ResumePlayerMessage,
   type RoomCreatedMessage,
@@ -73,6 +75,10 @@ function isActionFamily(value: unknown): value is ActionFamily {
   return typeof value === "string" && (ACTION_FAMILIES as readonly string[]).includes(value);
 }
 
+function isQuestionFamily(value: unknown): value is QuestionFamily {
+  return typeof value === "string" && (QUESTION_FAMILIES as readonly string[]).includes(value);
+}
+
 function parseActionTarget(raw: unknown): SubmittedActionTarget | null {
   if (!isRecord(raw) || !isString(raw.type)) {
     return null;
@@ -86,11 +92,30 @@ function parseActionTarget(raw: unknown): SubmittedActionTarget | null {
       return poiId === "" ? null : { type: "poi", poiId };
     }
     case "suspect": {
-      if (!isString(raw.suspectId)) {
+      if (!isString(raw.suspectId) || !isQuestionFamily(raw.question)) {
         return null;
       }
       const suspectId = raw.suspectId.trim();
-      return suspectId === "" ? null : { type: "suspect", suspectId };
+      if (suspectId === "") {
+        return null;
+      }
+      let aboutSuspectId: string | undefined;
+      if (raw.aboutSuspectId !== undefined) {
+        if (!isString(raw.aboutSuspectId)) {
+          return null;
+        }
+        const trimmed = raw.aboutSuspectId.trim();
+        if (trimmed === "") {
+          return null;
+        }
+        aboutSuspectId = trimmed;
+      }
+      return {
+        type: "suspect",
+        suspectId,
+        question: raw.question,
+        ...(aboutSuspectId === undefined ? {} : { aboutSuspectId }),
+      };
     }
     case "analysis": {
       if (!isString(raw.itemId)) {

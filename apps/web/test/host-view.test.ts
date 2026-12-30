@@ -15,6 +15,7 @@ const state: PublicState = {
       role: "Invité",
       declaredAlibi: ["hall"],
       locationId: "hall",
+      questionsRemaining: 2,
     },
     {
       id: "suspect-2",
@@ -22,6 +23,7 @@ const state: PublicState = {
       role: "Majordome",
       declaredAlibi: ["salon"],
       locationId: "salon",
+      questionsRemaining: 2,
     },
   ],
   locations: [

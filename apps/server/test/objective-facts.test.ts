@@ -37,6 +37,7 @@ function makeState(overrides: Partial<RoundState> = {}): RoundState {
     accusations: [],
     processedActionIds: [],
     heldEvidenceIds: { alice: REQUIRED_PIECES },
+    questionsBySuspect: {},
   };
   return { ...base, ...overrides };
 }

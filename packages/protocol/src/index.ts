@@ -21,7 +21,8 @@ export type ErrorCode =
   | "UNKNOWN_TARGET"
   | "TARGET_NOT_HERE"
   | "TARGET_LOCKED"
-  | "WRONG_ACTION_FAMILY";
+  | "WRONG_ACTION_FAMILY"
+  | "SUSPECT_PATIENCE_EXHAUSTED";
 
 export const ERROR_MESSAGES: Readonly<Record<ErrorCode, string>> = {
   PHASE_CLOSED: "Cette phase n'accepte pas cette action.",
@@ -46,6 +47,7 @@ export const ERROR_MESSAGES: Readonly<Record<ErrorCode, string>> = {
   TARGET_LOCKED: "Cette cible est verrouillée par une pièce que vous ne détenez pas.",
   WRONG_ACTION_FAMILY:
     "Cette action ne correspond pas à la famille de rôle requise pour cette cible.",
+  SUSPECT_PATIENCE_EXHAUSTED: "Ce suspect n'accepte plus de questions.",
 };
 
 export interface ThemeSummary {
@@ -61,6 +63,15 @@ export const ACTION_FAMILIES = ["Fouille", "Interrogatoire", "Analyse", "Archive
 
 export type ActionFamily = (typeof ACTION_FAMILIES)[number];
 
+export const QUESTION_FAMILIES = [
+  "ou_etiez_vous",
+  "qui_avez_vous_vu",
+  "parlez_moi_de_x",
+  "confronte_a_piece",
+] as const;
+
+export type QuestionFamily = (typeof QUESTION_FAMILIES)[number];
+
 export interface PublicPoi {
   readonly id: string;
   readonly name: string;
@@ -73,6 +84,7 @@ export interface PublicSuspect {
   readonly role: string;
   readonly declaredAlibi: readonly string[];
   readonly locationId: string;
+  readonly questionsRemaining: number;
 }
 
 export interface PublicLocation {
@@ -241,7 +253,12 @@ export type ServerMessage =
 /** Cible d'une action : point d'intérêt, suspect ou pièce à analyser. */
 export type SubmittedActionTarget =
   | { readonly type: "poi"; readonly poiId: string }
-  | { readonly type: "suspect"; readonly suspectId: string }
+  | {
+      readonly type: "suspect";
+      readonly suspectId: string;
+      readonly question: QuestionFamily;
+      readonly aboutSuspectId?: string;
+    }
   | { readonly type: "analysis"; readonly itemId: string };
 
 /**

@@ -47,6 +47,7 @@ export interface RoomPrivacyState {
   readonly roleCardHolders?: Readonly<Record<ActionFamily, string | null>>;
   readonly creditsRemaining?: Readonly<Record<ActionFamily, number>>;
   readonly turnsRemaining?: number;
+  readonly questionsBySuspect?: Readonly<Record<string, number>>;
 }
 
 export function publicStateFor(room: RoomPrivacyState): PublicState {
@@ -60,6 +61,10 @@ export function publicStateFor(room: RoomPrivacyState): PublicState {
     role: suspect.role,
     declaredAlibi: [...suspect.declaredAlibi],
     locationId: suspect.initialLocationId,
+    questionsRemaining: Math.max(
+      0,
+      investigation.budget.questionsPerSuspect - (room.questionsBySuspect?.[suspect.id] ?? 0),
+    ),
   }));
   const locations: PublicLocation[] = investigation.locations.map((location) => ({
     id: location.id,

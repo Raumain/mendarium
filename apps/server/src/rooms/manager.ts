@@ -51,6 +51,7 @@ export interface Room extends RoomPrivacyState {
   readonly accusations: readonly AccusationRecord[];
   readonly processedActionIds: readonly string[];
   readonly heldEvidenceIds: Readonly<Record<string, readonly string[]>>;
+  readonly questionsBySuspect: Readonly<Record<string, number>>;
 }
 
 export interface RoomManagerOptions {
@@ -209,6 +210,7 @@ export class RoomManager {
       accusations: [],
       processedActionIds: [],
       heldEvidenceIds: {},
+      questionsBySuspect: {},
     };
     this.rooms.set(roomCode, room);
     return { ok: true, room };
@@ -365,6 +367,7 @@ export class RoomManager {
       accusations: room.accusations,
       processedActionIds: room.processedActionIds,
       heldEvidenceIds: room.heldEvidenceIds,
+      questionsBySuspect: room.questionsBySuspect,
     };
     const result = submitRoundTurn(round, input.actionId, input.turn, room.investigation);
     if (!result.ok) {
@@ -398,6 +401,7 @@ export class RoomManager {
       accusations: next.accusations,
       processedActionIds: next.processedActionIds,
       heldEvidenceIds: next.heldEvidenceIds,
+      questionsBySuspect: next.questionsBySuspect,
     };
     this.rooms.set(updated.roomCode, updated);
     return { ok: true, room: updated, state: next };
