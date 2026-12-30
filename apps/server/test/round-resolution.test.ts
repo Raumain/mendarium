@@ -26,7 +26,7 @@ function makeState(overrides: Partial<RoundState> = {}): RoundState {
     players: ["alice", "bob"],
     locks: {},
     journal: [],
-    timeline: [],
+    frise: [],
     readings: [],
     accusations: [],
   };
@@ -63,9 +63,7 @@ test("la 20e manche résout entièrement l'action puis force l'accusation avec a
   expect(next.budget.turnsRemaining).toBe(0);
   expect(next.budget.creditsRemaining.Fouille).toBe(3);
   expect(next.journal).toEqual([{ id: "fact-1", round: 20, text: "Alice fouille le bureau." }]);
-  expect(next.timeline).toEqual([
-    { id: "fact-1", round: 20, factId: "fact-1", text: "Alice fouille le bureau." },
-  ]);
+  expect(next.frise).toEqual([{ factId: "fact-1", round: 20 }]);
   expect(next.readings).toEqual([
     { id: "reading-1", actorId: "alice", text: "Indice privé d'Alice." },
   ]);
@@ -76,7 +74,7 @@ test("la 20e manche résout entièrement l'action puis force l'accusation avec a
       suspectId: "suspect-1",
       mobileId: "mobile-1",
     },
-    { playerId: "bob", status: "abstention", failed: true },
+    { playerId: "bob", status: "abstention" },
   ]);
 });
 
@@ -94,7 +92,7 @@ test("la 19e manche laisse la phase en investigation sans fait d'abstention", ()
   expect(next.phase).toBe("investigation");
   expect(next.budget.turnsRemaining).toBe(1);
   expect(next.journal).toEqual([{ id: "fact-1", round: 19, text: "Alice fouille le bureau." }]);
-  expect(next.timeline).toHaveLength(1);
+  expect(next.frise).toHaveLength(1);
   expect(next.readings).toHaveLength(1);
   expect(next.accusations).toEqual([]);
   expect(JSON.stringify(next.journal)).not.toContain("abstention");
@@ -119,14 +117,12 @@ test("un déplacement en 20e manche consomme la manche et force l'accusation", (
   expect(next.budget.turnsRemaining).toBe(0);
   expect(next.budget.movesUsed).toBe(1);
   expect(next.journal).toEqual([{ id: "fact-1", round: 20, text: "Alice se rend dans le hall." }]);
-  expect(next.timeline).toEqual([
-    { id: "fact-1", round: 20, factId: "fact-1", text: "Alice se rend dans le hall." },
-  ]);
+  expect(next.frise).toEqual([{ factId: "fact-1", round: 20 }]);
   expect(next.readings).toEqual([]);
   expect(next.phase).toBe("reveal");
   expect(next.accusations).toEqual([
-    { playerId: "alice", status: "abstention", failed: true },
-    { playerId: "bob", status: "abstention", failed: true },
+    { playerId: "alice", status: "abstention" },
+    { playerId: "bob", status: "abstention" },
   ]);
 });
 
@@ -176,8 +172,26 @@ test("une soumission après la révélation renvoie PHASE_CLOSED sans mutation",
     throw new Error("la phase reveal doit être close");
   }
   expect(result.code).toBe("PHASE_CLOSED");
+  if (result.code !== "PHASE_CLOSED") {
+    throw new Error("le code d'erreur doit être PHASE_CLOSED");
+  }
+  expect(result.message).toEqual({ type: "error", code: "PHASE_CLOSED" });
   expect(result.state).toEqual(snapshot);
   expect(revealed).toEqual(snapshot);
+});
+
+test("en phase lobby, resolveRoundTurn accepte la soumission comme applySubmission", () => {
+  const lobby = makeState({ phase: "lobby" });
+
+  const result = resolveRoundTurn(lobby, ACTION_TURN);
+
+  expect(result.ok).toBe(true);
+  if (!result.ok) {
+    throw new Error("la phase lobby ne doit pas être close");
+  }
+  expect(result.state.phase).toBe("lobby");
+  expect(result.state.journal).toHaveLength(1);
+  expect(result.state.frise).toEqual([{ factId: "fact-1", round: 1 }]);
 });
 
 test("plusieurs joueurs sans verrou deviennent des abstentions dans l'ordre des joueurs", () => {
@@ -194,13 +208,13 @@ test("plusieurs joueurs sans verrou deviennent des abstentions dans l'ordre des 
     throw new Error("l'action de la 20e manche doit être acceptée");
   }
   expect(result.state.accusations).toEqual([
-    { playerId: "charlie", status: "abstention", failed: true },
-    { playerId: "alice", status: "abstention", failed: true },
+    { playerId: "charlie", status: "abstention" },
+    { playerId: "alice", status: "abstention" },
     { playerId: "bob", status: "locked", suspectId: "suspect-2", mobileId: "mobile-3" },
   ]);
 });
 
-test("le filtre expose journal et timeline sans fuite de lecture privée ni d'accusation", () => {
+test("le filtre expose journal et frise sans fuite de lecture privée ni d'accusation", () => {
   const investigation = structuredClone(
     generateInvestigation("mendarium-confidentialite", getTheme("mendarium-manoir")),
   );
@@ -220,7 +234,7 @@ test("le filtre expose journal et timeline sans fuite de lecture privée ni d'ac
     investigation,
     readings: final.readings as readonly PrivateReading[],
     journal: final.journal,
-    timeline: final.timeline,
+    frise: final.frise,
   };
   const host: Viewer = { role: "host" };
   const alice: Viewer = { role: "player", playerId: "alice" };
@@ -236,9 +250,7 @@ test("le filtre expose journal et timeline sans fuite de lecture privée ni d'ac
   expect(hostState.state.journal).toEqual([
     { id: "fact-1", round: 20, text: "Alice fouille le bureau." },
   ]);
-  expect(hostState.state.timeline).toEqual([
-    { id: "fact-1", round: 20, factId: "fact-1", text: "Alice fouille le bureau." },
-  ]);
+  expect(hostState.state.frise).toEqual([{ factId: "fact-1", round: 20 }]);
   expect(JSON.stringify(hostMessages)).not.toContain("Indice privé d'Alice.");
   expect(JSON.stringify(hostState)).not.toContain("abstention");
   expect(JSON.stringify(hostState)).not.toContain("locks");
@@ -263,7 +275,7 @@ test("resolveRoundTurn ne mute jamais l'état d'entrée", () => {
     budget: lastRoundBudget(1),
     locks,
     journal: [{ id: "fact-0", round: 19, text: "Fait précédent." }],
-    timeline: [{ id: "fact-0", round: 19, factId: "fact-0", text: "Fait précédent." }],
+    frise: [{ factId: "fact-0", round: 19 }],
   });
   const snapshot = structuredClone(state);
 
@@ -276,17 +288,12 @@ test("resolveRoundTurn ne mute jamais l'état d'entrée", () => {
   expect(state).toEqual(snapshot);
   expect(result.state).not.toBe(state);
   expect(result.state.journal).not.toBe(state.journal);
-  expect(result.state.timeline).not.toBe(state.timeline);
+  expect(result.state.frise).not.toBe(state.frise);
   expect(result.state.readings).not.toBe(state.readings);
   expect(result.state.budget).not.toBe(state.budget);
   expect(result.state.journal).toHaveLength(2);
   expect(state.journal).toHaveLength(1);
-  expect(result.state.timeline[1]).toEqual({
-    id: "fact-2",
-    round: 20,
-    factId: "fact-2",
-    text: "Alice fouille le bureau.",
-  });
+  expect(result.state.frise[1]).toEqual({ factId: "fact-2", round: 20 });
   expect(result.state.readings[0]).toEqual({
     id: "reading-1",
     actorId: "alice",

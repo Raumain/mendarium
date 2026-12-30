@@ -1,5 +1,12 @@
 import { type ActionFamily, TOTAL_TURNS } from "@enquete/engine";
-import type { Phase, PrivateReading, PublicFact, PublicTimelineEntry } from "@enquete/protocol";
+import type {
+  ErrorMessage,
+  Phase,
+  PrivateReading,
+  PublicFact,
+  PublicFriseEntry,
+} from "@enquete/protocol";
+import { isSubmissionClosed } from "./state-machine";
 import {
   confirmAction,
   confirmMove,
@@ -25,7 +32,6 @@ export type AccusationRecord =
   | {
       readonly playerId: string;
       readonly status: "abstention";
-      readonly failed: true;
     };
 
 export interface RoundState {
@@ -35,7 +41,7 @@ export interface RoundState {
   readonly players: readonly string[];
   readonly locks: Readonly<Record<string, AccusationLock>>;
   readonly journal: readonly PublicFact[];
-  readonly timeline: readonly PublicTimelineEntry[];
+  readonly frise: readonly PublicFriseEntry[];
   readonly readings: readonly PrivateReading[];
   readonly accusations: readonly AccusationRecord[];
 }
@@ -58,15 +64,26 @@ export type RoundErrorCode = "PHASE_CLOSED" | TurnBudgetErrorCode;
 
 export type RoundResult =
   | { readonly ok: true; readonly state: RoundState }
-  | { readonly ok: false; readonly code: RoundErrorCode; readonly state: RoundState };
+  | {
+      readonly ok: false;
+      readonly code: "PHASE_CLOSED";
+      readonly message: ErrorMessage;
+      readonly state: RoundState;
+    }
+  | { readonly ok: false; readonly code: TurnBudgetErrorCode; readonly state: RoundState };
 
 /**
  * Résout un tour de manche : applique le budget, journalise le fait public, ajoute la lecture
  * privée éventuelle, puis force l'accusation lorsque la dernière manche est consommée.
  */
 export function resolveRoundTurn(state: RoundState, turn: RoundTurn): RoundResult {
-  if (state.phase !== "investigation") {
-    return { ok: false, code: "PHASE_CLOSED", state };
+  if (isSubmissionClosed(state.phase)) {
+    return {
+      ok: false,
+      code: "PHASE_CLOSED",
+      message: { type: "error", code: "PHASE_CLOSED" },
+      state,
+    };
   }
 
   const round = TOTAL_TURNS - state.budget.turnsRemaining + 1;
@@ -85,14 +102,12 @@ export function resolveRoundTurn(state: RoundState, turn: RoundTurn): RoundResul
     round,
     text: turn.publicText,
   };
-  const timelineEntry: PublicTimelineEntry = {
-    id: factId,
-    round,
+  const friseEntry: PublicFriseEntry = {
     factId: fact.id,
-    text: turn.publicText,
+    round,
   };
   const journal = [...state.journal, fact];
-  const timeline = [...state.timeline, timelineEntry];
+  const frise = [...state.frise, friseEntry];
 
   const readings: readonly PrivateReading[] =
     turn.kind === "action"
@@ -112,7 +127,7 @@ export function resolveRoundTurn(state: RoundState, turn: RoundTurn): RoundResul
     ? state.players.map((playerId): AccusationRecord => {
         const lock = state.locks[playerId];
         if (lock === undefined) {
-          return { playerId, status: "abstention", failed: true };
+          return { playerId, status: "abstention" };
         }
         return {
           playerId,
@@ -130,7 +145,7 @@ export function resolveRoundTurn(state: RoundState, turn: RoundTurn): RoundResul
       phase: revealForced ? "reveal" : state.phase,
       budget: nextBudget,
       journal,
-      timeline,
+      frise,
       readings,
       accusations,
     },

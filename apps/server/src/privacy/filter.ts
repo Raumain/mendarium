@@ -4,10 +4,10 @@ import type {
   PrivateReading,
   PrivateReadingMessage,
   PublicFact,
+  PublicFriseEntry,
   PublicLocation,
   PublicState,
   PublicSuspect,
-  PublicTimelineEntry,
   RevealMessage,
   RevealPayload,
   RevealTimelineEntry,
@@ -21,8 +21,8 @@ export interface RoomPrivacyState {
   readonly phase: Phase;
   readonly investigation: Investigation;
   readonly readings: readonly PrivateReading[];
-  readonly journal?: readonly PublicFact[];
-  readonly timeline?: readonly PublicTimelineEntry[];
+  readonly journal: readonly PublicFact[];
+  readonly frise: readonly PublicFriseEntry[];
 }
 
 export function publicStateFor(room: RoomPrivacyState): PublicState {
@@ -45,8 +45,8 @@ export function publicStateFor(room: RoomPrivacyState): PublicState {
     startLocationId: room.investigation.startLocationId,
     suspects,
     locations,
-    journal: [...(room.journal ?? [])],
-    timeline: [...(room.timeline ?? [])],
+    journal: [...room.journal],
+    frise: [...room.frise],
   };
 }
 

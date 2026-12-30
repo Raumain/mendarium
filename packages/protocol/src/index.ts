@@ -23,11 +23,9 @@ export interface PublicFact {
   readonly text: string;
 }
 
-export interface PublicTimelineEntry {
-  readonly id: string;
-  readonly round: number;
+export interface PublicFriseEntry {
   readonly factId: string;
-  readonly text: string;
+  readonly round: number;
 }
 
 export interface PublicState {
@@ -39,7 +37,7 @@ export interface PublicState {
   readonly suspects: readonly PublicSuspect[];
   readonly locations: readonly PublicLocation[];
   readonly journal: readonly PublicFact[];
-  readonly timeline: readonly PublicTimelineEntry[];
+  readonly frise: readonly PublicFriseEntry[];
 }
 
 export interface PrivateReading {
