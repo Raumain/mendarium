@@ -20,7 +20,7 @@ export type ErrorCode =
   | "NOT_ADJACENT"
   | "UNKNOWN_TARGET"
   | "TARGET_NOT_HERE"
-  | "POI_LOCKED";
+  | "TARGET_LOCKED";
 
 export const ERROR_MESSAGES: Readonly<Record<ErrorCode, string>> = {
   PHASE_CLOSED: "Cette phase n'accepte pas cette action.",
@@ -42,7 +42,7 @@ export const ERROR_MESSAGES: Readonly<Record<ErrorCode, string>> = {
   NOT_ADJACENT: "Ce lieu n'est pas adjacent à votre position.",
   UNKNOWN_TARGET: "Cette cible est inconnue.",
   TARGET_NOT_HERE: "Cette cible n'est pas dans le lieu de votre avatar.",
-  POI_LOCKED: "Ce point d'intérêt est verrouillé par une pièce que vous ne détenez pas.",
+  TARGET_LOCKED: "Cette cible est verrouillée par une pièce que vous ne détenez pas.",
 };
 
 export interface ThemeSummary {

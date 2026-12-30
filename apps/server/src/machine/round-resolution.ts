@@ -82,7 +82,7 @@ export type RoundErrorCode =
   | "NOT_ADJACENT"
   | "UNKNOWN_TARGET"
   | "TARGET_NOT_HERE"
-  | "POI_LOCKED"
+  | "TARGET_LOCKED"
   | TurnBudgetErrorCode;
 
 export type RoundResult = SubmissionOutcome<RoundState, RoundErrorCode>;
@@ -90,7 +90,6 @@ export type RoundResult = SubmissionOutcome<RoundState, RoundErrorCode>;
 interface ResolvedActionTarget {
   readonly locationId: string;
   readonly evidence: Evidence | undefined;
-  readonly targetType: SubmittedActionTarget["type"];
 }
 
 type TargetResolution =
@@ -162,7 +161,7 @@ function resolveActionTarget(
         );
       return {
         ok: true,
-        resolved: { locationId: location.id, evidence, targetType: "poi" },
+        resolved: { locationId: location.id, evidence },
       };
     }
     case "suspect": {
@@ -175,7 +174,6 @@ function resolveActionTarget(
         resolved: {
           locationId: suspect.initialLocationId,
           evidence: providedEvidence,
-          targetType: "suspect",
         },
       };
     }
@@ -193,7 +191,7 @@ function resolveActionTarget(
         );
       return {
         ok: true,
-        resolved: { locationId: analyzed.action.locationId, evidence, targetType: "analysis" },
+        resolved: { locationId: analyzed.action.locationId, evidence },
       };
     }
   }
@@ -234,14 +232,12 @@ export function resolveRoundTurn(
       return { ok: false, code: "TARGET_NOT_HERE", state };
     }
     actionEvidence = resolution.resolved.evidence;
-    if (
-      resolution.resolved.targetType === "poi" &&
-      actionEvidence !== undefined &&
-      actionEvidence.requires.length > 0
-    ) {
+    if (actionEvidence !== undefined && actionEvidence.requires.length > 0) {
+      // Les pièces et lectures privées restent au joueur qui les a obtenues : le verrou
+      // ne se déverrouille que pour l'acteur qui détient tous les prérequis.
       const held = state.heldEvidenceIds[turn.actorId] ?? [];
       if (actionEvidence.requires.some((requiredId) => !held.includes(requiredId))) {
-        return { ok: false, code: "POI_LOCKED", state };
+        return { ok: false, code: "TARGET_LOCKED", state };
       }
     }
   }

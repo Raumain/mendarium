@@ -14,6 +14,14 @@ const CARD_HOLDERS = {
   Archives: "alice",
 } as const;
 
+const REQUIRED_PIECES = [
+  ...new Set(
+    generateInvestigation("objective-facts", getTheme("mendarium-manoir")).evidence.flatMap(
+      (evidence) => evidence.requires,
+    ),
+  ),
+];
+
 function makeState(overrides: Partial<RoundState> = {}): RoundState {
   const base: RoundState = {
     phase: "investigation",
@@ -28,7 +36,7 @@ function makeState(overrides: Partial<RoundState> = {}): RoundState {
     readings: [],
     accusations: [],
     processedActionIds: [],
-    heldEvidenceIds: {},
+    heldEvidenceIds: { alice: REQUIRED_PIECES },
   };
   return { ...base, ...overrides };
 }
