@@ -6,6 +6,7 @@ import {
   EXCLUDED_LEXICON,
   getTheme,
   QUESTION_FAMILIES,
+  TEMPLATE_VARIABLES,
   type ThemePack,
   ThemePackValidationError,
   themes,
@@ -46,6 +47,25 @@ function normalizeText(value: string): string {
     .normalize("NFD")
     .replace(/\p{Diacritic}/gu, "")
     .toLowerCase();
+}
+
+function escapeForRegExp(value: string): string {
+  return value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+}
+
+function hasBoundedTerm(normalizedText: string, term: string): boolean {
+  const normalizedTerm = normalizeText(term);
+  if (normalizedTerm.length === 0) {
+    return false;
+  }
+  return new RegExp(
+    `(?<![\\p{L}\\p{N}])${escapeForRegExp(normalizedTerm)}(?![\\p{L}\\p{N}])`,
+    "u",
+  ).test(normalizedText);
+}
+
+function extractMarkers(text: string): string[] {
+  return [...text.matchAll(/\{([^{}]*)\}/g)].map((match) => match[1] ?? "");
 }
 
 function collectStrings(value: unknown, output: string[]): void {
@@ -131,6 +151,17 @@ describe("pack embarqué mendarium-manoir", () => {
       }
     }
     expect(Object.keys(pack.narration.pois).sort()).toEqual(poiIds.sort());
+    const secretIds = pack.secrets.map((secret) => secret.id);
+    expect(secretIds).toContain("bibelot");
+    expect(secretIds).toContain("echange-tomates");
+    expect(secretIds).not.toContain("vol");
+    expect(secretIds).not.toContain("trafic");
+    expect(pack.secrets.find((secret) => secret.id === "bibelot")?.label).toBe(
+      "un bibelot déplacé sans le dire",
+    );
+    expect(pack.secrets.find((secret) => secret.id === "echange-tomates")?.label).toBe(
+      "un échange secret de plants de tomates",
+    );
   });
 
   test("graphe connexe, sans doublon, chaque lieu à 2 sauts maximum du départ", () => {
@@ -149,6 +180,37 @@ describe("pack embarqué mendarium-manoir", () => {
       expect(distance).toBeDefined();
       expect(distance ?? Number.POSITIVE_INFINITY).toBeLessThanOrEqual(2);
     }
+  });
+
+  test("les 8 personnages x 4 gabarits contiennent des variables et aucun nom en dur", () => {
+    const pack = first(themes);
+    expect(pack.characters.length).toBe(8);
+    const allowedMarkers = new Set<string>(TEMPLATE_VARIABLES);
+    const characterNames = pack.characters.map((character) => character.name);
+    const locationNames = pack.locations.map((location) => location.name);
+    let templateCount = 0;
+    for (const character of pack.characters) {
+      const narration = pack.narration.suspects[character.id];
+      expect(narration).toBeDefined();
+      if (narration === undefined) {
+        continue;
+      }
+      for (const family of QUESTION_FAMILIES) {
+        const answer = narration.answerTemplates[family] ?? "";
+        expect(answer.length).toBeGreaterThan(0);
+        const markers = extractMarkers(answer);
+        expect(markers.some((marker) => allowedMarkers.has(marker))).toBe(true);
+        const stripped = normalizeText(answer.replace(/\{[^{}]*\}/g, " "));
+        for (const name of characterNames) {
+          expect(hasBoundedTerm(stripped, name)).toBe(false);
+        }
+        for (const name of locationNames) {
+          expect(hasBoundedTerm(stripped, name)).toBe(false);
+        }
+        templateCount += 1;
+      }
+    }
+    expect(templateCount).toBe(32);
   });
 
   test("couvre les 5 types de preuves et des gabarits conformes", () => {
@@ -191,6 +253,13 @@ describe("validateThemePack — pack valide et mutations invalides", () => {
     expectRejection((pack) => {
       pack.contentVersion = "1.0";
     });
+  });
+
+  test("rejette un contentVersion avec zéro initial", () => {
+    const error = expectRejection((pack) => {
+      pack.contentVersion = "01.0.0";
+    });
+    expect(error.issues.some((issue) => issue.includes("contentVersion"))).toBe(true);
   });
 
   test("rejette 7 personnages", () => {
@@ -255,6 +324,74 @@ describe("validateThemePack — pack valide et mutations invalides", () => {
     expectRejection((pack) => {
       pack.narration.briefing = "Un indice oublié près de {arme}.";
     });
+  });
+
+  test("rejette une accolade de gabarit non fermée", () => {
+    const error = expectRejection((pack) => {
+      pack.narration.briefing = "Un indice oublié près de {arme.";
+    });
+    expect(error.issues.some((issue) => issue.includes("accolade"))).toBe(true);
+  });
+
+  test("rejette une accolade de gabarit fermante orpheline", () => {
+    const error = expectRejection((pack) => {
+      pack.narration.briefing = "Un indice oublié près de arme}.";
+    });
+    expect(error.issues.some((issue) => issue.includes("accolade"))).toBe(true);
+  });
+
+  test("rejette un answerTemplate sans variable", () => {
+    const error = expectRejection((pack) => {
+      const suspectId = first(pack.characters).id;
+      const narration = pack.narration.suspects[suspectId];
+      if (narration === undefined) {
+        throw new Error("narration de suspect introuvable");
+      }
+      narration.answerTemplates.ou_etiez_vous =
+        "J'étais dans une pièce du manoir, comme tout le monde.";
+    });
+    expect(error.issues.some((issue) => issue.includes("marqueur"))).toBe(true);
+  });
+
+  test("rejette un nom de personnage en dur dans un answerTemplate", () => {
+    const error = expectRejection((pack) => {
+      const suspectId = first(pack.characters).id;
+      const narration = pack.narration.suspects[suspectId];
+      if (narration === undefined) {
+        throw new Error("narration de suspect introuvable");
+      }
+      narration.answerTemplates.qui_avez_vous_vu =
+        "J'ai aperçu Fabien près de {lieu} au créneau {creneau}.";
+    });
+    expect(error.issues.some((issue) => issue.includes("personnage en dur"))).toBe(true);
+  });
+
+  test("rejette un nom de lieu en dur dans un answerTemplate", () => {
+    const error = expectRejection((pack) => {
+      const suspectId = first(pack.characters).id;
+      const narration = pack.narration.suspects[suspectId];
+      if (narration === undefined) {
+        throw new Error("narration de suspect introuvable");
+      }
+      narration.answerTemplates.ou_etiez_vous = "J'étais dans le Salon au créneau {creneau}.";
+    });
+    expect(error.issues.some((issue) => issue.includes("lieu en dur"))).toBe(true);
+  });
+
+  test("rejette un nom de personnage en dur dans un evidenceTemplate", () => {
+    const error = expectRejection((pack) => {
+      const template = first(pack.evidenceTemplates);
+      template.text = "Fabien était bien à {lieu} au créneau {creneau}.";
+    });
+    expect(error.issues.some((issue) => issue.includes("personnage en dur"))).toBe(true);
+  });
+
+  test("rejette un nom de personnage en dur dans un revealTemplate", () => {
+    const error = expectRejection((pack) => {
+      const secret = first(pack.secrets);
+      secret.revealTemplate = "Fabien avoue avoir échangé des lettres en cachette.";
+    });
+    expect(error.issues.some((issue) => issue.includes("personnage en dur"))).toBe(true);
   });
 
   test("rejette un slot inconnu", () => {

@@ -136,9 +136,9 @@
       "revealTemplate": "{suspect} confesse une dette de jeu jamais remboursée."
     },
     {
-      "id": "vol",
-      "label": "un vol de bibelot",
-      "revealTemplate": "{suspect} reconnaît avoir emprunté un bibelot sans le dire."
+      "id": "bibelot",
+      "label": "un bibelot déplacé sans le dire",
+      "revealTemplate": "{suspect} reconnaît avoir déplacé un bibelot sans le dire."
     },
     {
       "id": "sortie-interdite",
@@ -146,9 +146,9 @@
       "revealTemplate": "{suspect} admet être sorti en cachette après le dîner."
     },
     {
-      "id": "trafic",
-      "label": "un trafic de plants de tomates",
-      "revealTemplate": "{suspect} avoue avoir troqué des plants de tomates contre un service à thé."
+      "id": "echange-tomates",
+      "label": "un échange secret de plants de tomates",
+      "revealTemplate": "{suspect} avoue avoir organisé un échange secret de plants de tomates."
     }
   ],
   "mobiles": [
@@ -158,73 +158,73 @@
     { "id": "silence", "label": "Faire taire un secret", "method": "une horloge remontée" }
   ],
   "narration": {
-    "briefing": "Bienvenue au manoir Mendarium ! Le dîner de ce soir a pris un tour inattendu : la soirée ne s'est pas déroulée comme prévu et chacun a sa version des faits. Prenez le temps d'observer les lieux et d'écouter les invités.",
-    "intro": "Installez-vous au salon, parcourez les pièces du manoir et questionnez les huit invités pour démêler le fil de la soirée. Les indices se cachent parfois dans les détails les plus simples.",
+    "briefing": "Bienvenue au manoir Mendarium ! Le dîner de ce soir a pris un tour inattendu : la soirée ne s'est pas déroulée comme prévu et chacun a sa version des faits. Prenez le temps d'observer les lieux et de questionner les invités.",
+    "intro": "Installez-vous au salon, parcourez les pièces du manoir et questionnez les invités pour démêler le fil de la soirée. Les indices se cachent parfois dans les détails les plus simples.",
     "outro_succes": "Bravo ! Votre enquête tient debout et la vérité éclate au grand jour, dans la douce lumière du manoir.",
     "outro_echec": "Le mystère reste entier cette fois-ci ; le manoir garde encore ses secrets pour une prochaine soirée.",
     "suspects": {
       "amelie": {
         "answerTemplates": {
-          "ou_etiez_vous": "J'étais près du fourneau à surveiller la tarte aux pommes, puis je suis passée au salon saluer les invités.",
-          "qui_avez_vous_vu": "J'ai vu Fabien traverser le couloir avec une tasse de thé, l'air très concentré.",
-          "parlez_moi_de_x": "Cette personne a bon appétit et beaucoup d'esprit, mais je ne lui connais aucun souci ce soir.",
-          "confronte_a_piece": "Tiens donc, voilà qui pimente la soirée ; cette pièce ne change rien à ce que j'ai déjà dit."
+          "ou_etiez_vous": "J'étais à {lieu} au créneau {creneau}, à surveiller le service et à saluer les invités.",
+          "qui_avez_vous_vu": "J'ai aperçu {suspect} près de {lieu} au créneau {creneau}, l'air très concentré.",
+          "parlez_moi_de_x": "À propos de {suspect}, je n'ai rien remarqué de particulier au créneau {creneau}.",
+          "confronte_a_piece": "Cette pièce liée à {objet} ne change rien à ce que j'ai dit de {lieu}."
         }
       },
       "basile": {
         "answerTemplates": {
-          "ou_etiez_vous": "Je feuilletais les étagères de la bibliothèque en quête d'une édition rare, comme souvent après le dessert.",
-          "qui_avez_vous_vu": "J'ai aperçu Claire dans le jardin, un carnet à la main, qui observait les fleurs à la lueur des lanternes.",
-          "parlez_moi_de_x": "Je la connais peu, mais nos conversations tournent toujours autour des livres et des belles reliures.",
-          "confronte_a_piece": "Cette pièce est intéressante, mais elle ne bouscule pas ma version des faits, je vous l'assure."
+          "ou_etiez_vous": "Je feuilletais un ouvrage à {lieu} au créneau {creneau}, comme souvent après le dessert.",
+          "qui_avez_vous_vu": "J'ai vu {suspect} à {lieu} au créneau {creneau}, un carnet à la main.",
+          "parlez_moi_de_x": "Je connais peu {suspect}, mais nos échanges restent courtois depuis le début de la soirée.",
+          "confronte_a_piece": "Cette pièce concernant {objet} est intéressante, mais elle ne bouscule pas ma version des faits."
         }
       },
       "claire": {
         "answerTemplates": {
-          "ou_etiez_vous": "J'étais dans le jardin à croquer les dernières couleurs du soir, avec mon carnet et un crayon.",
-          "qui_avez_vous_vu": "J'ai croisé Gaspard près de la serre ; il vérifiait les lanternes d'un pas très solennel.",
-          "parlez_moi_de_x": "C'est une personne pleine de nuances, comme un tableau à la lumière douce ; rien de trouble à raconter.",
-          "confronte_a_piece": "Je regarde cette pièce avec attention, mais elle ne modifie pas ce que j'ai vu de mes yeux."
+          "ou_etiez_vous": "J'observais les lumières à {lieu} au créneau {creneau}, avec mon carnet et un crayon.",
+          "qui_avez_vous_vu": "J'ai croisé {suspect} près de {lieu} au créneau {creneau}, d'un pas très solennel.",
+          "parlez_moi_de_x": "À propos de {suspect}, je n'ai rien de trouble à raconter au créneau {creneau}.",
+          "confronte_a_piece": "Je regarde cette pièce liée à {objet} avec attention, mais elle ne modifie pas ce que j'ai vu à {lieu}."
         }
       },
       "damien": {
         "answerTemplates": {
-          "ou_etiez_vous": "J'accordais mon violon dans le salon, entre deux morceaux, en profitant du feu de cheminée.",
-          "qui_avez_vous_vu": "J'ai vu Henriette remonter du bureau avec une liasse de papiers et un sourire entendu.",
-          "parlez_moi_de_x": "Cette personne a le rythme dans les gestes et une grande générosité ; je n'ai rien à cacher à son sujet.",
-          "confronte_a_piece": "Voilà une note qui détonne ; pourtant je maintiens ma version, elle est fidèle à la soirée."
+          "ou_etiez_vous": "J'accordais mon violon à {lieu} au créneau {creneau}, entre deux morceaux.",
+          "qui_avez_vous_vu": "J'ai vu {suspect} remonter de {lieu} au créneau {creneau}, un sourire entendu aux lèvres.",
+          "parlez_moi_de_x": "Cette personne a le rythme dans les gestes ; au créneau {creneau}, je n'ai rien à cacher sur {suspect}.",
+          "confronte_a_piece": "Voilà une note qui détonne ; pourtant, cette pièce liée à {objet} ne change pas ma version de {lieu}."
         }
       },
       "elise": {
         "answerTemplates": {
-          "ou_etiez_vous": "Je m'occupais des plants dans la serre et je suis rentrée par le jardin pour me réchauffer.",
-          "qui_avez_vous_vu": "J'ai aperçu Amélie près de la cuisine qui goûtait discrètement la sauce avec une cuillère.",
-          "parlez_moi_de_x": "Cette personne est douce avec les plantes et franche avec les gens ; je n'ai rien de particulier à dire.",
-          "confronte_a_piece": "Cette pièce me surprend, mais elle ne contredit pas ce que j'ai confié tout à l'heure."
+          "ou_etiez_vous": "Je m'occupais des plants à {lieu} au créneau {creneau}, avant de me réchauffer.",
+          "qui_avez_vous_vu": "J'ai aperçu {suspect} près de {lieu} au créneau {creneau}, une cuillère à la main.",
+          "parlez_moi_de_x": "À propos de {suspect}, je n'ai rien de particulier à dire au créneau {creneau}.",
+          "confronte_a_piece": "Cette pièce me surprend, mais elle ne contredit pas ce que j'ai confié sur {lieu} au créneau {creneau}."
         }
       },
       "fabien": {
         "answerTemplates": {
-          "ou_etiez_vous": "Je vérifiais le mécanisme d'une horloge dans le bureau, une habitude que je garde depuis toujours.",
-          "qui_avez_vous_vu": "J'ai vu Basile sortir de la bibliothèque avec un ouvrage sous le bras, très absorbé.",
-          "parlez_moi_de_x": "Cette personne est ponctuelle et minutieuse ; nos échanges restent courtois et sans détour.",
-          "confronte_a_piece": "J'examine cette pièce comme on examine un rouage : elle ne dérègle pas mon récit."
+          "ou_etiez_vous": "Je vérifiais un mécanisme à {lieu} au créneau {creneau}, une habitude que je garde depuis toujours.",
+          "qui_avez_vous_vu": "J'ai vu {suspect} quitter {lieu} au créneau {creneau}, très absorbé.",
+          "parlez_moi_de_x": "Cette personne est ponctuelle et minutieuse ; sur {suspect}, je n'ai rien à ajouter.",
+          "confronte_a_piece": "J'examine cette pièce liée à {objet} comme un rouage : elle ne dérègle pas mon récit de {lieu}."
         }
       },
       "gaspard": {
         "answerTemplates": {
-          "ou_etiez_vous": "Je passais de pièce en pièce pour veiller au confort des invités et raviver les lanternes du jardin.",
-          "qui_avez_vous_vu": "J'ai aperçu Damien près du piano, puis Claire sur le seuil du jardin, toutes lumières allumées.",
-          "parlez_moi_de_x": "Une personne que je sers avec plaisir ; je reste discret par principe et je n'ai rien à ajouter.",
-          "confronte_a_piece": "Cette pièce mérite réflexion, mais elle ne me fait pas dévier de mon témoignage."
+          "ou_etiez_vous": "Je passais à {lieu} au créneau {creneau} pour veiller au confort des invités.",
+          "qui_avez_vous_vu": "J'ai aperçu {suspect} près de {lieu} au créneau {creneau}, toutes lumières allumées.",
+          "parlez_moi_de_x": "Une personne que je sers avec plaisir ; au créneau {creneau}, je reste discret au sujet de {suspect}.",
+          "confronte_a_piece": "Cette pièce liée à {objet} mérite réflexion, mais elle ne me fait pas dévier de mon témoignage sur {lieu}."
         }
       },
       "henriette": {
         "answerTemplates": {
-          "ou_etiez_vous": "Je classais quelques dossiers au bureau et je suis repassée au salon prendre des nouvelles des invités.",
-          "qui_avez_vous_vu": "J'ai vu Élise revenir du jardin avec un sachet de graines et une rose à la main.",
-          "parlez_moi_de_x": "Cette personne a beaucoup de caractère et un cœur généreux ; je n'ai rien à signaler à son sujet.",
-          "confronte_a_piece": "Cette pièce est un joli rebondissement, mais elle s'accorde mal avec ce que vous insinuez."
+          "ou_etiez_vous": "Je classais quelques dossiers à {lieu} au créneau {creneau}, avant de rejoindre les invités.",
+          "qui_avez_vous_vu": "J'ai vu {suspect} revenir de {lieu} au créneau {creneau}, une rose à la main.",
+          "parlez_moi_de_x": "À propos de {suspect}, cette personne a beaucoup de caractère ; je n'ai rien à signaler.",
+          "confronte_a_piece": "Cette pièce est un joli rebondissement, mais elle s'accorde mal avec ce que j'ai vu à {lieu}."
         }
       }
     },
@@ -302,7 +302,7 @@
       "id": "tpl-temoignage",
       "kind": "TESTIMONY",
       "slots": ["objet", "suspect", "lieu"],
-      "text": "À propos de {objet}, {suspect} livre un témoignage qui situe la soirée à {lieu}."
+      "text": "{suspect} affirme avoir vu {objet} à {lieu} pendant la soirée."
     },
     {
       "id": "tpl-document",

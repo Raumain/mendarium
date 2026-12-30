@@ -1,3 +1,6 @@
+// Schéma runtime sans dépendance : le PRD mentionne Zod, mais aucune dépendance runtime n'est
+// déclarée dans la stack, le gate tourne hors réseau avec --frozen-lockfile, et la spec n'exige
+// qu'un schéma.
 export const THEME_SCHEMA_VERSION = 1;
 
 export const EVIDENCE_KINDS = [
@@ -155,7 +158,7 @@ const EVIDENCE_KIND_SET = new Set<string>(EVIDENCE_KINDS);
 const TEMPLATE_VARIABLE_SET = new Set<string>(TEMPLATE_VARIABLES);
 const QUESTION_FAMILY_SET = new Set<string>(QUESTION_FAMILIES);
 const SEMVER_PATTERN =
-  /^\d+\.\d+\.\d+(?:-[0-9A-Za-z-]+(?:\.[0-9A-Za-z-]+)*)?(?:\+[0-9A-Za-z-]+(?:\.[0-9A-Za-z-]+)*)?$/;
+  /^(?:0|[1-9]\d*)\.(?:0|[1-9]\d*)\.(?:0|[1-9]\d*)(?:-[0-9A-Za-z-]+(?:\.[0-9A-Za-z-]+)*)?(?:\+[0-9A-Za-z-]+(?:\.[0-9A-Za-z-]+)*)?$/;
 
 function normalizeForLexicon(value: string): string {
   return value
@@ -195,15 +198,66 @@ export function containsExcludedLexicon(text: string): boolean {
   return findExcludedLexiconTerms(text).length > 0;
 }
 
-function extractTemplateMarkers(text: string): string[] {
+interface ExtractedTemplateMarkers {
+  markers: string[];
+  malformed: string[];
+}
+
+function extractTemplateMarkers(text: string): ExtractedTemplateMarkers {
   const markers: string[] = [];
-  const pattern = /\{([^{}]*)\}/g;
-  let match = pattern.exec(text);
-  while (match !== null) {
-    markers.push(match[1] ?? "");
-    match = pattern.exec(text);
+  const malformed: string[] = [];
+  let index = 0;
+  while (index < text.length) {
+    const character = text[index];
+    if (character === "{") {
+      const closingIndex = text.indexOf("}", index + 1);
+      if (closingIndex === -1) {
+        malformed.push(text.slice(index));
+        break;
+      }
+      const content = text.slice(index + 1, closingIndex);
+      if (content.includes("{")) {
+        malformed.push(text.slice(index, closingIndex + 1));
+        index = closingIndex + 1;
+        continue;
+      }
+      markers.push(content);
+      index = closingIndex + 1;
+      continue;
+    }
+    if (character === "}") {
+      malformed.push("}");
+      index += 1;
+      continue;
+    }
+    index += 1;
   }
-  return markers;
+  return { markers, malformed };
+}
+
+function stripTemplateMarkers(text: string): string {
+  return text.replace(/\{[^{}]*\}/g, " ");
+}
+
+function findLiteralNames(text: string, names: readonly string[]): string[] {
+  const normalized = normalizeForLexicon(stripTemplateMarkers(text));
+  const found: string[] = [];
+  const seen = new Set<string>();
+  for (const name of names) {
+    const normalizedName = normalizeForLexicon(name.trim());
+    if (normalizedName.length === 0 || seen.has(name)) {
+      continue;
+    }
+    const pattern = new RegExp(
+      `(?<![\\p{L}\\p{N}])${escapeForRegExp(normalizedName)}(?![\\p{L}\\p{N}])`,
+      "u",
+    );
+    if (pattern.test(normalized)) {
+      found.push(name);
+      seen.add(name);
+    }
+  }
+  return found;
 }
 
 function isRecord(value: unknown): value is Record<string, unknown> {
@@ -230,7 +284,11 @@ function collectRecursiveIssues(value: unknown, path: string, issues: string[]):
     if (excludedTerms.length > 0) {
       issues.push(`${path} contient un terme du lexique exclu : ${excludedTerms.join(", ")}`);
     }
-    for (const marker of extractTemplateMarkers(value)) {
+    const extracted = extractTemplateMarkers(value);
+    for (const fragment of extracted.malformed) {
+      issues.push(`${path} contient une accolade de gabarit mal formée : ${formatValue(fragment)}`);
+    }
+    for (const marker of extracted.markers) {
       if (!TEMPLATE_VARIABLE_SET.has(marker)) {
         issues.push(`${path} utilise une variable de gabarit inconnue : {${marker}}`);
       }
@@ -250,11 +308,15 @@ function collectRecursiveIssues(value: unknown, path: string, issues: string[]):
   }
 }
 
-function validateCharacters(value: unknown, issues: string[]): Set<string> {
-  const ids = new Set<string>();
+function validateCharacters(
+  value: unknown,
+  issues: string[],
+): { characterIds: Set<string>; characterNames: string[] } {
+  const characterIds = new Set<string>();
+  const characterNames: string[] = [];
   if (!Array.isArray(value)) {
     issues.push("characters doit être un tableau");
-    return ids;
+    return { characterIds, characterNames };
   }
   if (value.length !== 8) {
     issues.push(`characters doit contenir exactement 8 personnages (reçu : ${value.length})`);
@@ -271,6 +333,9 @@ function validateCharacters(value: unknown, issues: string[]): Set<string> {
         issues.push(`${path}.${field} doit être une chaîne non vide`);
       }
     }
+    if (isNonEmptyString(rawCharacter.name)) {
+      characterNames.push(rawCharacter.name);
+    }
     if (rawCharacter.portrait !== undefined && typeof rawCharacter.portrait !== "string") {
       issues.push(`${path}.portrait doit être une chaîne`);
     }
@@ -279,21 +344,22 @@ function validateCharacters(value: unknown, issues: string[]): Set<string> {
         issues.push(`${path}.id en double : ${rawCharacter.id}`);
       }
       seen.add(rawCharacter.id);
-      ids.add(rawCharacter.id);
+      characterIds.add(rawCharacter.id);
     }
   });
-  return ids;
+  return { characterIds, characterNames };
 }
 
 function validateLocations(
   value: unknown,
   issues: string[],
-): { locationIds: string[]; poiIds: Set<string> } {
+): { locationIds: string[]; locationNames: string[]; poiIds: Set<string> } {
   const locationIds: string[] = [];
+  const locationNames: string[] = [];
   const poiIds = new Set<string>();
   if (!Array.isArray(value)) {
     issues.push("locations doit être un tableau");
-    return { locationIds, poiIds };
+    return { locationIds, locationNames, poiIds };
   }
   if (value.length !== 6) {
     issues.push(`locations doit contenir exactement 6 lieux (reçu : ${value.length})`);
@@ -309,6 +375,9 @@ function validateLocations(
       if (!isNonEmptyString(rawLocation[field])) {
         issues.push(`${path}.${field} doit être une chaîne non vide`);
       }
+    }
+    if (isNonEmptyString(rawLocation.name)) {
+      locationNames.push(rawLocation.name);
     }
     if (isNonEmptyString(rawLocation.id)) {
       if (seenLocations.has(rawLocation.id)) {
@@ -344,7 +413,7 @@ function validateLocations(
       }
     });
   });
-  return { locationIds, poiIds };
+  return { locationIds, locationNames, poiIds };
 }
 
 function validateEdges(
@@ -445,7 +514,11 @@ function validateEdges(
   }
 }
 
-function validateSecrets(value: unknown, issues: string[]): void {
+function validateSecrets(
+  value: unknown,
+  characterNames: readonly string[],
+  issues: string[],
+): void {
   if (!Array.isArray(value) || value.length === 0) {
     issues.push("secrets doit être un tableau non vide");
     return;
@@ -467,6 +540,14 @@ function validateSecrets(value: unknown, issues: string[]): void {
         issues.push(`${path}.id en double : ${rawSecret.id}`);
       }
       seen.add(rawSecret.id);
+    }
+    if (isNonEmptyString(rawSecret.revealTemplate)) {
+      const literalCharacters = findLiteralNames(rawSecret.revealTemplate, characterNames);
+      if (literalCharacters.length > 0) {
+        issues.push(
+          `${path}.revealTemplate contient un nom de personnage en dur : ${literalCharacters.join(", ")}`,
+        );
+      }
     }
   });
 }
@@ -501,6 +582,8 @@ function validateNarration(
   value: unknown,
   characterIds: ReadonlySet<string>,
   poiIds: ReadonlySet<string>,
+  characterNames: readonly string[],
+  locationNames: readonly string[],
   issues: string[],
 ): void {
   if (!isRecord(value)) {
@@ -549,8 +632,34 @@ function validateNarration(
         }
       }
       for (const family of QUESTION_FAMILIES) {
-        if (family in templates && !isNonEmptyString(templates[family])) {
+        if (!(family in templates)) {
+          continue;
+        }
+        const rawAnswer = templates[family];
+        if (!isNonEmptyString(rawAnswer)) {
           issues.push(`${path}.answerTemplates.${family} doit être une chaîne non vide`);
+          continue;
+        }
+        const extracted = extractTemplateMarkers(rawAnswer);
+        const hasAuthorizedMarker = extracted.markers.some((marker) =>
+          TEMPLATE_VARIABLE_SET.has(marker),
+        );
+        if (!hasAuthorizedMarker) {
+          issues.push(
+            `${path}.answerTemplates.${family} doit contenir au moins un marqueur parmi ${TEMPLATE_VARIABLES.join(", ")}`,
+          );
+        }
+        const literalCharacters = findLiteralNames(rawAnswer, characterNames);
+        if (literalCharacters.length > 0) {
+          issues.push(
+            `${path}.answerTemplates.${family} contient un nom de personnage en dur : ${literalCharacters.join(", ")}`,
+          );
+        }
+        const literalLocations = findLiteralNames(rawAnswer, locationNames);
+        if (literalLocations.length > 0) {
+          issues.push(
+            `${path}.answerTemplates.${family} contient un nom de lieu en dur : ${literalLocations.join(", ")}`,
+          );
         }
       }
     }
@@ -583,7 +692,11 @@ function validateNarration(
   }
 }
 
-function validateEvidenceTemplates(value: unknown, issues: string[]): void {
+function validateEvidenceTemplates(
+  value: unknown,
+  characterNames: readonly string[],
+  issues: string[],
+): void {
   if (!Array.isArray(value) || value.length === 0) {
     issues.push("evidenceTemplates doit être un tableau non vide");
     return;
@@ -630,10 +743,17 @@ function validateEvidenceTemplates(value: unknown, issues: string[]): void {
     if (!isNonEmptyString(rawTemplate.text)) {
       issues.push(`${path}.text doit être une chaîne non vide`);
     } else {
-      for (const marker of extractTemplateMarkers(rawTemplate.text)) {
+      const extracted = extractTemplateMarkers(rawTemplate.text);
+      for (const marker of extracted.markers) {
         if (!slotList.includes(marker)) {
           issues.push(`${path}.text utilise {${marker}} absent de slots`);
         }
+      }
+      const literalCharacters = findLiteralNames(rawTemplate.text, characterNames);
+      if (literalCharacters.length > 0) {
+        issues.push(
+          `${path}.text contient un nom de personnage en dur : ${literalCharacters.join(", ")}`,
+        );
       }
     }
     for (const field of ["unlocks", "requires"] as const) {
@@ -668,13 +788,13 @@ export function validateThemePack(input: unknown): ThemePack {
     }
   }
 
-  const characterIds = validateCharacters(input.characters, issues);
-  const { locationIds, poiIds } = validateLocations(input.locations, issues);
+  const { characterIds, characterNames } = validateCharacters(input.characters, issues);
+  const { locationIds, locationNames, poiIds } = validateLocations(input.locations, issues);
   validateEdges(input.edges, locationIds, input.startLocationId, issues);
-  validateSecrets(input.secrets, issues);
+  validateSecrets(input.secrets, characterNames, issues);
   validateMobiles(input.mobiles, issues);
-  validateNarration(input.narration, characterIds, poiIds, issues);
-  validateEvidenceTemplates(input.evidenceTemplates, issues);
+  validateNarration(input.narration, characterIds, poiIds, characterNames, locationNames, issues);
+  validateEvidenceTemplates(input.evidenceTemplates, characterNames, issues);
 
   if (issues.length > 0) {
     throw new ThemePackValidationError(issues);
