@@ -178,7 +178,9 @@ test("l'hôte se reconnecte par le code et le jeton, rattrape l'état complet et
   await player1.waitFor(
     (message) =>
       message.type === "state" &&
-      message.state.roleCards.some((card) => card.family === family && card.holderId === "player-1"),
+      message.state.roleCards.some(
+        (card) => card.family === family && card.holderId === "player-1",
+      ),
     "player1 détient la carte de rôle",
   );
 
