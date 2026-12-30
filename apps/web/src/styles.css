@@ -2687,304 +2687,662 @@ button.secondary:hover:not(:disabled) {
   }
 }
 
-/* Aplatissement de l'interface téléphone sur mobile ------------------------ */
-@media (max-width: 639px) {
+/* Aplatissement de l'interface téléphone (tous écrans) --------------------- */
+.page--phone {
+  padding: 0;
+  background: var(--paper);
+}
+
+.page--phone .phone-card {
+  max-width: none;
+  min-height: 100dvh;
+  padding: 0 1rem calc(5.9rem + env(safe-area-inset-bottom));
+  border: 0;
+  border-top: 3px solid var(--gold);
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+}
+
+.page--phone .phone-header {
+  margin: 0 -1rem 0.25rem;
+  padding: calc(0.4rem + env(safe-area-inset-top)) 1rem 0.45rem;
+  border-radius: 0;
+  border-bottom: 1px solid var(--line);
+  background: color-mix(in srgb, var(--paper) 90%, transparent);
+  box-shadow: none;
+}
+
+.page--phone .phone-brand {
+  gap: 0.5rem;
+}
+
+.page--phone .phone-emblem {
+  width: 2.05rem;
+  height: 2.05rem;
+}
+
+.page--phone .phone-brand h1 {
+  font-size: 1.45rem;
+}
+
+.page--phone .phone-status {
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: 0.2rem 0.75rem;
+  margin-top: 0.1rem;
+}
+
+.page--phone .phone-status .detail-chip {
+  flex: 1 1 auto;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0.05rem;
+  min-width: max-content;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+}
+
+.page--phone .phone-status dt {
+  display: flex;
+  align-items: center;
+  gap: 0.25rem;
+  font-size: 0.55rem;
+  letter-spacing: 0.07em;
+  line-height: 1.2;
+}
+
+.page--phone .phone-status dd {
+  font-size: 0.82rem;
+  line-height: 1.25;
+  white-space: nowrap;
+  overflow: visible;
+  text-overflow: clip;
+}
+
+.page--phone .phone-status .phase-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.28rem;
+  font-size: 0.8rem;
+  white-space: nowrap;
+}
+
+.page--phone .phone-tabpanels {
+  margin-top: 0;
+}
+
+.page--phone .phone-tabpanel,
+.page--phone .phone-subpanel {
+  gap: 0.7rem;
+}
+
+.page--phone .phone-section {
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+}
+
+.page--phone .phone-section h2 {
+  margin-bottom: 0.45rem;
+  font-size: 1.1rem;
+}
+
+.page--phone .phone-section h2::after {
+  display: none;
+}
+
+.page--phone .phone-tabpanel > .phone-section + .phone-section {
+  padding-top: 0.7rem;
+  border-top: 1px solid var(--line);
+}
+
+.page--phone .phone-subpanel .phone-section h2 {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  border: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+.page--phone .phone-subtabs {
+  gap: 0;
+  padding: 0;
+  border: 0;
+  border-bottom: 1px solid var(--line);
+  border-radius: 0;
+  background: transparent;
+}
+
+.page--phone .phone-subtabs .phone-subtab {
+  position: relative;
+  min-height: 2.75rem;
+  padding: 0.35rem 0.35rem 0.55rem;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+  color: var(--ink-soft);
+}
+
+.page--phone .phone-subtabs .phone-subtab[aria-pressed="true"] {
+  background: transparent;
+  color: var(--ink);
+}
+
+.page--phone .phone-subtabs .phone-subtab[aria-pressed="true"]::after {
+  content: "";
+  position: absolute;
+  right: 0.55rem;
+  bottom: -1px;
+  left: 0.55rem;
+  height: 3px;
+  border-radius: 3px 3px 0 0;
+  background: var(--burgundy);
+}
+
+.page--phone .phone-tabpanel .phone-list {
+  margin-top: 0.15rem;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+}
+
+.page--phone .phone-tabpanel .phone-list > li {
+  padding-right: 0;
+  padding-left: 0;
+  border-bottom: 1px solid var(--line);
+}
+
+.page--phone .phone-tabpanel .phone-list > li:last-child {
+  border-bottom: 0;
+}
+
+.page--phone .phone-tabpanel .phone-list > li.phone-list-narrative {
+  padding-top: 0.65rem;
+  padding-bottom: 0.65rem;
+}
+
+.page--phone .phone-tabpanel .phone-list > li.phone-list-line:not(.phone-list-row) {
+  line-height: 2rem;
+  padding-top: 0.5rem;
+  padding-bottom: 0.5rem;
+}
+
+.page--phone .phone-tabpanel .phone-list > li > button {
+  min-height: 2.4rem;
+  padding: 0.3rem 0.7rem;
+  border: 1px solid var(--line-strong);
+  border-radius: 999px;
+  background-color: transparent;
+  background-image: none;
+  color: var(--ink);
+  font-size: 0.78rem;
+  box-shadow: none;
+}
+
+.page--phone .phone-tabpanel .phone-list > li > button:hover:not(:disabled) {
+  border-color: var(--gold);
+  background-color: var(--paper-sunk);
+  box-shadow: none;
+}
+
+.page--phone .current-location {
+  min-height: 7rem;
+  margin: 0 -1rem 0.55rem;
+  border-right: 0;
+  border-left: 0;
+  border-radius: 0;
+}
+
+.page--phone .current-location-label {
+  padding: 0.65rem 1rem;
+  font-size: 1.06rem;
+}
+
+.page--phone .phone-list--destinations > li.phone-list-row {
+  gap: 0;
+  padding: 0;
+}
+
+.page--phone .phone-list--destinations > li.phone-list-row > button {
+  width: 100%;
+  min-height: 3.15rem;
+  justify-content: flex-start;
+  gap: 0.55rem;
+  padding: 0.65rem 0.25rem;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+  color: var(--ink);
+  font-size: 0.95rem;
+}
+
+.page--phone .phone-list--destinations > li.phone-list-row > button:hover:not(:disabled),
+.page--phone .phone-list--destinations > li.phone-list-row > button:active:not(:disabled) {
+  transform: none;
+  background: var(--paper-sunk);
+  box-shadow: none;
+}
+
+.page--phone .accusation-note {
+  margin-bottom: 0.85rem;
+  padding: 0.1rem 0 0.1rem 0.65rem;
+  border: 0;
+  border-left: 3px solid var(--burgundy);
+  border-radius: 0;
+  background: transparent;
+}
+
+.page--phone .phone-locked-recap {
+  padding: 0;
+  border: 0;
+  background: transparent;
+}
+
+.page--phone .phone-reveal-banner {
+  margin: 0 -1rem 0.35rem;
+  padding: 0.5rem 1rem;
+  border: 0;
+  border-radius: 0;
+}
+
+.page--phone .join-hero {
+  margin: 0 -1rem 0.85rem;
+  border-right: 0;
+  border-left: 0;
+  border-radius: 0;
+}
+
+.page--phone .phone-lobby {
+  gap: 0;
+  margin: 0 -1rem;
+}
+
+.page--phone .phone-lobby-hero {
+  margin: 0;
+  aspect-ratio: 16 / 10;
+  border-right: 0;
+  border-left: 0;
+  border-radius: 0;
+}
+
+.page--phone .phone-lobby-card {
+  gap: 0.45rem;
+  margin: 0;
+  padding: 1rem 1rem 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+}
+
+/* Téléphone sur grand écran : colonne centrée, sans cartes imbriquées ------- */
+@media (min-width: 640px) {
   .page--phone {
-    padding: 0;
-    background: var(--paper);
+    padding: 1.5rem 1rem 3rem;
   }
 
   .page--phone .phone-card {
-    max-width: none;
-    min-height: 100dvh;
-    padding: 0 1rem calc(5.9rem + env(safe-area-inset-bottom));
-    border: 0;
-    border-top: 3px solid var(--gold);
-    border-radius: 0;
-    background: transparent;
-    box-shadow: none;
+    max-width: 32rem;
+    min-height: auto;
+    margin-inline: auto;
+  }
+}
+
+/* Écran hôte aplati : pleine largeur, sections sur papier, sans cartes ------ */
+.page.host-page {
+  justify-content: flex-start;
+  align-items: stretch;
+  padding: 0 0 2.5rem;
+}
+
+.host-page .card--wide.board {
+  width: 100%;
+  max-width: none;
+  padding: 0;
+  overflow: visible;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+}
+
+.host-masthead {
+  min-height: 14rem;
+  border: 0;
+  border-radius: 0;
+}
+
+@media (min-width: 720px) {
+  .host-masthead {
+    min-height: 16rem;
+  }
+}
+
+.host-masthead-overlay {
+  max-width: 72rem;
+  margin-inline: auto;
+  padding-top: 1.25rem;
+  padding-bottom: 1.25rem;
+  padding-inline: 1rem;
+}
+
+@media (min-width: 720px) {
+  .host-masthead-overlay {
+    padding-top: 1.75rem;
+    padding-bottom: 1.75rem;
+    padding-inline: 2rem;
+  }
+}
+
+.board-body {
+  width: 100%;
+  max-width: 72rem;
+  margin-inline: auto;
+  padding: 1rem 1rem 0;
+}
+
+@media (min-width: 720px) {
+  .board-body {
+    padding: 1.5rem 2rem 0;
+  }
+}
+
+/* Bandeau de métadonnées de l'hôte */
+.host-page .details {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem 1.75rem;
+  margin: 0;
+  padding-bottom: 1rem;
+  border-bottom: 1px solid var(--line);
+}
+
+.host-page .details .detail-chip {
+  display: flex;
+  flex-direction: column;
+  gap: 0.1rem;
+  min-width: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+}
+
+.host-page .details dt {
+  font-size: 0.64rem;
+  letter-spacing: 0.09em;
+}
+
+.host-page .details dd {
+  font-size: 0.95rem;
+}
+
+.host-page .details dd button {
+  padding: 0.22rem 0.55rem;
+  border: 1px solid var(--line-strong);
+  border-radius: 999px;
+  background-color: transparent;
+  background-image: none;
+  color: var(--ink-soft);
+  font-size: 0.72rem;
+  font-weight: 600;
+  box-shadow: none;
+}
+
+.host-page .details dd button:hover:not(:disabled) {
+  border-color: var(--gold);
+  background-color: var(--paper-sunk);
+  color: var(--ink);
+  box-shadow: none;
+}
+
+/* Lobby aplati */
+.host-page .lobby {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 1.5rem;
+  align-items: center;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+}
+
+@media (min-width: 720px) {
+  .host-page .lobby {
+    grid-template-columns: minmax(0, 1fr) minmax(12rem, 0.7fr);
+    gap: 1.5rem;
+  }
+}
+
+.host-page .lobby-art {
+  border: 1px solid var(--line);
+  border-radius: var(--radius-md);
+  background: var(--paper-sunk);
+}
+
+/* Sections hôtes à plat */
+.host-page .host-sections {
+  gap: 0;
+  margin-top: 0;
+}
+
+.host-page .host-section {
+  position: relative;
+  padding: 1.5rem 0;
+  border: 0;
+  border-top: 1px solid var(--line);
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+}
+
+.host-page .host-section:first-child {
+  border-top: 0;
+  padding-top: 0.75rem;
+}
+
+.host-page .host-section h2 {
+  margin: 0 0 0.85rem;
+}
+
+.host-page .host-section--accent {
+  border-top: 0;
+  border-left: 3px solid var(--burgundy);
+  padding-left: 1rem;
+}
+
+.host-page .role-cards {
+  grid-template-columns: repeat(auto-fit, minmax(14rem, 1fr));
+  gap: 0.15rem 1.5rem;
+}
+
+.host-page .role-cards li {
+  padding: 0.15rem 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+}
+
+/* Carte des lieux à plat : seule l'illustration garde ses coins arrondis */
+.host-page .location-card {
+  overflow: visible;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+  transition: none;
+}
+
+.host-page .location-card:hover {
+  transform: none;
+  box-shadow: none;
+}
+
+.host-page .location-media {
+  overflow: hidden;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-md);
+  background: var(--paper-sunk);
+}
+
+.host-page .location-body {
+  gap: 0.5rem;
+  padding: 0.6rem 0.1rem 0;
+}
+
+/* Listes de faits à plat */
+.host-page .discovered-pois,
+.host-page .journal-list,
+.host-page .frise-list {
+  gap: 0;
+}
+
+.host-page .discovered-pois li,
+.host-page .journal-list li,
+.host-page .frise-list li {
+  padding: 0.55rem 0;
+  border: 0;
+  border-bottom: 1px solid var(--line);
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+}
+
+.host-page .discovered-pois li:last-child,
+.host-page .journal-list li:last-child,
+.host-page .frise-list li:last-child {
+  border-bottom: 0;
+}
+
+/* Révélation à plat */
+.host-page .reveal-overview {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 1.25rem 2rem;
+  align-items: start;
+  padding-bottom: 1.25rem;
+  border-bottom: 1px solid var(--line);
+}
+
+@media (min-width: 860px) {
+  .host-page .reveal-overview {
+    grid-template-columns: minmax(0, 1.25fr) minmax(0, 0.75fr);
   }
 
-  .page--phone .phone-header {
-    margin: 0 -1rem 0.25rem;
-    padding: calc(0.4rem + env(safe-area-inset-top)) 1rem 0.45rem;
-    border-radius: 0;
-    border-bottom: 1px solid var(--line);
-    background: color-mix(in srgb, var(--paper) 90%, transparent);
-    box-shadow: none;
+  .host-page .reveal-score {
+    padding-left: 1.5rem;
+    border-left: 1px solid var(--line);
   }
+}
 
-  .page--phone .phone-brand {
-    gap: 0.5rem;
-  }
+.host-page .reveal-culprit,
+.host-page .reveal-score {
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+}
 
-  .page--phone .phone-emblem {
-    width: 2.05rem;
-    height: 2.05rem;
-  }
+.host-page .reveal-fact {
+  padding: 0.1rem 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+}
 
-  .page--phone .phone-brand h1 {
-    font-size: 1.45rem;
-  }
+.host-page .table-scroll {
+  overflow-x: auto;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+}
 
-  .page--phone .phone-status {
-    flex-wrap: wrap;
-    align-items: flex-start;
-    gap: 0.2rem 0.75rem;
-    margin-top: 0.1rem;
-  }
+.host-page .reveal-timeline thead th {
+  border-bottom: 1px solid var(--line-strong);
+  background: transparent;
+}
 
-  .page--phone .phone-status .detail-chip {
-    flex: 1 1 auto;
-    flex-direction: column;
-    align-items: flex-start;
-    gap: 0.05rem;
-    min-width: max-content;
-    padding: 0;
-    border: 0;
-    border-radius: 0;
-    background: transparent;
-    box-shadow: none;
-  }
+.host-page .reveal-timeline tbody tr:nth-child(even) {
+  background: transparent;
+}
 
-  .page--phone .phone-status dt {
-    display: flex;
-    align-items: center;
-    gap: 0.25rem;
-    font-size: 0.55rem;
-    letter-spacing: 0.07em;
-    line-height: 1.2;
-  }
+.host-page .reveal-evidence {
+  gap: 0.9rem 1.5rem;
+}
 
-  .page--phone .phone-status dd {
-    font-size: 0.82rem;
-    line-height: 1.25;
-    white-space: nowrap;
-    overflow: visible;
-    text-overflow: clip;
-  }
+.host-page .evidence-card {
+  padding: 0.05rem 0 0.05rem 0.8rem;
+  border: 0;
+  border-left: 2px solid var(--gold);
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+}
 
-  .page--phone .phone-status .phase-pill {
-    display: inline-flex;
-    align-items: center;
-    gap: 0.28rem;
-    font-size: 0.8rem;
-    white-space: nowrap;
-  }
+.host-page .reveal-paths {
+  gap: 0;
+}
 
-  .page--phone .phone-tabpanels {
-    margin-top: 0;
-  }
+.host-page .path-card {
+  padding: 0.55rem 0;
+  border: 0;
+  border-bottom: 1px solid var(--line);
+  border-radius: 0;
+  background: transparent;
+}
 
-  .page--phone .phone-tabpanel,
-  .page--phone .phone-subpanel {
-    gap: 0.7rem;
-  }
+.host-page .path-card:last-child {
+  border-bottom: 0;
+}
 
-  .page--phone .phone-section {
-    padding: 0;
-    border: 0;
-    border-radius: 0;
-    background: transparent;
-    box-shadow: none;
-  }
+.host-page .reveal-accusations {
+  grid-template-columns: minmax(0, 1fr);
+  gap: 0.4rem 1.5rem;
+}
 
-  .page--phone .phone-section h2 {
-    margin-bottom: 0.45rem;
-    font-size: 1.1rem;
+@media (min-width: 720px) {
+  .host-page .reveal-accusations {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
   }
+}
 
-  .page--phone .phone-section h2::after {
-    display: none;
-  }
+.host-page .accusation-card {
+  padding: 0.45rem 0 0.45rem 0.7rem;
+  border: 0;
+  border-left: 2px solid var(--line-strong);
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+}
 
-  .page--phone .phone-tabpanel > .phone-section + .phone-section {
-    padding-top: 0.7rem;
-    border-top: 1px solid var(--line);
-  }
+.host-page .accusation-card--correct {
+  border-left-color: var(--forest);
+  background: transparent;
+}
 
-  .page--phone .phone-subpanel .phone-section h2 {
-    position: absolute;
-    width: 1px;
-    height: 1px;
-    margin: -1px;
-    padding: 0;
-    border: 0;
-    overflow: hidden;
-    clip-path: inset(50%);
-    white-space: nowrap;
-  }
+.host-page .accusation-card--wrong {
+  border-left-color: var(--burgundy);
+  background: transparent;
+}
 
-  .page--phone .phone-subtabs {
-    gap: 0;
-    padding: 0;
-    border: 0;
-    border-bottom: 1px solid var(--line);
-    border-radius: 0;
-    background: transparent;
-  }
-
-  .page--phone .phone-subtabs .phone-subtab {
-    position: relative;
-    min-height: 2.75rem;
-    padding: 0.35rem 0.35rem 0.55rem;
-    border: 0;
-    border-radius: 0;
-    background: transparent;
-    box-shadow: none;
-    color: var(--ink-soft);
-  }
-
-  .page--phone .phone-subtabs .phone-subtab[aria-pressed="true"] {
-    background: transparent;
-    color: var(--ink);
-  }
-
-  .page--phone .phone-subtabs .phone-subtab[aria-pressed="true"]::after {
-    content: "";
-    position: absolute;
-    right: 0.55rem;
-    bottom: -1px;
-    left: 0.55rem;
-    height: 3px;
-    border-radius: 3px 3px 0 0;
-    background: var(--burgundy);
-  }
-
-  .page--phone .phone-tabpanel .phone-list {
-    margin-top: 0.15rem;
-    border: 0;
-    border-radius: 0;
-    background: transparent;
-    box-shadow: none;
-  }
-
-  .page--phone .phone-tabpanel .phone-list > li {
-    padding-right: 0;
-    padding-left: 0;
-    border-bottom: 1px solid var(--line);
-  }
-
-  .page--phone .phone-tabpanel .phone-list > li:last-child {
-    border-bottom: 0;
-  }
-
-  .page--phone .phone-tabpanel .phone-list > li.phone-list-narrative {
-    padding-top: 0.65rem;
-    padding-bottom: 0.65rem;
-  }
-
-  .page--phone .phone-tabpanel .phone-list > li.phone-list-line:not(.phone-list-row) {
-    line-height: 2rem;
-    padding-top: 0.5rem;
-    padding-bottom: 0.5rem;
-  }
-
-  .page--phone .phone-tabpanel .phone-list > li > button {
-    min-height: 2.4rem;
-    padding: 0.3rem 0.7rem;
-    border: 1px solid var(--line-strong);
-    border-radius: 999px;
-    background-color: transparent;
-    background-image: none;
-    color: var(--ink);
-    font-size: 0.78rem;
-    box-shadow: none;
-  }
-
-  .page--phone .phone-tabpanel .phone-list > li > button:hover:not(:disabled) {
-    border-color: var(--gold);
-    background-color: var(--paper-sunk);
-    box-shadow: none;
-  }
-
-  .page--phone .current-location {
-    min-height: 7rem;
-    margin: 0 -1rem 0.55rem;
-    border-right: 0;
-    border-left: 0;
-    border-radius: 0;
-  }
-
-  .page--phone .current-location-label {
-    padding: 0.65rem 1rem;
-    font-size: 1.06rem;
-  }
-
-  .page--phone .phone-list--destinations > li.phone-list-row {
-    gap: 0;
-    padding: 0;
-  }
-
-  .page--phone .phone-list--destinations > li.phone-list-row > button {
-    width: 100%;
-    min-height: 3.15rem;
-    justify-content: flex-start;
-    gap: 0.55rem;
-    padding: 0.65rem 0.25rem;
-    border: 0;
-    border-radius: 0;
-    background: transparent;
-    box-shadow: none;
-    color: var(--ink);
-    font-size: 0.95rem;
-  }
-
-  .page--phone .phone-list--destinations > li.phone-list-row > button:hover:not(:disabled),
-  .page--phone .phone-list--destinations > li.phone-list-row > button:active:not(:disabled) {
-    transform: none;
-    background: var(--paper-sunk);
-    box-shadow: none;
-  }
-
-  .page--phone .accusation-note {
-    margin-bottom: 0.85rem;
-    padding: 0.1rem 0 0.1rem 0.65rem;
-    border: 0;
-    border-left: 3px solid var(--burgundy);
-    border-radius: 0;
-    background: transparent;
-  }
-
-  .page--phone .phone-locked-recap {
-    padding: 0;
-    border: 0;
-    background: transparent;
-  }
-
-  .page--phone .phone-reveal-banner {
-    margin: 0 -1rem 0.35rem;
-    padding: 0.5rem 1rem;
-    border: 0;
-    border-radius: 0;
-  }
-
-  .page--phone .join-hero {
-    margin: 0 -1rem 0.85rem;
-    border-right: 0;
-    border-left: 0;
-    border-radius: 0;
-  }
-
-  .page--phone .phone-lobby {
-    gap: 0;
-    margin: 0 -1rem;
-  }
-
-  .page--phone .phone-lobby-hero {
-    margin: 0;
-    aspect-ratio: 16 / 10;
-    border-right: 0;
-    border-left: 0;
-    border-radius: 0;
-  }
-
-  .page--phone .phone-lobby-card {
-    gap: 0.45rem;
-    margin: 0;
-    padding: 1rem 1rem 0;
-    border: 0;
-    border-radius: 0;
-    background: transparent;
-  }
+.host-page .accusation-card--abstention {
+  border-left-color: var(--line-strong);
+  background: transparent;
 }
