@@ -1,12 +1,12 @@
 import { type ActionFamily, TOTAL_TURNS } from "@enquete/engine";
 import type {
-  ErrorMessage,
   Phase,
   PrivateReading,
   PublicFact,
   PublicFriseEntry,
+  SubmitMessage,
 } from "@enquete/protocol";
-import { isSubmissionClosed } from "./state-machine";
+import { applySubmission, isSubmissionClosed, type SubmissionOutcome } from "./state-machine";
 import {
   confirmAction,
   confirmMove,
@@ -44,6 +44,7 @@ export interface RoundState {
   readonly frise: readonly PublicFriseEntry[];
   readonly readings: readonly PrivateReading[];
   readonly accusations: readonly AccusationRecord[];
+  readonly processedActionIds: readonly string[];
 }
 
 export type RoundTurn =
@@ -62,15 +63,7 @@ export type RoundTurn =
 
 export type RoundErrorCode = "PHASE_CLOSED" | TurnBudgetErrorCode;
 
-export type RoundResult =
-  | { readonly ok: true; readonly state: RoundState }
-  | {
-      readonly ok: false;
-      readonly code: "PHASE_CLOSED";
-      readonly message: ErrorMessage;
-      readonly state: RoundState;
-    }
-  | { readonly ok: false; readonly code: TurnBudgetErrorCode; readonly state: RoundState };
+export type RoundResult = SubmissionOutcome<RoundState, RoundErrorCode>;
 
 /**
  * Résout un tour de manche : applique le budget, journalise le fait public, ajoute la lecture
@@ -150,4 +143,17 @@ export function resolveRoundTurn(state: RoundState, turn: RoundTurn): RoundResul
       accusations,
     },
   };
+}
+
+/**
+ * Soumet un tour de manche en garantissant l'idempotence par acteur et actionId.
+ */
+export function submitRoundTurn(
+  state: RoundState,
+  submission: SubmitMessage,
+  turn: RoundTurn,
+): RoundResult {
+  return applySubmission(state, submission, turn.actorId, (current) =>
+    resolveRoundTurn(current, turn),
+  );
 }

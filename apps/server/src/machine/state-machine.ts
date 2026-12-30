@@ -8,24 +8,29 @@ export interface SubmissionState extends PhaseState {
   readonly processedActionIds: readonly string[];
 }
 
-export type SubmissionOutcome<S> =
+export type SubmissionOutcome<S, C extends string = ErrorCode> =
   | { readonly ok: true; readonly state: S }
   | {
       readonly ok: false;
-      readonly code: ErrorCode;
-      readonly message: ErrorMessage;
+      readonly code: C;
+      readonly message?: ErrorMessage;
       readonly state: S;
     };
+
+export function submissionKey(actorId: string, actionId: string): string {
+  return `${actorId}\u0000${actionId}`;
+}
 
 export function isSubmissionClosed(phase: Phase): boolean {
   return phase === "reveal";
 }
 
-export function applySubmission<S extends SubmissionState>(
+export function applySubmission<S extends SubmissionState, C extends string = ErrorCode>(
   state: S,
   submission: SubmitMessage,
-  apply: (state: S, submission: SubmitMessage) => S,
-): SubmissionOutcome<S> {
+  actorId: string,
+  apply: (state: S, submission: SubmitMessage) => SubmissionOutcome<S, C>,
+): SubmissionOutcome<S, C | ErrorCode> {
   if (isSubmissionClosed(state.phase)) {
     return {
       ok: false,
@@ -35,16 +40,21 @@ export function applySubmission<S extends SubmissionState>(
     };
   }
 
-  if (state.processedActionIds.includes(submission.actionId)) {
+  const key = submissionKey(actorId, submission.actionId);
+  if (state.processedActionIds.includes(key)) {
     return { ok: true, state };
   }
 
-  const applied = apply(state, submission);
+  const outcome = apply(state, submission);
+  if (!outcome.ok) {
+    return outcome;
+  }
+
   return {
     ok: true,
     state: {
-      ...applied,
-      processedActionIds: [...state.processedActionIds, submission.actionId],
+      ...outcome.state,
+      processedActionIds: [...state.processedActionIds, key],
     },
   };
 }
