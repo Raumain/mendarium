@@ -37,7 +37,17 @@ function isServerMessage(value: unknown): value is ServerMessage {
         typeof value.annotation === "string"
       );
     case "reveal":
-      return isRecord(value.reveal) && typeof value.reveal.culpritId === "string";
+      return (
+        isRecord(value.reveal) &&
+        typeof value.reveal.culpritId === "string" &&
+        typeof value.reveal.resolved === "boolean" &&
+        typeof value.reveal.turnsRemaining === "number" &&
+        Number.isInteger(value.reveal.turnsRemaining) &&
+        value.reveal.turnsRemaining >= 0 &&
+        typeof value.reveal.totalTurns === "number" &&
+        Number.isInteger(value.reveal.totalTurns) &&
+        value.reveal.totalTurns > 0
+      );
     case "error":
       return (
         isErrorCode(value.code) &&
