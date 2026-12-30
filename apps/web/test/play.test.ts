@@ -279,6 +279,69 @@ test("la session joueur gère playerId optionnel : ancienne session, persistance
   expect(loadPlayerSession(storage)).toBeNull();
 });
 
+test("une session reprise rejoue le jeton et rattrape avatar, crédits et lecture privée au carnet", () => {
+  const storage = new MemoryStorage();
+  savePlayerSession(storage, {
+    roomCode: "ABCDE",
+    playerToken: "jeton-joueur",
+    playerId: "player-1",
+  });
+  const stored = loadPlayerSession(storage);
+  if (stored === null) {
+    throw new Error("la session joueur doit être relue depuis le stockage");
+  }
+  expect(buildResumePlayerMessage(stored)).toEqual({
+    type: "resume_player",
+    roomCode: "ABCDE",
+    playerToken: "jeton-joueur",
+  });
+
+  const resumedState = makeInvestigationState({
+    players: [
+      { id: "player-1", label: "Joueur 1", connected: true, locationId: "salon" },
+      { id: "player-2", label: "Joueur 2", connected: true, locationId: "hall" },
+    ],
+    roleCards: [
+      { family: "Fouille", holderId: "player-1", creditsRemaining: 3 },
+      { family: "Interrogatoire", holderId: null, creditsRemaining: 5 },
+      { family: "Analyse", holderId: "player-2", creditsRemaining: 3 },
+      { family: "Archives", holderId: null, creditsRemaining: 3 },
+    ],
+    journal: [{ id: "fact-1", round: 2, text: "Le joueur 1 explore le salon." }],
+    frise: [{ factId: "fact-1", round: 2 }],
+  });
+  const replayedReading: PrivateReading = {
+    id: "reading-1",
+    actorId: "player-1",
+    round: 2,
+    text: "Lecture privée rejouée après reconnexion.",
+  };
+  const readings = addPrivateReading([], replayedReading);
+
+  expect(currentPlayerLocation(resumedState, stored.playerId)).toEqual({
+    id: "salon",
+    name: "Salon",
+  });
+  expect(buildPhoneResourcesView(resumedState).credits).toContainEqual({
+    family: "Fouille",
+    creditsRemaining: 3,
+  });
+  expect(buildPhoneRoleCardViews(resumedState, stored.playerId)[0]).toMatchObject({
+    family: "Fouille",
+    heldByMe: true,
+    holderLabel: "Toi",
+  });
+  expect(buildPhoneNotebookEntries(resumedState, readings)).toEqual([
+    { id: "fact-1", round: 2, kind: "public", text: "Le joueur 1 explore le salon." },
+    {
+      id: "reading-1",
+      round: 2,
+      kind: "private",
+      text: "Lecture privée rejouée après reconnexion.",
+    },
+  ]);
+});
+
 test("buildPhoneResourcesView expose les manches et les crédits par rôle dans l'ordre des cartes", () => {
   const state: PublicState = {
     roomCode: "ABCDE",
