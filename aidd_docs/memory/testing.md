@@ -19,10 +19,10 @@ Dépôt greenfield : aucun test n'existe encore ; le contrat ci-dessous est déc
 
 - Chaque test de propriété est reproductible par seed, affichée en cas d'échec.
 - Aucune assertion temporelle : horloge injectée, temps manipulé dans les tests, pas de minuteur réel.
-- `GATE_PROP_RUNS` fixe le nombre d'itérations des propriétés : 2000 dans le gate (jamais plus), 10000 pour la vérification pré-déploiement via `test:prop`.
+- `GATE_PROP_RUNS` fixe le nombre d'itérations des propriétés : 10000 par défaut et dans le gate (jamais plus).
 - Tests dans `test/` à côté de chaque paquet concerné (`packages/engine/test`, `apps/server/test`).
 
 ## Run
 
 - Gate complet : `docker compose run --rm gate`.
-- Propriétés pré-déploiement : `docker compose run --rm -e GATE_PROP_RUNS=10000 gate bun run test:prop`.
+- Propriétés seules : `docker compose run --rm gate bun run test:prop`.

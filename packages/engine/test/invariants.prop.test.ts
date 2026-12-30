@@ -12,8 +12,8 @@ import {
 import { manoirPack } from "./fixtures/manoir";
 
 const rawRuns = process.env.GATE_PROP_RUNS;
-const parsedRuns = rawRuns === undefined ? 2000 : Number.parseInt(rawRuns, 10);
-const RUNS = Number.isFinite(parsedRuns) && parsedRuns > 0 ? parsedRuns : 2000;
+const parsedRuns = rawRuns === undefined ? 10000 : Number.parseInt(rawRuns, 10);
+const RUNS = Number.isFinite(parsedRuns) && parsedRuns > 0 ? parsedRuns : 10000;
 
 const EXPECTED_CHECK_IDS = [
   "unicite",

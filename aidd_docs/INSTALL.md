@@ -192,7 +192,7 @@ bun run gate =
   && tsc --noEmit
   && knip
   && depcruise
-  && GATE_PROP_RUNS=2000 bun test
+  && GATE_PROP_RUNS=10000 bun test
 ```
 
 - **Étape 1 — `bun install --frozen-lockfile` :** échoue si `bun.lock` est désynchronisé. Le conteneur `ci` contient déjà `node_modules` et le cache Bun copiés depuis `deps` ; le gate s'exécute sans réseau.
@@ -200,9 +200,9 @@ bun run gate =
 - **Étape 3 — `tsc --noEmit` :** typecheck de tous les workspaces, avec `strict`, `noUncheckedIndexedAccess` et `exactOptionalPropertyTypes`.
 - **Étape 4 — `knip` :** dépendances, exports et fichiers non utilisés. Aucune correction automatique.
 - **Étape 5 — `depcruise` :** frontières F1 à F5 vérifiées mécaniquement, sans cache ni correction.
-- **Étape 6 — `bun test` :** unitaires et propriétés. `GATE_PROP_RUNS=2000` est imposé par le script du gate : le gate ne lance jamais plus de 2000 itérations par propriété, même si la variable est surchargée dans l'environnement.
+- **Étape 6 — `bun test` :** unitaires et propriétés. `GATE_PROP_RUNS=10000` est imposé par le script du gate : le gate ne lance jamais plus de 10000 itérations par propriété, même si la variable est surchargée dans l'environnement.
 
-Règles de déterminisme appliquées : zéro auto-correction (G1), aucun accès réseau dans le conteneur du gate (G2), seed explicite et rejouable dans chaque suite property-based avec affichage de la seed en cas d'échec (G3), aucune assertion temporelle — horloge injectée et temps manipulé dans les tests (G4), sortie stable et ordre fixe (G5), versions exactes des outils du gate sans `^` et `bun.lock` commité (G6), `GATE_PROP_RUNS` à 2000 par défaut et jamais dépassé par le gate (G7). `bun run test:prop` lit `GATE_PROP_RUNS` et sert uniquement à la vérification pré-déploiement à 10000 itérations.
+Règles de déterminisme appliquées : zéro auto-correction (G1), aucun accès réseau dans le conteneur du gate (G2), seed explicite et rejouable dans chaque suite property-based avec affichage de la seed en cas d'échec (G3), aucune assertion temporelle — horloge injectée et temps manipulé dans les tests (G4), sortie stable et ordre fixe (G5), versions exactes des outils du gate sans `^` et `bun.lock` commité (G6), `GATE_PROP_RUNS` à 10000 par défaut et jamais dépassé par le gate (G7). `bun run test:prop` lit `GATE_PROP_RUNS` et sert à la vérification pré-déploiement des propriétés.
 
 Les tests unitaires couvrent la machine à états du serveur, les cas limites du protocole et la reconnexion par jeton ; les tests de propriétés couvrent les invariants du moteur ; un test échoue si une donnée secrète apparaît dans un payload client avant la révélation ; aucun test d'interface n'entre dans le gate (T5).
 
@@ -220,7 +220,7 @@ WORKDIR /app
 RUN chown bun:bun /app
 ENV PORT=3000 \
     ROOM_TTL_MINUTES=30 \
-    GATE_PROP_RUNS=2000 \
+    GATE_PROP_RUNS=10000 \
     BUN_RUNTIME_TRANSPILER_CACHE_PATH=0
 EXPOSE 3000
 USER bun
@@ -275,7 +275,7 @@ services:
     environment:
       PORT: "3000"
       ROOM_TTL_MINUTES: "30"
-      GATE_PROP_RUNS: "2000"
+      GATE_PROP_RUNS: "10000"
     command: ["bun", "run", "dev"]
 
   gate:
@@ -288,7 +288,7 @@ services:
     environment:
       PORT: "3000"
       ROOM_TTL_MINUTES: "30"
-      GATE_PROP_RUNS: "2000"
+      GATE_PROP_RUNS: "10000"
     command: ["bun", "run", "gate"]
 
 volumes:
@@ -346,7 +346,7 @@ Liste exhaustive :
 | --- | --- | --- |
 | `PORT` | `3000` | Serveur Elysia, port unique HTTP + WebSocket. |
 | `ROOM_TTL_MINUTES` | `30` | Destruction d'une room inactive ; horloge injectée dans les tests. |
-| `GATE_PROP_RUNS` | `2000` | Nombre d'itérations des propriétés ; plafonné à 2000 dans le gate, 10000 uniquement via `test:prop` hors gate. |
+| `GATE_PROP_RUNS` | `10000` | Nombre d'itérations des propriétés ; 10000 par défaut et dans le gate. |
 
 ## Déploiement Dokploy
 

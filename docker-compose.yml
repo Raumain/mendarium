@@ -13,7 +13,7 @@ services:
     environment:
       PORT: "3000"
       ROOM_TTL_MINUTES: "30"
-      GATE_PROP_RUNS: "2000"
+      GATE_PROP_RUNS: "10000"
     command: ["bun", "run", "dev"]
 
   gate:
@@ -26,7 +26,7 @@ services:
     environment:
       PORT: "3000"
       ROOM_TTL_MINUTES: "30"
-      GATE_PROP_RUNS: "2000"
+      GATE_PROP_RUNS: "10000"
     command: ["bun", "run", "gate"]
 
 volumes:
