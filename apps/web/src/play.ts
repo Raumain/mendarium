@@ -3,6 +3,7 @@ import type {
   ConvocationResponse,
   DropRoleCardMessage,
   JoinRoomMessage,
+  LockAccusationMessage,
   PrivateReading,
   ProposeConvocationMessage,
   PublicState,
@@ -177,6 +178,13 @@ export function buildDropRoleCardMessage(family: ActionFamily): DropRoleCardMess
 
 export function buildPublishReadingMessage(readingId: string): PublishReadingMessage {
   return { type: "publish_reading", readingId };
+}
+
+export function buildLockAccusationMessage(
+  suspectId: string,
+  mobileId: string,
+): LockAccusationMessage {
+  return { type: "lock_accusation", suspectId, mobileId };
 }
 
 export function buildProposeConvocationMessage(): ProposeConvocationMessage {

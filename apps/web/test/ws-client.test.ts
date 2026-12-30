@@ -30,3 +30,19 @@ test("parseServerMessage rejette un code d'erreur inconnu", () => {
   const raw = JSON.stringify({ type: "error", code: "NOT_A_CODE" });
   expect(parseServerMessage(raw)).toBeNull();
 });
+
+test("parseServerMessage accepte accusation_locked et rejette les champs manquants", () => {
+  expect(
+    parseServerMessage(
+      JSON.stringify({ type: "accusation_locked", suspectId: "suspect-1", mobileId: "mobile-1" }),
+    ),
+  ).toEqual({ type: "accusation_locked", suspectId: "suspect-1", mobileId: "mobile-1" });
+  expect(
+    parseServerMessage(JSON.stringify({ type: "accusation_locked", suspectId: "suspect-1" })),
+  ).toBeNull();
+  expect(
+    parseServerMessage(
+      JSON.stringify({ type: "accusation_locked", suspectId: "suspect-1", mobileId: 2 }),
+    ),
+  ).toBeNull();
+});

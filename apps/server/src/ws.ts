@@ -254,7 +254,8 @@ export function createApp(options: CreateAppOptions = {}) {
             message.type === "take_role_card" ||
             message.type === "drop_role_card" ||
             message.type === "propose_convocation" ||
-            message.type === "respond_convocation"
+            message.type === "respond_convocation" ||
+            message.type === "lock_accusation"
           ) {
             broadcastState(stateMessage.state.roomCode, ws.id);
           }

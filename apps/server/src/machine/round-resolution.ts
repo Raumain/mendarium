@@ -13,6 +13,7 @@ import {
   type PublicFact,
   type PublicFriseEntry,
   type QuestionFamily,
+  type RevealAccusation,
   type SubmittedActionTarget,
 } from "@enquete/protocol";
 import { resolveInterrogation } from "./interrogation";
@@ -34,17 +35,46 @@ export interface AccusationLock {
   readonly mobileId: string;
 }
 
-export type AccusationRecord =
-  | {
-      readonly playerId: string;
-      readonly status: "locked";
-      readonly suspectId: string;
-      readonly mobileId: string;
+export type AccusationRecord = RevealAccusation;
+
+/** Construit une entrée par joueur : verrou si déposé, abstention sinon. */
+export function buildAccusationRecords(
+  players: readonly string[],
+  locks: Readonly<Record<string, AccusationLock>>,
+): readonly AccusationRecord[] {
+  return players.map((playerId): AccusationRecord => {
+    const lock = locks[playerId];
+    if (lock === undefined) {
+      return { playerId, status: "abstention" };
     }
-  | {
-      readonly playerId: string;
-      readonly status: "abstention";
+    return {
+      playerId,
+      status: "locked",
+      suspectId: lock.suspectId,
+      mobileId: lock.mobileId,
     };
+  });
+}
+
+/** Un verrou est exact lorsqu'il désigne à la fois le coupable et le mobile réels. */
+export function isAccusationCorrect(investigation: Investigation, lock: AccusationLock): boolean {
+  return lock.suspectId === investigation.culpritId && lock.mobileId === investigation.mobileId;
+}
+
+/** La partie est résolue dès qu'au moins un joueur verrouillé nomme le couple exact. */
+export function isResolutionResolved(
+  investigation: Investigation,
+  accusations: readonly AccusationRecord[],
+): boolean {
+  return accusations.some(
+    (accusation) =>
+      accusation.status === "locked" &&
+      isAccusationCorrect(investigation, {
+        suspectId: accusation.suspectId,
+        mobileId: accusation.mobileId,
+      }),
+  );
+}
 
 export interface RoundState {
   readonly phase: Phase;
@@ -455,18 +485,7 @@ export function resolveRoundTurn(
   const nextBudget = budgetResult.budget;
   const revealForced = isAccusationForced(nextBudget);
   const accusations: readonly AccusationRecord[] = revealForced
-    ? state.players.map((playerId): AccusationRecord => {
-        const lock = state.locks[playerId];
-        if (lock === undefined) {
-          return { playerId, status: "abstention" };
-        }
-        return {
-          playerId,
-          status: "locked",
-          suspectId: lock.suspectId,
-          mobileId: lock.mobileId,
-        };
-      })
+    ? buildAccusationRecords(state.players, state.locks)
     : state.accusations;
 
   const positions: Readonly<Record<string, string>> =

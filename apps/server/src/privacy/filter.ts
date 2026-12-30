@@ -18,6 +18,7 @@ import {
   type PublicState,
   type PublicSuspect,
   type PublicTurns,
+  type RevealAccusation,
   type RevealMessage,
   type RevealPayload,
   type RevealTimelineEntry,
@@ -27,6 +28,7 @@ import {
   type StateMessage,
   type Viewer,
 } from "@enquete/protocol";
+import { isResolutionResolved } from "../machine/round-resolution";
 
 export interface RoomPlayerView {
   readonly playerId: string;
@@ -50,6 +52,10 @@ export interface RoomPrivacyState {
   readonly turnsRemaining?: number;
   readonly questionsBySuspect?: Readonly<Record<string, number>>;
   readonly convocation?: PublicConvocation | null;
+  readonly locks?: Readonly<
+    Record<string, { readonly suspectId: string; readonly mobileId: string }>
+  >;
+  readonly accusations?: readonly RevealAccusation[];
 }
 
 export function publicStateFor(room: RoomPrivacyState): PublicState {
@@ -148,12 +154,15 @@ export function revealFor(room: RoomPrivacyState): RevealPayload {
     locations: [...suspect.actualTimeline],
   }));
 
+  const accusations = room.accusations ?? [];
   return {
     culpritId: room.investigation.culpritId,
     mobileId: room.investigation.mobileId,
     method: room.investigation.method,
     crimeLocationId: room.investigation.crime.locationId,
     timeline,
+    accusations,
+    resolved: isResolutionResolved(room.investigation, accusations),
   };
 }
 
@@ -189,6 +198,14 @@ export function filterOutboundMessages(room: RoomPrivacyState, viewer: Viewer): 
         };
         messages.push(readingMessage);
       }
+    }
+    const lock = room.locks?.[viewer.playerId];
+    if (lock !== undefined) {
+      messages.push({
+        type: "accusation_locked",
+        suspectId: lock.suspectId,
+        mobileId: lock.mobileId,
+      });
     }
   }
 

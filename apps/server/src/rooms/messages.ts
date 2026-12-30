@@ -9,6 +9,7 @@ import {
   type ErrorMessage,
   type JoinRoomMessage,
   type ListThemesMessage,
+  type LockAccusationMessage,
   type PlayerJoinedMessage,
   type PlayerResumedMessage,
   type ProposeConvocationMessage,
@@ -319,6 +320,22 @@ export function parseClientMessage(raw: unknown): ClientMessage | null {
       };
       return message;
     }
+    case "lock_accusation": {
+      if (!isString(raw.suspectId) || !isString(raw.mobileId)) {
+        return null;
+      }
+      const suspectId = raw.suspectId.trim();
+      const mobileId = raw.mobileId.trim();
+      if (suspectId === "" || mobileId === "") {
+        return null;
+      }
+      const message: LockAccusationMessage = {
+        type: "lock_accusation",
+        suspectId,
+        mobileId,
+      };
+      return message;
+    }
     case "submit": {
       if (!isString(raw.actionId)) {
         return null;
@@ -492,6 +509,22 @@ export function handleClientMessage(
         roomCode: context.roomCode,
         playerId: viewer.playerId,
         response: message.response,
+      });
+      if (!result.ok) {
+        return [errorWithText(result.code, result.message)];
+      }
+      return filterOutboundMessages(result.room, viewer);
+    }
+    case "lock_accusation": {
+      if (context === undefined || context.viewer.role !== "player") {
+        return [errorWithText("NOT_PLAYER")];
+      }
+      const viewer = context.viewer;
+      const result = manager.lockAccusation({
+        roomCode: context.roomCode,
+        playerId: viewer.playerId,
+        suspectId: message.suspectId,
+        mobileId: message.mobileId,
       });
       if (!result.ok) {
         return [errorWithText(result.code, result.message)];
