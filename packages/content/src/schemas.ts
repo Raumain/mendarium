@@ -235,11 +235,7 @@ function stripTemplateMarkers(text: string): string {
   return text.replace(/\{[^{}]*\}/g, " ");
 }
 
-function findLiteralNames(
-  text: string,
-  names: readonly string[],
-  caseSensitive = false,
-): string[] {
+function findLiteralNames(text: string, names: readonly string[], caseSensitive = false): string[] {
   const stripped = stripTemplateMarkers(text);
   const normalized = caseSensitive ? stripDiacritics(stripped) : normalizeForLexicon(stripped);
   const found: string[] = [];
@@ -835,13 +831,7 @@ function validateEvidenceTemplates(
           issues.push(`${path}.text utilise {${marker}} absent de slots`);
         }
       }
-      validateLiteralNames(
-        rawTemplate.text,
-        `${path}.text`,
-        characterNames,
-        locationNames,
-        issues,
-      );
+      validateLiteralNames(rawTemplate.text, `${path}.text`, characterNames, locationNames, issues);
     }
     for (const field of ["unlocks", "requires"] as const) {
       const optionalValue = rawTemplate[field];
