@@ -77,4 +77,48 @@ describe("validator — mutations invalides", () => {
     const unlockCheck = report.checks.find((check) => check.id === "verrous_acycliques");
     expect(unlockCheck?.ok).toBe(false);
   });
+
+  test("le repli de redondance intersecte les ensembles minimaux de résolution", () => {
+    const mutated = structuredClone(validBase());
+    const key = mutated.evidence.find((item) => item.id === "a-key");
+    if (key === undefined || key.action.target.type !== "poi") {
+      throw new Error("preuve a-key introuvable");
+    }
+    const poiId = key.action.target.poiId;
+    const sourceLocation = mutated.locations.find(
+      (location) => location.id === key.action.locationId,
+    );
+    const targetLocation = mutated.locations.find((location) => location.id === "cave");
+    if (sourceLocation === undefined || targetLocation === undefined) {
+      throw new Error("lieu introuvable");
+    }
+    const poiIndex = sourceLocation.pois.findIndex((poi) => poi.id === poiId);
+    const poi = sourceLocation.pois.splice(poiIndex, 1)[0];
+    if (poi === undefined) {
+      throw new Error("POI introuvable");
+    }
+    targetLocation.pois.push(poi);
+    key.action.locationId = targetLocation.id;
+
+    const report = validateInvestigation(mutated);
+    const redondanceCheck = report.checks.find((check) => check.id === "redondance");
+    expect(report.valid).toBe(true);
+    expect(report.redundancyMode).toBe("fallback");
+    expect(redondanceCheck?.ok).toBe(true);
+    expect(report.minimalResolutionSets.length).toBeGreaterThanOrEqual(2);
+    const [firstSet = [], ...otherSets] = report.minimalResolutionSets;
+    const sharedEvidence = otherSets.reduce<string[]>(
+      (shared, set) => shared.filter((id) => set.includes(id)),
+      [...firstSet],
+    );
+    expect(sharedEvidence).toEqual([]);
+    expect(report.budgetFeasibleMinimalSets.length).toBeGreaterThanOrEqual(1);
+    const feasibleSets = report.budgetFeasibleMinimalSets.map((set) => new Set(set));
+    const hasDisjointFeasiblePair = feasibleSets.some((left, leftIndex) =>
+      feasibleSets.some(
+        (right, rightIndex) => rightIndex > leftIndex && [...left].every((id) => !right.has(id)),
+      ),
+    );
+    expect(hasDisjointFeasiblePair).toBe(false);
+  });
 });
