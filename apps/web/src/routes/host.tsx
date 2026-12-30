@@ -12,7 +12,7 @@ import {
   formatHostPlayerPath,
 } from "../host-view";
 import { buildStartGameMessage, canStartGame, MIN_CONNECTED_PLAYERS } from "../lobby";
-import { buildCreateRoomMessage, errorText } from "../new-game";
+import { buildCreateRoomMessage, errorText, isReplayUrl, resolveRequestedTheme } from "../new-game";
 import {
   buildResumeHostMessage,
   clearHostSession,
@@ -43,7 +43,14 @@ export function HostPage({ urlCode, urlTheme, urlSeed }: HostPageProps) {
   if (entry.mode === "room") {
     return <RoomScreen key={entry.roomCode} roomCode={entry.roomCode} />;
   }
-  return <NewGameScreen themeId={urlTheme} seed={urlSeed} resume={entry.resume} />;
+  return (
+    <NewGameScreen
+      key={`${urlTheme ?? ""}:${urlSeed ?? ""}`}
+      themeId={urlTheme}
+      seed={urlSeed}
+      resume={entry.resume}
+    />
+  );
 }
 
 interface NewGameScreenProps {
@@ -60,11 +67,15 @@ function NewGameScreen({ themeId, seed, resume }: NewGameScreenProps) {
   const [error, setError] = useState<string | null>(null);
   const [creating, setCreating] = useState(false);
   const connectionRef = useRef<WsConnection | null>(null);
+  const autoCreateSentRef = useRef(false);
 
   useEffect(() => {
     let active = true;
     const connection = connectWs({
       onOpen: () => {
+        if (!active) {
+          return;
+        }
         connection.send({ type: "list_themes" });
       },
       onMessage: (message) => {
@@ -73,6 +84,22 @@ function NewGameScreen({ themeId, seed, resume }: NewGameScreenProps) {
         }
         if (message.type === "themes") {
           setThemes(message.themes);
+          const resolution = resolveRequestedTheme(themeId, message.themes);
+          if (resolution.kind === "unknown") {
+            setSelectedThemeId("");
+            setError(resolution.message);
+            return;
+          }
+          if (resolution.kind === "known") {
+            setSelectedThemeId(resolution.themeId);
+            if (isReplayUrl(themeId, seed) && !autoCreateSentRef.current) {
+              autoCreateSentRef.current = true;
+              setCreating(true);
+              setError(null);
+              connection.send(buildCreateRoomMessage(resolution.themeId, seed ?? ""));
+            }
+            return;
+          }
           setSelectedThemeId((current) => {
             if (current !== "") {
               return current;
@@ -109,7 +136,7 @@ function NewGameScreen({ themeId, seed, resume }: NewGameScreenProps) {
       connectionRef.current = null;
       connection.close();
     };
-  }, [navigate]);
+  }, [navigate, themeId, seed]);
 
   const submit = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
@@ -150,6 +177,7 @@ function NewGameScreen({ themeId, seed, resume }: NewGameScreenProps) {
             disabled={themes === null}
             onChange={(event) => {
               setSelectedThemeId(event.target.value);
+              setError(null);
             }}
           >
             {themes === null ? (

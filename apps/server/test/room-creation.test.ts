@@ -3,7 +3,12 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { getTheme, themes } from "@enquete/content";
-import { generateInvestigation, NoValidInvestigationError } from "@enquete/engine";
+import {
+  canonicalSha256,
+  GENERATOR_VERSION,
+  generateInvestigation,
+  NoValidInvestigationError,
+} from "@enquete/engine";
 import {
   createApp,
   filterOutboundMessages,
@@ -134,6 +139,28 @@ test("une seed absente ou vide est remplacée par une seed générée, jamais un
   expect(explicitSeed.investigation.seed).toBe("seed-explicite");
 });
 
+test("rejouer le même couple thème + seed produit la même enquête et le même coupable", () => {
+  let codeCounter = 0;
+  const manager = new RoomManager({
+    codeGenerator: () => {
+      codeCounter += 1;
+      return `SAME${String(codeCounter)}`;
+    },
+    hostTokenGenerator: () => TOKEN,
+  });
+
+  const first = roomOf(manager.createRoom({ themeId: THEME_ID, seed: VALID_SEED }));
+  const second = roomOf(manager.createRoom({ themeId: THEME_ID, seed: VALID_SEED }));
+
+  expect(canonicalSha256(second.investigation)).toBe(canonicalSha256(first.investigation));
+  expect(second.investigation.culpritId).toBe(first.investigation.culpritId);
+  expect(second.investigation.mobileId).toBe(first.investigation.mobileId);
+  expect(second.investigation.seed).toBe(VALID_SEED);
+  expect(second.investigation.themeId).toBe(THEME_ID);
+  expect(second.investigation.contentVersion).toBe(getTheme(THEME_ID).contentVersion);
+  expect(second.investigation.generatorVersion).toBe(GENERATOR_VERSION);
+});
+
 test("un thème inconnu renvoie UNKNOWN_THEME avec la liste des thèmes et ne crée aucune room", () => {
   const manager = new RoomManager({
     codeGenerator: () => "AAAAA",
@@ -151,10 +178,17 @@ test("un thème inconnu renvoie UNKNOWN_THEME avec la liste des thèmes et ne cr
 });
 
 test("une seed sans enquête valide renvoie NO_VALID_INVESTIGATION avec le message exact", () => {
+  let generatedSeedCalls = 0;
+  let receivedSeed: string | undefined;
   const manager = new RoomManager({
     codeGenerator: () => "AAAAA",
     hostTokenGenerator: () => TOKEN,
+    seedGenerator: () => {
+      generatedSeedCalls += 1;
+      return "autre-seed";
+    },
     generate: (seed) => {
+      receivedSeed = seed;
       throw new NoValidInvestigationError(seed);
     },
   });
@@ -165,6 +199,8 @@ test("une seed sans enquête valide renvoie NO_VALID_INVESTIGATION avec le messa
   }
   expect(result.code).toBe("NO_VALID_INVESTIGATION");
   expect(result.message).toBe("cette seed ne produit pas d'enquête valide, rechargez");
+  expect(receivedSeed).toBe("seed-invalide");
+  expect(generatedSeedCalls).toBe(0);
   expect(manager.getRoom("AAAAA")).toBeUndefined();
 });
 
