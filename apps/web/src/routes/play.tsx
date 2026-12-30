@@ -13,22 +13,30 @@ import { browserStorage, PHASE_LABELS } from "../ui";
 import { connectWs, type WsConnection } from "../ws/client";
 
 export function PlayPage() {
-  const [initialSession] = useState<PlayerSession | null>(() =>
+  const [session, setSession] = useState<PlayerSession | null>(() =>
     loadPlayerSession(browserStorage()),
   );
-  const [session, setSession] = useState<PlayerSession | null>(initialSession);
   const [codeInput, setCodeInput] = useState("");
   const [state, setState] = useState<PublicState | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [joining, setJoining] = useState(false);
+  const [connectionLost, setConnectionLost] = useState(false);
+  const [reconnectKey, setReconnectKey] = useState(0);
   const connectionRef = useRef<WsConnection | null>(null);
 
   useEffect(() => {
+    if (reconnectKey > 0) {
+      setConnectionLost(false);
+    }
     let active = true;
     const connection = connectWs({
       onOpen: () => {
-        if (initialSession !== null) {
-          connection.send(buildResumePlayerMessage(initialSession));
+        if (!active) {
+          return;
+        }
+        const stored = loadPlayerSession(browserStorage());
+        if (stored !== null) {
+          connection.send(buildResumePlayerMessage(stored));
         }
       },
       onMessage: (message) => {
@@ -64,12 +72,14 @@ export function PlayPage() {
       onConnectionError: () => {
         if (active) {
           setJoining(false);
+          setConnectionLost(true);
           setError("Connexion au serveur impossible.");
         }
       },
       onClose: () => {
         if (active) {
           setJoining(false);
+          setConnectionLost(true);
           setError("Connexion au serveur perdue.");
         }
       },
@@ -80,7 +90,7 @@ export function PlayPage() {
       connectionRef.current = null;
       connection.close();
     };
-  }, [initialSession]);
+  }, [reconnectKey]);
 
   const submit = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
@@ -117,6 +127,17 @@ export function PlayPage() {
           <p role="alert" className="error">
             {error}
           </p>
+        ) : null}
+        {connectionLost ? (
+          <button
+            type="button"
+            onClick={() => {
+              setError(null);
+              setReconnectKey((key) => key + 1);
+            }}
+          >
+            Réessayer
+          </button>
         ) : null}
         {session === null ? (
           <form onSubmit={submit}>

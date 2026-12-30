@@ -3,7 +3,13 @@ import { useNavigate } from "@tanstack/react-router";
 import { type FormEvent, useEffect, useRef, useState } from "react";
 import { buildStartGameMessage, canStartGame, MIN_CONNECTED_PLAYERS } from "../lobby";
 import { buildCreateRoomMessage, errorText } from "../new-game";
-import { clearHostSession, loadHostSession, resolveHostEntry, saveHostSession } from "../session";
+import {
+  clearHostSession,
+  loadHostSession,
+  normalizeRoomCode,
+  resolveHostEntry,
+  saveHostSession,
+} from "../session";
 import { browserStorage, PHASE_LABELS } from "../ui";
 import { connectWs, type WsConnection } from "../ws/client";
 
@@ -245,7 +251,7 @@ function RoomScreen({ roomCode }: { readonly roomCode: string }) {
 
   const goToCode = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
-    const next = codeInput.trim().toUpperCase();
+    const next = normalizeRoomCode(codeInput);
     if (next === "") {
       return;
     }

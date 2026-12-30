@@ -431,6 +431,10 @@ test("reprendre un siège dans une room ne touche pas le siège homonyme d'une a
     (message) => message.type === "state" && message.state.connectedPlayers === 2,
     "hôte B voit 2 joueurs",
   );
+  await playerB.waitFor(
+    (message) => message.type === "state" && message.state.connectedPlayers === 2,
+    "playerB reçoit toujours l'état de roomB",
+  );
 });
 
 test("un resume_player malformé sur la socket renvoie INVALID_MESSAGE", async () => {
