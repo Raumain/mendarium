@@ -423,15 +423,18 @@ export function PhoneSections({
               <p className="phone-muted">Aucun suspect.</p>
             ) : (
               <ul className="phone-list">
-                {suspectViews.map((suspect) => (
-                  <li key={suspect.id} className="phone-list-narrative">
-                    <PhoneAvatar
-                      name={suspect.name}
-                      image={portraitFor(suspect.id) ?? portraitFor(suspect.name)}
-                    />
-                    <NarrativeText>{formatPhoneSuspectRow(suspect)}</NarrativeText>
-                  </li>
-                ))}
+                {suspectViews.map((suspect) => {
+                  const row = formatPhoneSuspectRow(suspect);
+                  return (
+                    <li key={suspect.id} className="phone-list-line phone-list-row" title={row}>
+                      <PhoneAvatar
+                        name={suspect.name}
+                        image={portraitFor(suspect.id) ?? portraitFor(suspect.name)}
+                      />
+                      <span className="phone-list-text">{row}</span>
+                    </li>
+                  );
+                })}
               </ul>
             )}
           </section>

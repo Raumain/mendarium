@@ -2392,6 +2392,13 @@ button.secondary:hover:not(:disabled) {
   line-height: 1.25;
 }
 
+.phone-tabpanel .phone-list > li.phone-list-line > .phone-list-text {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  line-height: 1.35;
+}
+
 .phone-tabpanels {
   margin-top: 0.25rem;
 }
