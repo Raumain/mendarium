@@ -53,6 +53,7 @@ function makeRoom(phase: Phase): RoomPrivacyState {
     readings: READINGS,
     journal: [],
     frise: [],
+    notebook: [],
   };
 }
 

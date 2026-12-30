@@ -17,8 +17,19 @@ export interface PublicLocation {
   readonly name: string;
 }
 
+export type PublicFactKind = "action" | "contradiction" | "secret";
+
 export interface PublicFact {
   readonly id: string;
+  readonly round: number;
+  readonly text: string;
+  readonly kind?: PublicFactKind;
+}
+
+export interface NotebookAnnotation {
+  readonly suspectId: string;
+  readonly secretId: string;
+  readonly factId: string;
   readonly round: number;
   readonly text: string;
 }
@@ -38,6 +49,7 @@ export interface PublicState {
   readonly locations: readonly PublicLocation[];
   readonly journal: readonly PublicFact[];
   readonly frise: readonly PublicFriseEntry[];
+  readonly notebook: readonly NotebookAnnotation[];
 }
 
 export interface PrivateReading {
@@ -69,6 +81,16 @@ export interface PrivateReadingMessage {
   readonly reading: PrivateReading;
 }
 
+export const SECRET_REVEALED = "secret_revealed" as const;
+
+export interface SecretRevealedMessage {
+  readonly type: typeof SECRET_REVEALED;
+  readonly suspectId: string;
+  readonly secretId: string;
+  readonly factId: string;
+  readonly annotation: string;
+}
+
 export interface RevealMessage {
   readonly type: "reveal";
   readonly reveal: RevealPayload;
@@ -79,7 +101,8 @@ export interface ErrorMessage {
   readonly code: ErrorCode;
 }
 
-export type ServerMessage = StateMessage | PrivateReadingMessage | RevealMessage | ErrorMessage;
+export type ServerMessage =
+  StateMessage | SecretRevealedMessage | PrivateReadingMessage | RevealMessage | ErrorMessage;
 
 export interface SubmitMessage {
   readonly type: "submit";

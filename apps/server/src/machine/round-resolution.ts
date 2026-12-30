@@ -1,11 +1,13 @@
-import { type ActionFamily, TOTAL_TURNS } from "@enquete/engine";
+import { type ActionFamily, type Investigation, TOTAL_TURNS } from "@enquete/engine";
 import type {
+  NotebookAnnotation,
   Phase,
   PrivateReading,
   PublicFact,
   PublicFriseEntry,
   SubmitMessage,
 } from "@enquete/protocol";
+import { findSecretDiscovery } from "./secret-discovery";
 import { applySubmission, isSubmissionClosed, type SubmissionOutcome } from "./state-machine";
 import {
   confirmAction,
@@ -42,6 +44,7 @@ export interface RoundState {
   readonly locks: Readonly<Record<string, AccusationLock>>;
   readonly journal: readonly PublicFact[];
   readonly frise: readonly PublicFriseEntry[];
+  readonly notebook: readonly NotebookAnnotation[];
   readonly readings: readonly PrivateReading[];
   readonly accusations: readonly AccusationRecord[];
   readonly processedActionIds: readonly string[];
@@ -54,6 +57,7 @@ export type RoundTurn =
       readonly family: ActionFamily;
       readonly publicText: string;
       readonly privateText: string;
+      readonly evidenceId?: string;
     }
   | {
       readonly kind: "move";
@@ -69,7 +73,11 @@ export type RoundResult = SubmissionOutcome<RoundState, RoundErrorCode>;
  * Résout un tour de manche : applique le budget, journalise le fait public, ajoute la lecture
  * privée éventuelle, puis force l'accusation lorsque la dernière manche est consommée.
  */
-export function resolveRoundTurn(state: RoundState, turn: RoundTurn): RoundResult {
+export function resolveRoundTurn(
+  state: RoundState,
+  turn: RoundTurn,
+  investigation?: Investigation,
+): RoundResult {
   if (isSubmissionClosed(state.phase)) {
     return {
       ok: false,
@@ -99,8 +107,38 @@ export function resolveRoundTurn(state: RoundState, turn: RoundTurn): RoundResul
     factId: fact.id,
     round,
   };
-  const journal = [...state.journal, fact];
-  const frise = [...state.frise, friseEntry];
+  let journal: readonly PublicFact[] = [...state.journal, fact];
+  let frise: readonly PublicFriseEntry[] = [...state.frise, friseEntry];
+  let notebook: readonly NotebookAnnotation[] = [...state.notebook];
+
+  if (turn.kind === "action" && turn.evidenceId !== undefined && investigation !== undefined) {
+    const discovery = findSecretDiscovery({
+      investigation,
+      evidenceId: turn.evidenceId,
+      existingAnnotations: state.notebook,
+    });
+    if (discovery !== null) {
+      const secretFactId = `fact-${journal.length + 1}`;
+      const secretFact: PublicFact = {
+        id: secretFactId,
+        round,
+        text: discovery.factText,
+        kind: "secret",
+      };
+      journal = [...journal, secretFact];
+      frise = [...frise, { factId: secretFactId, round }];
+      notebook = [
+        ...notebook,
+        {
+          suspectId: discovery.suspectId,
+          secretId: discovery.secretId,
+          factId: secretFactId,
+          round,
+          text: discovery.annotationText,
+        },
+      ];
+    }
+  }
 
   const readings: readonly PrivateReading[] =
     turn.kind === "action"
@@ -139,6 +177,7 @@ export function resolveRoundTurn(state: RoundState, turn: RoundTurn): RoundResul
       budget: nextBudget,
       journal,
       frise,
+      notebook,
       readings,
       accusations,
     },
@@ -152,8 +191,9 @@ export function submitRoundTurn(
   state: RoundState,
   submission: SubmitMessage,
   turn: RoundTurn,
+  investigation?: Investigation,
 ): RoundResult {
   return applySubmission(state, submission, turn.actorId, (current) =>
-    resolveRoundTurn(current, turn),
+    resolveRoundTurn(current, turn, investigation),
   );
 }

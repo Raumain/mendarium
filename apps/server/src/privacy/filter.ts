@@ -1,19 +1,22 @@
 import type { Investigation } from "@enquete/engine";
-import type {
-  Phase,
-  PrivateReading,
-  PrivateReadingMessage,
-  PublicFact,
-  PublicFriseEntry,
-  PublicLocation,
-  PublicState,
-  PublicSuspect,
-  RevealMessage,
-  RevealPayload,
-  RevealTimelineEntry,
-  ServerMessage,
-  StateMessage,
-  Viewer,
+import {
+  type NotebookAnnotation,
+  type Phase,
+  type PrivateReading,
+  type PrivateReadingMessage,
+  type PublicFact,
+  type PublicFriseEntry,
+  type PublicLocation,
+  type PublicState,
+  type PublicSuspect,
+  type RevealMessage,
+  type RevealPayload,
+  type RevealTimelineEntry,
+  SECRET_REVEALED,
+  type SecretRevealedMessage,
+  type ServerMessage,
+  type StateMessage,
+  type Viewer,
 } from "@enquete/protocol";
 
 export interface RoomPrivacyState {
@@ -23,6 +26,7 @@ export interface RoomPrivacyState {
   readonly readings: readonly PrivateReading[];
   readonly journal: readonly PublicFact[];
   readonly frise: readonly PublicFriseEntry[];
+  readonly notebook: readonly NotebookAnnotation[];
 }
 
 export function publicStateFor(room: RoomPrivacyState): PublicState {
@@ -47,6 +51,7 @@ export function publicStateFor(room: RoomPrivacyState): PublicState {
     locations,
     journal: [...room.journal],
     frise: [...room.frise],
+    notebook: [...room.notebook],
   };
 }
 
@@ -69,6 +74,17 @@ export function filterOutboundMessages(room: RoomPrivacyState, viewer: Viewer): 
   const messages: ServerMessage[] = [];
   const stateMessage: StateMessage = { type: "state", state: publicStateFor(room) };
   messages.push(stateMessage);
+
+  for (const annotation of room.notebook) {
+    const secretMessage: SecretRevealedMessage = {
+      type: SECRET_REVEALED,
+      suspectId: annotation.suspectId,
+      secretId: annotation.secretId,
+      factId: annotation.factId,
+      annotation: annotation.text,
+    };
+    messages.push(secretMessage);
+  }
 
   if (viewer.role === "player") {
     for (const reading of room.readings) {
