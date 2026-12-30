@@ -1,6 +1,11 @@
 import { describe, expect, test } from "bun:test";
 import type { PublicState } from "@enquete/protocol";
-import { buildFriseEntries, buildHostLocationViews, buildRoleCardViews } from "../src/host-view";
+import {
+  buildFriseEntries,
+  buildHostLocationViews,
+  buildRoleCardViews,
+  formatHostConvocation,
+} from "../src/host-view";
 
 const state: PublicState = {
   roomCode: "ABCDE",
@@ -68,6 +73,7 @@ const state: PublicState = {
   ],
   notebook: [],
   connectedPlayers: 1,
+  convocation: null,
 };
 
 describe("buildHostLocationViews", () => {
@@ -107,6 +113,36 @@ describe("buildRoleCardViews", () => {
       { family: "Analyse", creditsRemaining: 3, holderLabel: "inconnu" },
       { family: "Archives", creditsRemaining: 2, holderLabel: "Joueur 2" },
     ]);
+  });
+});
+
+describe("formatHostConvocation", () => {
+  test("décrit l'absence de convocation, une proposition en cours et l'unanimité", () => {
+    expect(formatHostConvocation(state)).toBe("Aucune convocation en cours.");
+    expect(
+      formatHostConvocation({
+        ...state,
+        convocation: {
+          proposerId: "player-1",
+          acceptedPlayerIds: ["player-1"],
+          unanimous: false,
+        },
+      }),
+    ).toBe("Joueur 1 convoque tout le monde — accepté par Joueur 1.");
+    expect(
+      formatHostConvocation({
+        ...state,
+        convocation: {
+          proposerId: "player-1",
+          acceptedPlayerIds: ["player-1", "player-2"],
+          unanimous: true,
+        },
+      }),
+    ).toBe("Tout le monde est convoqué.");
+  });
+
+  test("reste vide hors investigation", () => {
+    expect(formatHostConvocation({ ...state, phase: "lobby" })).toBe("");
   });
 });
 

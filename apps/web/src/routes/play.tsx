@@ -1,4 +1,9 @@
-import type { ActionFamily, PrivateReading, PublicState } from "@enquete/protocol";
+import type {
+  ActionFamily,
+  ConvocationResponse,
+  PrivateReading,
+  PublicState,
+} from "@enquete/protocol";
 import { type FormEvent, useEffect, useRef, useState } from "react";
 import { errorText } from "../new-game";
 import {
@@ -8,17 +13,21 @@ import {
   buildJoinRoomMessage,
   buildMoveMessage,
   buildPhoneAccusationView,
+  buildPhoneConvocationView,
   buildPhoneFriseEntries,
   buildPhoneLocationViews,
   buildPhoneNotebookEntries,
   buildPhoneResourcesView,
   buildPhoneRoleCardViews,
   buildPhoneSuspectViews,
+  buildProposeConvocationMessage,
   buildPublishReadingMessage,
+  buildRespondConvocationMessage,
   buildResumePlayerMessage,
   buildTakeRoleCardMessage,
   canSubmitJoinCode,
   currentPlayerLocation,
+  formatPhoneConvocationStatus,
   formatPhoneLocationRow,
   formatPhoneSuspectRow,
   isReadingPublished,
@@ -42,6 +51,8 @@ export interface PhoneSectionsProps {
   readonly onTakeCard: (family: ActionFamily) => void;
   readonly onDropCard: (family: ActionFamily) => void;
   readonly onPublishReading: (readingId: string) => void;
+  readonly onProposeConvocation: () => void;
+  readonly onRespondConvocation: (response: ConvocationResponse) => void;
 }
 
 function NarrativeText({ children }: { readonly children: string }) {
@@ -56,6 +67,8 @@ export function PhoneSections({
   onTakeCard,
   onDropCard,
   onPublishReading,
+  onProposeConvocation,
+  onRespondConvocation,
 }: PhoneSectionsProps) {
   const resources = buildPhoneResourcesView(state);
   const roleCards = buildPhoneRoleCardViews(state, playerId);
@@ -64,6 +77,7 @@ export function PhoneSections({
   const friseEntries = buildPhoneFriseEntries(state);
   const notebookEntries = buildPhoneNotebookEntries(state, readings);
   const accusationView = buildPhoneAccusationView(state);
+  const convocationView = buildPhoneConvocationView(state, playerId);
   const currentLocation = currentPlayerLocation(state, playerId);
   const destinations = adjacentDestinations(state, playerId);
 
@@ -229,6 +243,31 @@ export function PhoneSections({
             <section className="phone-section">
               <h2>Accusation</h2>
               <p>Verrouillage individuel : un suspect et un mobile, sans correction.</p>
+              {state.phase === "investigation" ? (
+                <div className="phone-convocation">
+                  {convocationView === null ? (
+                    playerId === undefined ? null : (
+                      <button type="button" onClick={onProposeConvocation}>
+                        Convoquer tout le monde
+                      </button>
+                    )
+                  ) : (
+                    <>
+                      <p>{formatPhoneConvocationStatus(convocationView)}</p>
+                      {convocationView.canRespond ? (
+                        <div className="phone-convocation-actions">
+                          <button type="button" onClick={() => onRespondConvocation("accept")}>
+                            Accepter
+                          </button>
+                          <button type="button" onClick={() => onRespondConvocation("refuse")}>
+                            Refuser
+                          </button>
+                        </div>
+                      ) : null}
+                    </>
+                  )}
+                </div>
+              ) : null}
               <h3>Suspects</h3>
               {accusationView.suspects.length === 0 ? (
                 <p>Aucun suspect.</p>
@@ -487,6 +526,24 @@ export function PlayPage() {
     connection.send(buildPublishReadingMessage(readingId));
   };
 
+  const proposeConvocation = () => {
+    const connection = connectionRef.current;
+    if (connection === null) {
+      return;
+    }
+    setError(null);
+    connection.send(buildProposeConvocationMessage());
+  };
+
+  const respondConvocation = (response: ConvocationResponse) => {
+    const connection = connectionRef.current;
+    if (connection === null) {
+      return;
+    }
+    setError(null);
+    connection.send(buildRespondConvocationMessage(response));
+  };
+
   const playerId = session?.playerId;
 
   return (
@@ -510,6 +567,8 @@ export function PlayPage() {
               onTakeCard={takeCard}
               onDropCard={dropCard}
               onPublishReading={publishReading}
+              onProposeConvocation={proposeConvocation}
+              onRespondConvocation={respondConvocation}
             />
           </>
         ) : session !== null ? (

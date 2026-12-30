@@ -88,6 +88,7 @@ function makePhoneState(): PublicState {
       },
     ],
     connectedPlayers: 1,
+    convocation: null,
   };
 }
 
@@ -111,6 +112,8 @@ function renderPhone(state: PublicState = makePhoneState(), readings = READINGS)
       onTakeCard: noop,
       onDropCard: noop,
       onPublishReading: noop,
+      onProposeConvocation: noop,
+      onRespondConvocation: noop,
     }),
   );
 }

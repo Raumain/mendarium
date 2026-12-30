@@ -11,9 +11,11 @@ import {
   type ListThemesMessage,
   type PlayerJoinedMessage,
   type PlayerResumedMessage,
+  type ProposeConvocationMessage,
   type PublishReadingMessage,
   QUESTION_FAMILIES,
   type QuestionFamily,
+  type RespondConvocationMessage,
   type ResumeHostMessage,
   type ResumePlayerMessage,
   type RoomCreatedMessage,
@@ -300,6 +302,20 @@ export function parseClientMessage(raw: unknown): ClientMessage | null {
       const message: PublishReadingMessage = { type: "publish_reading", readingId };
       return message;
     }
+    case "propose_convocation": {
+      const message: ProposeConvocationMessage = { type: "propose_convocation" };
+      return message;
+    }
+    case "respond_convocation": {
+      if (raw.response !== "accept" && raw.response !== "refuse") {
+        return null;
+      }
+      const message: RespondConvocationMessage = {
+        type: "respond_convocation",
+        response: raw.response,
+      };
+      return message;
+    }
     case "submit": {
       if (!isString(raw.actionId)) {
         return null;
@@ -444,6 +460,35 @@ export function handleClientMessage(
         roomCode: context.roomCode,
         playerId: viewer.playerId,
         readingId: message.readingId,
+      });
+      if (!result.ok) {
+        return [errorWithText(result.code, result.message)];
+      }
+      return filterOutboundMessages(result.room, viewer);
+    }
+    case "propose_convocation": {
+      if (context === undefined || context.viewer.role !== "player") {
+        return [errorWithText("NOT_PLAYER")];
+      }
+      const viewer = context.viewer;
+      const result = manager.proposeConvocation({
+        roomCode: context.roomCode,
+        playerId: viewer.playerId,
+      });
+      if (!result.ok) {
+        return [errorWithText(result.code, result.message)];
+      }
+      return filterOutboundMessages(result.room, viewer);
+    }
+    case "respond_convocation": {
+      if (context === undefined || context.viewer.role !== "player") {
+        return [errorWithText("NOT_PLAYER")];
+      }
+      const viewer = context.viewer;
+      const result = manager.respondConvocation({
+        roomCode: context.roomCode,
+        playerId: viewer.playerId,
+        response: message.response,
       });
       if (!result.ok) {
         return [errorWithText(result.code, result.message)];

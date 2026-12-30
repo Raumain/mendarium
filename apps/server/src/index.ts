@@ -1,3 +1,4 @@
+export * from "./machine/convocation";
 export * from "./machine/round-resolution";
 export * from "./machine/secret-discovery";
 export * from "./machine/state-machine";

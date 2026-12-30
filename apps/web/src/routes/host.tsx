@@ -1,7 +1,12 @@
 import type { PublicState, ThemeSummary } from "@enquete/protocol";
 import { useNavigate } from "@tanstack/react-router";
 import { type FormEvent, useEffect, useRef, useState } from "react";
-import { buildFriseEntries, buildHostLocationViews, buildRoleCardViews } from "../host-view";
+import {
+  buildFriseEntries,
+  buildHostLocationViews,
+  buildRoleCardViews,
+  formatHostConvocation,
+} from "../host-view";
 import { buildStartGameMessage, canStartGame, MIN_CONNECTED_PLAYERS } from "../lobby";
 import { buildCreateRoomMessage, errorText } from "../new-game";
 import {
@@ -426,6 +431,12 @@ function RoomScreen({ roomCode }: { readonly roomCode: string }) {
         ) : null}
         {state !== null ? (
           <div className="host-sections">
+            {state.phase === "investigation" ? (
+              <section aria-labelledby="convocation-heading" className="host-section">
+                <h2 id="convocation-heading">Convocation</h2>
+                <p>{formatHostConvocation(state)}</p>
+              </section>
+            ) : null}
             <section aria-labelledby="role-cards-heading" className="host-section">
               <h2 id="role-cards-heading">Réserve des cartes de rôle</h2>
               <ul className="role-cards">
