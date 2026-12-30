@@ -53,6 +53,7 @@ import {
   buildResumePlayerMessage,
   buildTakeRoleCardMessage,
   canSubmitJoinCode,
+  createRequestId,
   currentPlayerLocation,
   formatPhoneConvocationStatus,
   formatPhoneLocationRow,
@@ -913,7 +914,7 @@ export function PlayPage() {
       return;
     }
     setError(null);
-    connection.send(buildMoveMessage(crypto.randomUUID(), destinationId));
+    connection.send(buildMoveMessage(createRequestId(), destinationId));
   };
 
   const passTurn = () => {
@@ -922,7 +923,7 @@ export function PlayPage() {
       return;
     }
     setError(null);
-    connection.send(buildPassTurnMessage(crypto.randomUUID()));
+    connection.send(buildPassTurnMessage(createRequestId()));
   };
 
   const takeCard = (family: Parameters<typeof buildTakeRoleCardMessage>[0]) => {

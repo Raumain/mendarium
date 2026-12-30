@@ -14,6 +14,7 @@ import {
   TAGLINE,
   THEME_TITLE,
 } from "../art";
+import { HostMap } from "../host-map";
 import {
   buildFriseEntries,
   buildHostLocationViews,
@@ -893,112 +894,9 @@ function RoomScreen({ roomCode }: { readonly roomCode: string }) {
                 <section aria-labelledby="map-heading" className="host-section">
                   <h2 id="map-heading">
                     <IconPin className="section-icon" />
-                    Carte des 6 lieux
+                    Carte des {locationViews.length} lieux
                   </h2>
-                  <div className="location-grid">
-                    {locationViews.map((location) => {
-                      const image = locationImage(location.id);
-                      return (
-                        <article key={location.id} className="location-card">
-                          <div className="location-media">
-                            {image === null ? (
-                              <div
-                                className="location-image location-image--fallback"
-                                aria-hidden="true"
-                              >
-                                <IconPin className="icon icon--large" />
-                              </div>
-                            ) : (
-                              <img
-                                className="location-image"
-                                src={image}
-                                alt={`Illustration de ${location.name}`}
-                                width={800}
-                                height={600}
-                                loading="lazy"
-                                decoding="async"
-                              />
-                            )}
-                            <div className="location-media-overlay">
-                              <span className="location-pin" aria-hidden="true">
-                                <IconPin className="icon" />
-                              </span>
-                              <h3>{location.name}</h3>
-                            </div>
-                          </div>
-                          <div className="location-body">
-                            <p className="location-description">{location.description}</p>
-                            <div className="chip-row">
-                              <span className="chip-row-label">
-                                <IconArrowRight className="icon" />
-                                Voisins
-                              </span>
-                              {location.neighbors.length === 0 ? (
-                                <span className="chip chip--muted">aucun</span>
-                              ) : (
-                                location.neighbors.map((neighbor) => (
-                                  <span key={neighbor.id} className="chip">
-                                    {neighbor.name}
-                                  </span>
-                                ))
-                              )}
-                            </div>
-                            {location.players.length > 0 ? (
-                              <div className="chip-row">
-                                <span className="chip-row-label">
-                                  <IconUsers className="icon" />
-                                  Avatars
-                                </span>
-                                {location.players.map((player) => (
-                                  <span key={player.id} className="chip chip--player">
-                                    <span
-                                      className={`monogram monogram--xs ${playerColorClass(player.id)}`}
-                                      aria-hidden="true"
-                                    >
-                                      {initials(player.label)}
-                                    </span>
-                                    {player.label}
-                                    {player.connected ? "" : " (absent)"}
-                                  </span>
-                                ))}
-                              </div>
-                            ) : null}
-                            {location.suspects.length > 0 ? (
-                              <div className="chip-row">
-                                <span className="chip-row-label">
-                                  <IconMask className="icon" />
-                                  Jetons suspects
-                                </span>
-                                {location.suspects.map((suspect) => (
-                                  <span key={suspect.id} className="chip chip--suspect">
-                                    <Avatar
-                                      name={suspect.name}
-                                      image={portraitFor(suspect.id) ?? portraitFor(suspect.name)}
-                                      className="portrait-thumb portrait-thumb--xs"
-                                    />
-                                    {suspect.name}
-                                  </span>
-                                ))}
-                              </div>
-                            ) : null}
-                            {location.discoveredPois.length > 0 ? (
-                              <div className="chip-row">
-                                <span className="chip-row-label">
-                                  <IconSearch className="icon" />
-                                  Points d'intérêt
-                                </span>
-                                {location.discoveredPois.map((poi) => (
-                                  <span key={poi.id} className="chip">
-                                    {poi.name}
-                                  </span>
-                                ))}
-                              </div>
-                            ) : null}
-                          </div>
-                        </article>
-                      );
-                    })}
-                  </div>
+                  <HostMap locationViews={locationViews} edges={state.edges} />
                 </section>
               ) : null}
               {state.phase !== "reveal" && state.discoveredPois.length > 0 ? (

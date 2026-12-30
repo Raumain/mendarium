@@ -23,6 +23,7 @@ import {
   buildResumePlayerMessage,
   buildTakeRoleCardMessage,
   canSubmitJoinCode,
+  createRequestId,
   currentPlayerLocation,
   formatPhoneConvocationStatus,
   formatPhoneLocationRow,
@@ -245,6 +246,26 @@ test("buildMoveMessage construit un submit move avec publicText optionnel", () =
     turn: { kind: "move", destinationId: "cuisine", publicText: "Je vais en cuisine." },
   });
   expect("publicText" in buildMoveMessage("action-1", "salon").turn).toBe(false);
+});
+
+test("createRequestId produit un UUID v4 distinct", () => {
+  const pattern = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
+  const first = createRequestId();
+  const second = createRequestId();
+  expect(first).toMatch(pattern);
+  expect(second).toMatch(pattern);
+  expect(first).not.toBe(second);
+});
+
+test("createRequestId se rabat sur getRandomValues sans randomUUID", () => {
+  const original = crypto.randomUUID;
+  Object.defineProperty(crypto, "randomUUID", { value: undefined, configurable: true });
+  try {
+    const pattern = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
+    expect(createRequestId()).toMatch(pattern);
+  } finally {
+    Object.defineProperty(crypto, "randomUUID", { value: original, configurable: true });
+  }
 });
 
 test("buildPassTurnMessage construit un submit pass sans texte ni cible", () => {

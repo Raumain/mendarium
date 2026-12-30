@@ -1070,54 +1070,119 @@ button.secondary:hover:not(:disabled) {
   line-height: 0.82;
 }
 
-/* Carte des lieux ---------------------------------------------------------- */
-.location-grid {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(17rem, 1fr));
-  gap: 1rem;
+/* Plan du manoir (carte des lieux) ---------------------------------------- */
+.estate-map-wrap {
+  display: flex;
+  flex-direction: column;
+  gap: 0.7rem;
 }
 
-.location-card {
+.estate-map-legend {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.9rem;
+  font-size: 0.78rem;
+  color: var(--ink-soft);
+}
+
+.estate-map-legend-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  font-weight: 600;
+}
+
+.estate-map-legend-swatch {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: 0 0 auto;
+  width: 1.6rem;
+  height: 1.6rem;
+}
+
+.estate-map-legend-swatch--player {
+  border-radius: 999px;
+  border: 2px solid var(--player-2-bg);
+  background: var(--paper-raised);
+}
+
+.estate-map-legend-swatch--suspect {
+  border-radius: 0.4rem;
+  border: 2px solid var(--gold);
+  background: var(--burgundy);
+  color: var(--art-ink);
+}
+
+.estate-map-legend-mask {
+  width: 1rem;
+  height: 1rem;
+}
+
+.estate-map-scroll {
+  overflow-x: auto;
+  padding-bottom: 0.25rem;
+}
+
+.estate-map {
   position: relative;
+  width: 100%;
+  min-width: 58rem;
+  overflow: hidden;
+  border-radius: var(--radius-md);
+  border: 1px solid var(--line);
+  background:
+    radial-gradient(circle at 50% 45%, var(--paper-raised), transparent 70%),
+    repeating-linear-gradient(45deg, var(--paper-sunk) 0 10px, var(--paper) 10px 20px);
+  box-shadow: var(--shadow-sm);
+}
+
+.estate-map-links {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+
+.estate-map-corridor {
+  stroke: var(--line-strong);
+  stroke-width: 26;
+  stroke-linecap: round;
+  fill: none;
+}
+
+.estate-map-corridor-line {
+  stroke: var(--gold);
+  stroke-width: 4;
+  stroke-dasharray: 12 12;
+  stroke-linecap: round;
+  fill: none;
+}
+
+.map-room {
+  position: absolute;
   display: flex;
   flex-direction: column;
   overflow: hidden;
   border-radius: var(--radius-md);
-  border: 1px solid var(--line);
+  border: 2px solid var(--line-strong);
   background: var(--paper-raised);
   box-shadow: var(--shadow-sm);
-  transition:
-    transform 180ms ease,
-    box-shadow 180ms ease;
+  color: var(--art-ink);
 }
 
-@media (hover: hover) and (prefers-reduced-motion: no-preference) {
-  .location-card:hover {
-    transform: translateY(-2px);
-    box-shadow: var(--shadow-md);
-  }
-
-  .location-card:hover .location-image {
-    transform: scale(1.04);
-  }
-}
-
-.location-media {
-  position: relative;
-  aspect-ratio: 4 / 3;
-  overflow: hidden;
-  background: var(--paper-sunk);
-}
-
-.location-image {
-  display: block;
+.map-room-image,
+.map-room-image--fallback {
+  position: absolute;
+  inset: 0;
   width: 100%;
   height: 100%;
   object-fit: cover;
-  transition: transform 400ms ease;
 }
 
-.location-image--fallback {
+.map-room-image--fallback {
   display: flex;
   align-items: center;
   justify-content: center;
@@ -1125,75 +1190,123 @@ button.secondary:hover:not(:disabled) {
   color: var(--ink-soft);
 }
 
-.location-media-overlay {
+.map-room-scrim {
   position: absolute;
-  inset: auto 0 0 0;
-  display: flex;
-  align-items: center;
-  gap: 0.45rem;
-  padding: 0.7rem 0.85rem 0.55rem;
-  background: linear-gradient(180deg, transparent, var(--art-scrim));
-  color: var(--art-ink);
+  inset: 0;
+  background: linear-gradient(
+    180deg,
+    rgb(20 16 12 / 55%) 0%,
+    rgb(20 16 12 / 32%) 45%,
+    rgb(20 16 12 / 82%) 100%
+  );
 }
 
-.location-media-overlay h3 {
-  margin: 0;
-  color: var(--art-ink);
-  font-size: 1.15rem;
-  text-shadow: 0 1px 4px rgb(0 0 0 / 35%);
-}
-
-.location-pin {
-  display: inline-flex;
-  color: var(--gold);
-}
-
-.location-pin .icon {
-  width: 1.05rem;
-  height: 1.05rem;
-}
-
-.location-body {
+.map-room-content {
+  position: relative;
+  z-index: 1;
   display: flex;
   flex-direction: column;
-  gap: 0.55rem;
-  padding: 0.75rem 0.85rem 0.9rem;
+  gap: 0.35rem;
+  height: 100%;
+  padding: 0.6rem 0.7rem 0.65rem;
+  overflow-y: auto;
+  scrollbar-width: thin;
 }
 
-.location-description {
-  display: -webkit-box;
-  -webkit-box-orient: vertical;
-  -webkit-line-clamp: 2;
-  line-clamp: 2;
+.map-room-content h3 {
   margin: 0;
-  overflow: hidden;
-  font-size: 0.88rem;
-  color: var(--ink-soft);
+  color: var(--art-ink);
+  font-size: 1rem;
+  line-height: 1.15;
+  text-shadow: 0 1px 4px rgb(0 0 0 / 45%);
 }
 
-.chip-row {
+.map-room-tokens {
   display: flex;
   flex-wrap: wrap;
-  align-items: center;
-  gap: 0.35rem;
-  font-size: 0.78rem;
+  gap: 0.3rem;
+  margin-top: auto;
 }
 
-.chip-row-label {
+.map-room-pois {
+  margin: 0;
+  font-size: 0.66rem;
+  line-height: 1.25;
+  font-style: italic;
+  color: rgb(255 253 248 / 82%);
+}
+
+.map-token {
   display: inline-flex;
   align-items: center;
-  gap: 0.25rem;
-  margin-right: 0.1rem;
-  font-size: 0.64rem;
-  font-weight: 700;
-  text-transform: uppercase;
-  letter-spacing: 0.07em;
-  color: var(--ink-soft);
+  gap: 0.3rem;
+  max-width: 100%;
+  padding: 0.12rem 0.45rem 0.12rem 0.16rem;
+  border-radius: 999px;
+  background: var(--paper-raised);
+  color: var(--ink);
+  font-size: 0.68rem;
+  line-height: 1.2;
+  box-shadow: 0 1px 4px rgb(0 0 0 / 30%);
 }
 
-.chip-row-label .icon {
-  width: 0.9rem;
-  height: 0.9rem;
+.map-token--player {
+  border: 2px solid var(--monogram-bg, var(--line-strong));
+}
+
+.map-token--player .monogram {
+  width: 1.45rem;
+  height: 1.45rem;
+  font-size: 0.56rem;
+}
+
+.map-token--absent {
+  opacity: 0.62;
+}
+
+.map-token--absent .map-token-label {
+  font-style: italic;
+}
+
+.map-token-label {
+  max-width: 7.5rem;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.map-token--suspect {
+  padding: 0.12rem 0.4rem 0.12rem 0.16rem;
+  border-radius: 0.55rem;
+  border: 2px solid var(--gold);
+  background: var(--burgundy);
+  color: var(--art-ink);
+}
+
+.map-token-portrait {
+  flex: 0 0 auto;
+  width: 1.55rem;
+  height: 1.55rem;
+  object-fit: cover;
+  border-radius: 0.35rem;
+  border: 1px solid var(--gold);
+  background: var(--paper-sunk);
+}
+
+.map-token-portrait--fallback {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-family: var(--font-display);
+  font-size: 0.62rem;
+  font-weight: 700;
+  color: var(--art-ink);
+}
+
+.map-token-mask {
+  flex: 0 0 auto;
+  width: 0.85rem;
+  height: 0.85rem;
   color: var(--gold);
 }
 
@@ -2631,7 +2744,7 @@ button.secondary:hover:not(:disabled) {
 
 /* Mode sombre : lisibilité des illustrations ------------------------------- */
 @media (prefers-color-scheme: dark) {
-  .location-image,
+  .map-room-image,
   .narration-art img,
   .reveal-banner-image,
   .lobby-art img,
@@ -2642,7 +2755,11 @@ button.secondary:hover:not(:disabled) {
     filter: brightness(0.92) saturate(0.96);
   }
 
-  .location-card,
+  .map-token--suspect,
+  .estate-map-legend-swatch--suspect {
+    background: #8f3a32;
+  }
+
   .reveal-banner,
   .join-hero,
   .narration-art,
@@ -2668,14 +2785,6 @@ button.secondary:hover:not(:disabled) {
     animation-iteration-count: 1 !important;
     transition-duration: 0.01ms !important;
     scroll-behavior: auto !important;
-  }
-
-  .location-card:hover {
-    transform: none;
-  }
-
-  .location-card:hover .location-image {
-    transform: none;
   }
 
   button:hover:not(:disabled) {
@@ -3177,33 +3286,6 @@ button.secondary:hover:not(:disabled) {
   border-radius: 0;
   background: transparent;
   box-shadow: none;
-}
-
-/* Carte des lieux à plat : seule l'illustration garde ses coins arrondis */
-.host-page .location-card {
-  overflow: visible;
-  border: 0;
-  border-radius: 0;
-  background: transparent;
-  box-shadow: none;
-  transition: none;
-}
-
-.host-page .location-card:hover {
-  transform: none;
-  box-shadow: none;
-}
-
-.host-page .location-media {
-  overflow: hidden;
-  border: 1px solid var(--line);
-  border-radius: var(--radius-md);
-  background: var(--paper-sunk);
-}
-
-.host-page .location-body {
-  gap: 0.5rem;
-  padding: 0.6rem 0.1rem 0;
 }
 
 /* Listes de faits à plat */
