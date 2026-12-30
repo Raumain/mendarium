@@ -25,6 +25,7 @@ import {
   IconNotebook,
   IconPin,
   IconScales,
+  IconSearch,
   IconSparkles,
   IconUsers,
   MobileIcon,
@@ -44,7 +45,6 @@ import {
   buildPhoneFriseEntries,
   buildPhoneLocationViews,
   buildPhoneNotebookEntries,
-  buildPhoneResourcesView,
   buildPhoneRoleCardViews,
   buildPhoneSuspectViews,
   buildProposeConvocationMessage,
@@ -120,6 +120,22 @@ function PhoneAvatar({
   );
 }
 
+type PhoneTab = "action" | "enquete" | "carnet" | "accuser";
+type EnqueteSubTab = "suspects" | "lieux" | "preuves";
+type CarnetSubTab = "carnet" | "frise";
+
+function playerLocationName(state: PublicState, playerId: string | undefined): string {
+  if (playerId === undefined) {
+    return "—";
+  }
+  const player = state.players.find((candidate) => candidate.id === playerId);
+  if (player === undefined) {
+    return "—";
+  }
+  const location = state.locations.find((candidate) => candidate.id === player.locationId);
+  return location?.name ?? player.locationId;
+}
+
 function AccusationLockForm({
   accusationView,
   onLock,
@@ -186,7 +202,6 @@ export function PhoneSections({
   lockedAccusation,
   onLockAccusation,
 }: PhoneSectionsProps) {
-  const resources = buildPhoneResourcesView(state);
   const roleCards = buildPhoneRoleCardViews(state, playerId);
   const suspectViews = buildPhoneSuspectViews(state);
   const locationViews = buildPhoneLocationViews(state, playerId);
@@ -197,106 +212,207 @@ export function PhoneSections({
   const currentLocation = currentPlayerLocation(state, playerId);
   const currentLocationImage = currentLocation === null ? null : locationImage(currentLocation.id);
   const destinations = adjacentDestinations(state, playerId);
+  const [activeTab, setActiveTab] = useState<PhoneTab>(
+    state.phase === "reveal" ? "enquete" : "action",
+  );
+  const [enqueteSub, setEnqueteSub] = useState<EnqueteSubTab>("suspects");
+  const [carnetSub, setCarnetSub] = useState<CarnetSubTab>("carnet");
+
+  useEffect(() => {
+    if (state.phase === "reveal" && (activeTab === "action" || activeTab === "accuser")) {
+      setActiveTab("enquete");
+    }
+  }, [state.phase, activeTab]);
+
+  const selectTab = (tab: PhoneTab) => {
+    setActiveTab(tab);
+    if (typeof window !== "undefined") {
+      window.scrollTo(0, 0);
+    }
+  };
+
+  const unpublishedCount = readings.filter(
+    (reading) => !isReadingPublished(state, reading.id),
+  ).length;
+  const convocationAlert = convocationView?.canRespond === true;
+  const lockedSuspect =
+    lockedAccusation === undefined || lockedAccusation === null
+      ? undefined
+      : accusationView.suspects.find((suspect) => suspect.id === lockedAccusation.suspectId);
+  const lockedMobile =
+    lockedAccusation === undefined || lockedAccusation === null
+      ? undefined
+      : accusationView.mobiles.find((mobile) => mobile.id === lockedAccusation.mobileId);
+  const lockedSuspectLabel = lockedSuspect?.name ?? lockedAccusation?.suspectId ?? "";
+  const lockedMobileLabel = lockedMobile?.label ?? lockedAccusation?.mobileId ?? "";
+
+  if (state.phase === "lobby") {
+    return (
+      <section className="phone-lobby" aria-label="Salle d'attente">
+        <div className="join-hero phone-lobby-hero">
+          <img
+            className="join-hero-image"
+            src={JOIN_TABLE_BANNER}
+            alt=""
+            width={1200}
+            height={500}
+            loading="lazy"
+            decoding="async"
+          />
+          <div className="join-hero-overlay">
+            <IconSparkles className="icon icon--large" />
+            <p className="join-tagline">{TAGLINE}</p>
+          </div>
+        </div>
+        <div className="phone-lobby-card">
+          <p className="phone-lobby-waiting">
+            <span className="phone-pulse" aria-hidden="true" />
+            En attente du lancement de l'enquête…
+          </p>
+          <p className="phone-lobby-hint">L'hôte lance l'enquête depuis l'écran partagé.</p>
+          <p className="phone-lobby-code">
+            Code de la partie : <strong>{state.roomCode}</strong>
+          </p>
+        </div>
+      </section>
+    );
+  }
 
   return (
     <>
-      <section className="phone-section">
-        <h2>
-          <IconBook className="section-icon" />
-          Carte de rôle
-        </h2>
-        <p className="phone-turn-count">
-          <IconClock className="icon" />
-          Manches restantes : {resources.turns.remaining} / {resources.turns.total}
+      {state.phase === "reveal" ? (
+        <p className="phone-reveal-banner">
+          <IconSparkles className="icon" />
+          Révélation en cours — regardez l'écran hôte.
         </p>
-        {roleCards.length === 0 ? (
-          <p className="phone-muted">Aucune carte de rôle.</p>
-        ) : (
-          <ul className="phone-list">
-            {roleCards.map((card) => (
-              <li key={card.family} className="phone-list-line phone-list-row">
-                <span className="phone-row-icon" aria-hidden="true">
-                  <FamilyIcon family={card.family} className="icon" />
-                </span>
-                <span className="phone-list-text">
-                  {card.family} — {card.creditsRemaining}{" "}
-                  {card.creditsRemaining === 1 ? "crédit" : "crédits"} — {card.holderLabel}
-                </span>
-                {state.phase !== "reveal" && playerId !== undefined ? (
-                  card.heldByMe ? (
-                    <button type="button" onClick={() => onDropCard(card.family)}>
-                      Déposer
-                    </button>
-                  ) : (
-                    <button type="button" onClick={() => onTakeCard(card.family)}>
-                      Prendre
-                    </button>
-                  )
-                ) : null}
-              </li>
-            ))}
-          </ul>
-        )}
-      </section>
-      {state.phase === "investigation" ? (
-        <section className="phone-section">
-          <h2>
-            <IconPin className="section-icon" />
-            Action contextuelle
-          </h2>
-          {playerId === undefined ? (
-            <p className="phone-muted">Identification du joueur…</p>
-          ) : (
-            <>
-              {currentLocation !== null ? (
-                <div
-                  className={`current-location${currentLocationImage === null ? " current-location--fallback" : ""}`}
-                >
-                  {currentLocationImage === null ? null : (
-                    <img
-                      className="current-location-image"
-                      src={currentLocationImage}
-                      alt=""
-                      width={800}
-                      height={600}
-                      loading="lazy"
-                      decoding="async"
-                    />
-                  )}
-                  <p className="current-location-label">
-                    <IconPin className="icon" />
-                    Lieu actuel : {currentLocation.name}
-                  </p>
-                </div>
-              ) : null}
-              {destinations.length === 0 ? (
-                <p className="phone-muted">Aucun lieu adjacent disponible.</p>
-              ) : (
-                <ul className="phone-list phone-list--destinations">
-                  {destinations.map((destination) => (
-                    <li key={destination.id} className="phone-list-line phone-list-row">
-                      <button type="button" onClick={() => onMove(destination.id)}>
-                        <IconArrowRight className="icon" />
-                        Aller à {destination.name}
-                      </button>
-                    </li>
-                  ))}
-                </ul>
-              )}
-              <button type="button" className="secondary phone-pass" onClick={onPassTurn}>
-                Passer la manche
-              </button>
-            </>
-          )}
-        </section>
       ) : null}
-      {state.phase === "lobby" ? (
-        <p className="phone-waiting">
-          <IconClock className="icon" />
-          En attente du lancement de l'enquête…
-        </p>
-      ) : (
-        <div className="phone-sections">
+      {state.phase === "investigation" ? (
+        <div className="phone-tabpanel" hidden={activeTab !== "action"}>
+          <section className="phone-section">
+            <h2>
+              <IconPin className="section-icon" />
+              Action contextuelle
+            </h2>
+            {playerId === undefined ? (
+              <p className="phone-muted">Identification du joueur…</p>
+            ) : (
+              <>
+                {currentLocation !== null ? (
+                  <div
+                    className={`current-location${currentLocationImage === null ? " current-location--fallback" : ""}`}
+                  >
+                    {currentLocationImage === null ? null : (
+                      <img
+                        className="current-location-image"
+                        src={currentLocationImage}
+                        alt=""
+                        width={800}
+                        height={600}
+                        loading="lazy"
+                        decoding="async"
+                      />
+                    )}
+                    <p className="current-location-label">
+                      <IconPin className="icon" />
+                      Lieu actuel : {currentLocation.name}
+                    </p>
+                  </div>
+                ) : null}
+                {destinations.length === 0 ? (
+                  <p className="phone-muted">Aucun lieu adjacent disponible.</p>
+                ) : (
+                  <ul className="phone-list phone-list--destinations">
+                    {destinations.map((destination) => (
+                      <li key={destination.id} className="phone-list-line phone-list-row">
+                        <button type="button" onClick={() => onMove(destination.id)}>
+                          <IconArrowRight className="icon" />
+                          Aller à {destination.name}
+                        </button>
+                      </li>
+                    ))}
+                  </ul>
+                )}
+                <button type="button" className="secondary phone-pass" onClick={onPassTurn}>
+                  Passer la manche
+                </button>
+              </>
+            )}
+          </section>
+          <section className="phone-section">
+            <h2>
+              <IconBook className="section-icon" />
+              Carte de rôle
+            </h2>
+            {roleCards.length === 0 ? (
+              <p className="phone-muted">Aucune carte de rôle.</p>
+            ) : (
+              <ul className="phone-list">
+                {roleCards.map((card) => (
+                  <li key={card.family} className="phone-list-line phone-list-row">
+                    <span className="phone-row-icon" aria-hidden="true">
+                      <FamilyIcon family={card.family} className="icon" />
+                    </span>
+                    <span className="phone-list-text">
+                      {card.family} — {card.creditsRemaining}{" "}
+                      {card.creditsRemaining === 1 ? "crédit" : "crédits"} — {card.holderLabel}
+                    </span>
+                    {playerId !== undefined ? (
+                      card.heldByMe ? (
+                        <button type="button" onClick={() => onDropCard(card.family)}>
+                          Déposer
+                        </button>
+                      ) : (
+                        <button type="button" onClick={() => onTakeCard(card.family)}>
+                          Prendre
+                        </button>
+                      )
+                    ) : null}
+                  </li>
+                ))}
+              </ul>
+            )}
+          </section>
+        </div>
+      ) : null}
+      <div className="phone-tabpanel" hidden={activeTab !== "enquete"}>
+        <div className="phone-subtabs">
+          <button
+            type="button"
+            className="phone-subtab"
+            aria-pressed={enqueteSub === "suspects"}
+            onClick={() => setEnqueteSub("suspects")}
+          >
+            Suspects
+            <span className="phone-count">{suspectViews.length}</span>
+          </button>
+          <button
+            type="button"
+            className="phone-subtab"
+            aria-pressed={enqueteSub === "lieux"}
+            onClick={() => setEnqueteSub("lieux")}
+          >
+            Lieux
+            <span className="phone-count">{locationViews.length}</span>
+          </button>
+          <button
+            type="button"
+            className="phone-subtab"
+            aria-pressed={enqueteSub === "preuves"}
+            onClick={() => setEnqueteSub("preuves")}
+          >
+            Preuves
+            <span className="phone-count">{readings.length}</span>
+            {unpublishedCount > 0 ? (
+              <span
+                className="phone-tab-badge"
+                title={`${unpublishedCount} preuve(s) à verser au dossier`}
+              >
+                {unpublishedCount}
+              </span>
+            ) : null}
+          </button>
+        </div>
+        <div className="phone-subpanel" hidden={enqueteSub !== "suspects"}>
           <section className="phone-section">
             <h2>
               <IconMask className="section-icon" />
@@ -318,6 +434,8 @@ export function PhoneSections({
               </ul>
             )}
           </section>
+        </div>
+        <div className="phone-subpanel" hidden={enqueteSub !== "lieux"}>
           <section className="phone-section">
             <h2>
               <IconPin className="section-icon" />
@@ -354,6 +472,8 @@ export function PhoneSections({
               </ul>
             )}
           </section>
+        </div>
+        <div className="phone-subpanel" hidden={enqueteSub !== "preuves"}>
           <section className="phone-section">
             <h2>
               <IconFile className="section-icon" />
@@ -383,6 +503,30 @@ export function PhoneSections({
               </ul>
             )}
           </section>
+        </div>
+      </div>
+      <div className="phone-tabpanel" hidden={activeTab !== "carnet"}>
+        <div className="phone-subtabs">
+          <button
+            type="button"
+            className="phone-subtab"
+            aria-pressed={carnetSub === "carnet"}
+            onClick={() => setCarnetSub("carnet")}
+          >
+            Carnet
+            <span className="phone-count">{notebookEntries.length}</span>
+          </button>
+          <button
+            type="button"
+            className="phone-subtab"
+            aria-pressed={carnetSub === "frise"}
+            onClick={() => setCarnetSub("frise")}
+          >
+            Frise
+            <span className="phone-count">{friseEntries.length}</span>
+          </button>
+        </div>
+        <div className="phone-subpanel" hidden={carnetSub !== "carnet"}>
           <section className="phone-section">
             <h2>
               <IconNotebook className="section-icon" />
@@ -414,6 +558,8 @@ export function PhoneSections({
               </ol>
             )}
           </section>
+        </div>
+        <div className="phone-subpanel" hidden={carnetSub !== "frise"}>
           <section className="phone-section">
             <h2>
               <IconClock className="section-icon" />
@@ -437,6 +583,10 @@ export function PhoneSections({
               </ol>
             )}
           </section>
+        </div>
+      </div>
+      {state.phase === "investigation" ? (
+        <div className="phone-tabpanel" hidden={activeTab !== "accuser"}>
           {accusationView !== null ? (
             <section className="phone-section phone-section--accusation">
               <h2>
@@ -447,79 +597,114 @@ export function PhoneSections({
                 <IconLock className="icon" />
                 Verrouillage individuel : un suspect et un mobile, sans correction.
               </p>
-              {state.phase === "investigation" ? (
-                <div className="phone-convocation">
-                  {convocationView === null ? (
-                    playerId === undefined ? null : (
-                      <button type="button" onClick={onProposeConvocation}>
-                        Convoquer tout le monde
-                      </button>
-                    )
-                  ) : (
-                    <>
-                      <p>{formatPhoneConvocationStatus(convocationView)}</p>
-                      {convocationView.canRespond ? (
-                        <div className="phone-convocation-actions">
-                          <button type="button" onClick={() => onRespondConvocation("accept")}>
-                            Accepter
-                          </button>
-                          <button type="button" onClick={() => onRespondConvocation("refuse")}>
-                            Refuser
-                          </button>
-                        </div>
-                      ) : null}
-                    </>
-                  )}
-                </div>
-              ) : null}
-              {state.phase === "investigation" ? (
-                lockedAccusation !== undefined && lockedAccusation !== null ? (
+              <div className="phone-convocation">
+                {convocationView === null ? (
+                  playerId === undefined ? null : (
+                    <button type="button" onClick={onProposeConvocation}>
+                      Convoquer tout le monde
+                    </button>
+                  )
+                ) : (
+                  <>
+                    <p>{formatPhoneConvocationStatus(convocationView)}</p>
+                    {convocationView.canRespond ? (
+                      <div className="phone-convocation-actions">
+                        <button type="button" onClick={() => onRespondConvocation("accept")}>
+                          Accepter
+                        </button>
+                        <button type="button" onClick={() => onRespondConvocation("refuse")}>
+                          Refuser
+                        </button>
+                      </div>
+                    ) : null}
+                  </>
+                )}
+              </div>
+              {lockedAccusation !== undefined && lockedAccusation !== null ? (
+                <div className="phone-locked-result">
                   <p className="phone-locked-accusation">
                     <IconLock className="icon" />
                     Accusation verrouillée.
                   </p>
-                ) : onLockAccusation === undefined ? null : (
-                  <AccusationLockForm accusationView={accusationView} onLock={onLockAccusation} />
-                )
-              ) : null}
-              <h3>Suspects</h3>
-              {accusationView.suspects.length === 0 ? (
-                <p className="phone-muted">Aucun suspect.</p>
-              ) : (
-                <ul className="phone-list">
-                  {accusationView.suspects.map((suspect) => (
-                    <li key={suspect.id} className="phone-list-line phone-list-row">
-                      <PhoneAvatar
-                        name={suspect.name}
-                        image={portraitFor(suspect.id) ?? portraitFor(suspect.name)}
-                        small
-                      />
-                      <span className="phone-list-text">
-                        {suspect.name} — {suspect.role}
-                      </span>
-                    </li>
-                  ))}
-                </ul>
-              )}
-              <h3>Mobiles</h3>
-              {accusationView.mobiles.length === 0 ? (
-                <p className="phone-muted">Aucun mobile.</p>
-              ) : (
-                <ul className="phone-list">
-                  {accusationView.mobiles.map((mobile) => (
-                    <li key={mobile.id} className="phone-list-line phone-list-row">
-                      <span className="phone-row-icon" aria-hidden="true">
-                        <MobileIcon mobileId={mobile.id} label={mobile.label} className="icon" />
-                      </span>
-                      <span className="phone-list-text">{mobile.label}</span>
-                    </li>
-                  ))}
-                </ul>
+                  <p className="phone-locked-recap">
+                    <strong>{lockedSuspectLabel}</strong>
+                    <span aria-hidden="true"> — </span>
+                    <MobileIcon
+                      mobileId={lockedAccusation.mobileId}
+                      label={lockedMobileLabel}
+                      className="icon"
+                    />
+                    <span>{lockedMobileLabel}</span>
+                  </p>
+                </div>
+              ) : onLockAccusation === undefined ? null : (
+                <AccusationLockForm accusationView={accusationView} onLock={onLockAccusation} />
               )}
             </section>
-          ) : null}
+          ) : (
+            <p className="phone-muted">Aucune accusation.</p>
+          )}
         </div>
-      )}
+      ) : null}
+      <nav className="phone-tabbar" aria-label="Navigation de la partie">
+        {state.phase === "investigation" ? (
+          <button
+            type="button"
+            className="phone-tab"
+            aria-pressed={activeTab === "action"}
+            onClick={() => selectTab("action")}
+          >
+            <IconPin className="icon" />
+            <span>Action</span>
+          </button>
+        ) : null}
+        <button
+          type="button"
+          className="phone-tab"
+          aria-pressed={activeTab === "enquete"}
+          onClick={() => selectTab("enquete")}
+        >
+          <span className="phone-tab-iconwrap">
+            <IconSearch className="icon" />
+            {unpublishedCount > 0 ? (
+              <span
+                className="phone-tab-badge"
+                title={`${unpublishedCount} preuve(s) à verser au dossier`}
+              >
+                {unpublishedCount}
+              </span>
+            ) : null}
+          </span>
+          <span>Enquête</span>
+        </button>
+        <button
+          type="button"
+          className="phone-tab"
+          aria-pressed={activeTab === "carnet"}
+          onClick={() => selectTab("carnet")}
+        >
+          <IconNotebook className="icon" />
+          <span>Carnet</span>
+        </button>
+        {state.phase === "investigation" ? (
+          <button
+            type="button"
+            className="phone-tab"
+            aria-pressed={activeTab === "accuser"}
+            onClick={() => selectTab("accuser")}
+          >
+            <span className="phone-tab-iconwrap">
+              <IconScales className="icon" />
+              {convocationAlert ? (
+                <span className="phone-tab-badge" title="Convocation à confirmer">
+                  !
+                </span>
+              ) : null}
+            </span>
+            <span>Accuser</span>
+          </button>
+        ) : null}
+      </nav>
     </>
   );
 }
@@ -800,30 +985,32 @@ export function PlayPage() {
     <main className="page page--phone">
       <section className="card phone-card">
         <header className="phone-header">
-          <div className="phone-brand">
-            <img
-              className="phone-emblem"
-              src={EMBLEM_IMAGE}
-              alt=""
-              width={256}
-              height={256}
-              decoding="async"
-            />
-            <h1>Mendarium</h1>
+          <div className="phone-brand-row">
+            <div className="phone-brand">
+              <img
+                className="phone-emblem"
+                src={EMBLEM_IMAGE}
+                alt=""
+                width={256}
+                height={256}
+                decoding="async"
+              />
+              <h1>Mendarium</h1>
+            </div>
+            {state !== null ? <p className="room-code room-code--pill">{state.roomCode}</p> : null}
           </div>
           {state !== null ? (
-            <>
-              <p className="room-code room-code--pill">{state.roomCode}</p>
-              <dl className="details details--phone">
-                <div className="detail-chip">
-                  <dt>Phase</dt>
-                  <dd>
-                    <span className="phase-pill">
-                      <PhaseIcon phase={state.phase} className="icon" />
-                      {PHASE_LABELS[state.phase]}
-                    </span>
-                  </dd>
-                </div>
+            <dl className="details details--phone phone-status">
+              <div className="detail-chip">
+                <dt>Phase</dt>
+                <dd>
+                  <span className="phase-pill">
+                    <PhaseIcon phase={state.phase} className="icon" />
+                    {PHASE_LABELS[state.phase]}
+                  </span>
+                </dd>
+              </div>
+              {state.phase === "lobby" ? (
                 <div className="detail-chip">
                   <dt>
                     <IconUsers className="icon" />
@@ -831,8 +1018,29 @@ export function PlayPage() {
                   </dt>
                   <dd>{state.connectedPlayers}</dd>
                 </div>
-              </dl>
-            </>
+              ) : (
+                <>
+                  <div className="detail-chip">
+                    <dt>
+                      <IconClock className="icon" />
+                      Manches
+                    </dt>
+                    <dd>
+                      {state.turns.remaining} / {state.turns.total}
+                    </dd>
+                  </div>
+                  {state.phase === "investigation" ? (
+                    <div className="detail-chip">
+                      <dt>
+                        <IconPin className="icon" />
+                        Lieu
+                      </dt>
+                      <dd>{playerLocationName(state, playerId)}</dd>
+                    </div>
+                  ) : null}
+                </>
+              )}
+            </dl>
           ) : null}
         </header>
         {state !== null ? (
