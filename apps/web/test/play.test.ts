@@ -7,6 +7,7 @@ import {
   buildDropRoleCardMessage,
   buildJoinRoomMessage,
   buildMoveMessage,
+  buildPassTurnMessage,
   buildPhoneAccusationView,
   buildPhoneConvocationView,
   buildPhoneFriseEntries,
@@ -243,6 +244,14 @@ test("buildMoveMessage construit un submit move avec publicText optionnel", () =
     turn: { kind: "move", destinationId: "cuisine", publicText: "Je vais en cuisine." },
   });
   expect("publicText" in buildMoveMessage("action-1", "salon").turn).toBe(false);
+});
+
+test("buildPassTurnMessage construit un submit pass sans texte ni cible", () => {
+  expect(buildPassTurnMessage("action-1")).toEqual({
+    type: "submit",
+    actionId: "action-1",
+    turn: { kind: "pass" },
+  });
 });
 
 test("errorText fournit le texte français de NOT_ADJACENT", () => {

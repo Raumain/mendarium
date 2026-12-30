@@ -303,6 +303,9 @@ export type SubmittedTurn =
       readonly kind: "move";
       readonly destinationId: string;
       readonly publicText?: string;
+    }
+  | {
+      readonly kind: "pass";
     };
 
 export interface SubmitMessage {
