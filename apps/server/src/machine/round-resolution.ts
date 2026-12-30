@@ -190,6 +190,9 @@ function resolveActionTarget(
         return { ok: false, code: "UNKNOWN_TARGET" };
       }
       if (target.aboutSuspectId !== undefined) {
+        if (target.question !== "qui_avez_vous_vu" && target.question !== "parlez_moi_de_x") {
+          return { ok: false, code: "UNKNOWN_TARGET" };
+        }
         const about = investigation.suspects.find(
           (candidate) => candidate.id === target.aboutSuspectId,
         );
@@ -325,10 +328,7 @@ export function resolveRoundTurn(
 
   const evidence = actionEvidence;
   const interrogationOutcome =
-    turn.kind === "action" &&
-    turn.target?.type === "suspect" &&
-    interrogation !== undefined &&
-    investigation !== undefined
+    turn.kind === "action" && interrogation !== undefined && investigation !== undefined
       ? resolveInterrogation({
           investigation,
           suspectId: interrogation.suspectId,

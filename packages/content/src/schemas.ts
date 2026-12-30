@@ -1,6 +1,10 @@
 // Schéma runtime sans dépendance : le PRD mentionne Zod, mais aucune dépendance runtime n'est
 // déclarée dans la stack, le gate tourne hors réseau avec --frozen-lockfile, et la spec n'exige
 // qu'un schéma.
+import { QUESTION_FAMILIES, type QuestionFamily } from "@enquete/protocol";
+
+export { QUESTION_FAMILIES, type QuestionFamily };
+
 export const THEME_SCHEMA_VERSION = 1;
 
 export const EVIDENCE_KINDS = [
@@ -16,15 +20,6 @@ export type EvidenceKind = (typeof EVIDENCE_KINDS)[number];
 export const TEMPLATE_VARIABLES = ["suspect", "lieu", "creneau", "objet"] as const;
 
 export type TemplateVariable = (typeof TEMPLATE_VARIABLES)[number];
-
-export const QUESTION_FAMILIES = [
-  "ou_etiez_vous",
-  "qui_avez_vous_vu",
-  "parlez_moi_de_x",
-  "confronte_a_piece",
-] as const;
-
-export type QuestionFamily = (typeof QUESTION_FAMILIES)[number];
 
 export const EXCLUDED_LEXICON = [
   "sang",

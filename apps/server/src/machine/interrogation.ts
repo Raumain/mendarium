@@ -59,6 +59,38 @@ function findAlibiMismatch(suspect: InvestigationSuspect): number | undefined {
   return undefined;
 }
 
+function alibiMismatchSlot(suspect: InvestigationSuspect): number {
+  return findAlibiMismatch(suspect) ?? 0;
+}
+
+function evidenceKindLabel(kind: Evidence["kind"]): string {
+  switch (kind) {
+    case "PRESENCE":
+      return "un relevé de présence";
+    case "ABSENCE":
+      return "un relevé d'absence";
+    case "TESTIMONY":
+      return "un témoignage";
+    case "DOCUMENT":
+      return "un document";
+    case "TRACE_OBJECT":
+      return "une trace matérielle";
+  }
+}
+
+function shortEvidenceLabel(evidence: Evidence, investigation: Investigation): string {
+  const target = evidence.action.target;
+  if (target.type === "poi") {
+    const poiName = investigation.locations
+      .flatMap((location) => location.pois)
+      .find((poi) => poi.id === target.poiId)?.name;
+    if (poiName !== undefined) {
+      return poiName;
+    }
+  }
+  return evidenceKindLabel(evidence.kind);
+}
+
 /**
  * Résout une question posée à un suspect. Les textes produits restent objectifs et ne révèlent
  * jamais la chronologie réelle ni le secret du coupable.
@@ -96,41 +128,48 @@ export function resolveInterrogation(input: InterrogationInput): InterrogationOu
     }
     case "qui_avez_vous_vu": {
       const seen = pickOtherSuspect(investigation.suspects, asked.id, aboutSuspectId) ?? asked;
-      const seenLocationId = seen.declaredAlibi[0] ?? investigation.startLocationId;
+      const slot = alibiMismatchSlot(seen);
+      const seenLocationId = seen.declaredAlibi[slot] ?? investigation.startLocationId;
       const seenLocationName = locationName(seenLocationId);
       const privateReadingText = reading({
         suspect: seen.name,
         lieu: seenLocationName,
-        creneau: "0",
+        creneau: String(slot),
         objet: "un témoignage",
       });
-      const publicFactText = `${asked.name} affirme avoir vu ${seen.name} à ${seenLocationName} au créneau 0.`;
+      const publicFactText = `${asked.name} affirme avoir vu ${seen.name} à ${seenLocationName} au créneau ${slot}.`;
       return { publicFactText, privateReadingText, contradiction: false };
     }
     case "parlez_moi_de_x": {
       const about = pickOtherSuspect(investigation.suspects, asked.id, aboutSuspectId) ?? asked;
-      const aboutLocationId = about.declaredAlibi[0] ?? investigation.startLocationId;
+      const slot = alibiMismatchSlot(about);
+      const aboutLocationId = about.declaredAlibi[slot] ?? investigation.startLocationId;
       const privateReadingText = reading({
         suspect: about.name,
         lieu: locationName(aboutLocationId),
-        creneau: "0",
+        creneau: String(slot),
         objet: "une question",
       });
-      const publicFactText = `${asked.name} évoque ${about.name} sans élément matériel.`;
+      const publicFactText = `${asked.name} évoque ${about.name} au créneau ${slot} sans élément matériel.`;
       return { publicFactText, privateReadingText, contradiction: false };
     }
     case "confronte_a_piece": {
       const required = investigation.evidence.find((candidate) =>
         evidence?.requires.includes(candidate.id),
       );
-      const objet = required?.text ?? evidence?.text ?? "une pièce";
+      const objet =
+        required !== undefined
+          ? shortEvidenceLabel(required, investigation)
+          : evidence !== undefined
+            ? evidenceKindLabel(evidence.kind)
+            : "une pièce";
       const privateReadingText = reading({
         suspect: asked.name,
         lieu: locationName(asked.initialLocationId),
         creneau: String(evidence?.slot ?? 0),
         objet,
       });
-      const publicFactText = `Confrontation : ${asked.name} est confronté à une pièce qui contredit sa version.`;
+      const publicFactText = `Confrontation avec ${asked.name} : une pièce contredit sa version.`;
       return { publicFactText, privateReadingText, contradiction: false };
     }
   }
