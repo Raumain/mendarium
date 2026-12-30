@@ -17,6 +17,19 @@ export interface PublicLocation {
   readonly name: string;
 }
 
+export interface PublicFact {
+  readonly id: string;
+  readonly round: number;
+  readonly text: string;
+}
+
+export interface PublicTimelineEntry {
+  readonly id: string;
+  readonly round: number;
+  readonly factId: string;
+  readonly text: string;
+}
+
 export interface PublicState {
   readonly roomCode: string;
   readonly phase: Phase;
@@ -25,6 +38,8 @@ export interface PublicState {
   readonly startLocationId: string;
   readonly suspects: readonly PublicSuspect[];
   readonly locations: readonly PublicLocation[];
+  readonly journal: readonly PublicFact[];
+  readonly timeline: readonly PublicTimelineEntry[];
 }
 
 export interface PrivateReading {
