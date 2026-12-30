@@ -1,6 +1,7 @@
 import type { PublicState, ThemeSummary } from "@enquete/protocol";
 import { useNavigate } from "@tanstack/react-router";
 import { type FormEvent, useEffect, useRef, useState } from "react";
+import { buildStartGameMessage, canStartGame, MIN_CONNECTED_PLAYERS } from "../lobby";
 import { buildCreateRoomMessage, errorText } from "../new-game";
 import {
   clearHostSession,
@@ -10,6 +11,19 @@ import {
   saveHostSession,
 } from "../session";
 import { connectWs, type WsConnection } from "../ws/client";
+
+const PHASE_LABELS: Record<PublicState["phase"], string> = {
+  lobby: "Salle d'attente",
+  investigation: "Enquête en cours",
+  reveal: "Révélation",
+};
+
+const NOT_ENOUGH_PLAYERS_HINT = "Il faut au moins 2 joueurs connectés pour lancer l'enquête.";
+
+function hostTokenFor(roomCode: string): string {
+  const session = loadHostSession(browserStorage());
+  return session !== null && session.roomCode === roomCode ? session.hostToken : "";
+}
 
 export interface HostPageProps {
   readonly urlCode: string | undefined;
@@ -175,11 +189,12 @@ function RoomScreen({ roomCode }: { readonly roomCode: string }) {
   const [error, setError] = useState<string | null>(null);
   const [copied, setCopied] = useState(false);
   const [codeInput, setCodeInput] = useState(roomCode);
+  const [starting, setStarting] = useState(false);
+  const [hostToken] = useState(() => hostTokenFor(roomCode));
+  const connectionRef = useRef<WsConnection | null>(null);
 
   useEffect(() => {
     let active = true;
-    const session = loadHostSession(browserStorage());
-    const hostToken = session !== null && session.roomCode === roomCode ? session.hostToken : "";
     const connection = connectWs({
       onOpen: () => {
         connection.send({ type: "resume_host", roomCode, hostToken });
@@ -191,7 +206,9 @@ function RoomScreen({ roomCode }: { readonly roomCode: string }) {
         if (message.type === "state") {
           setState(message.state);
           setError(null);
+          setStarting(false);
         } else if (message.type === "error") {
+          setStarting(false);
           if (message.code === "ROOM_NOT_FOUND" || message.code === "INVALID_HOST_TOKEN") {
             clearHostSession(browserStorage());
           }
@@ -200,20 +217,34 @@ function RoomScreen({ roomCode }: { readonly roomCode: string }) {
       },
       onConnectionError: () => {
         if (active) {
+          setStarting(false);
           setError("Connexion au serveur impossible.");
         }
       },
       onClose: () => {
         if (active) {
+          setStarting(false);
           setError("Connexion au serveur perdue.");
         }
       },
     });
+    connectionRef.current = connection;
     return () => {
       active = false;
+      connectionRef.current = null;
       connection.close();
     };
-  }, [roomCode]);
+  }, [roomCode, hostToken]);
+
+  const startGame = () => {
+    const connection = connectionRef.current;
+    if (connection === null || starting || state === null || !canStartGame(state)) {
+      return;
+    }
+    setStarting(true);
+    setError(null);
+    connection.send(buildStartGameMessage(roomCode, hostToken));
+  };
 
   const copyCode = async () => {
     if (typeof navigator === "undefined" || navigator.clipboard === undefined) {
@@ -256,10 +287,22 @@ function RoomScreen({ roomCode }: { readonly roomCode: string }) {
             <dt>Seed</dt>
             <dd>{state.seed}</dd>
             <dt>Phase</dt>
-            <dd>{state.phase === "lobby" ? "Salle d'attente" : state.phase}</dd>
+            <dd>{PHASE_LABELS[state.phase]}</dd>
+            <dt>Joueurs connectés</dt>
+            <dd>{state.connectedPlayers}</dd>
           </dl>
         ) : error === null ? (
           <p>Connexion à la partie…</p>
+        ) : null}
+        {state !== null && state.phase === "lobby" ? (
+          <div className="lobby">
+            {state.connectedPlayers < MIN_CONNECTED_PLAYERS ? (
+              <p>{NOT_ENOUGH_PLAYERS_HINT}</p>
+            ) : null}
+            <button type="button" disabled={!canStartGame(state) || starting} onClick={startGame}>
+              Lancer l'enquête
+            </button>
+          </div>
         ) : null}
         {error !== null ? (
           <div className="error">

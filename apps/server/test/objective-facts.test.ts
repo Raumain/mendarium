@@ -419,6 +419,7 @@ test("le filtre expose le carnet et un message secret_revealed objectif sans ver
     journal: final.journal,
     frise: final.frise,
     notebook: final.notebook,
+    connectedPlayers: 0,
   };
 
   const viewers: readonly Viewer[] = [

@@ -1,7 +1,8 @@
 import { resolve, sep } from "node:path";
 import { fileURLToPath } from "node:url";
-import type { ClientMessage, ErrorMessage } from "@enquete/protocol";
+import type { ClientMessage, ErrorMessage, Viewer } from "@enquete/protocol";
 import { Elysia } from "elysia";
+import { publicStateFor } from "./privacy/filter";
 import { RoomManager } from "./rooms/manager";
 import { handleClientMessage, parseClientMessage } from "./rooms/messages";
 
@@ -81,6 +82,17 @@ async function serveWeb(request: Request, webDistDir: string): Promise<Response>
   return textResponse(404, "Ressource introuvable");
 }
 
+interface SocketLike {
+  readonly id: string;
+  readonly send: (data: string) => void;
+}
+
+interface SocketBinding {
+  readonly roomCode: string;
+  readonly viewer: Viewer;
+  readonly ws: SocketLike;
+}
+
 interface CreateAppOptions {
   readonly manager?: RoomManager;
   readonly webDistDir?: string;
@@ -89,6 +101,47 @@ interface CreateAppOptions {
 export function createApp(options: CreateAppOptions = {}) {
   const manager = options.manager ?? new RoomManager();
   const webDistDir = options.webDistDir ?? DEFAULT_WEB_DIST_DIR;
+  const bindings = new Map<string, SocketBinding>();
+
+  const broadcastState = (roomCode: string, exceptSocketId?: string): void => {
+    const room = manager.getRoom(roomCode);
+    if (room === undefined) {
+      return;
+    }
+    const payload = JSON.stringify({ type: "state", state: publicStateFor(room) });
+    for (const [socketId, binding] of bindings) {
+      if (binding.roomCode !== roomCode || socketId === exceptSocketId) {
+        continue;
+      }
+      binding.ws.send(payload);
+    }
+  };
+
+  const sendState = (ws: SocketLike, roomCode: string): void => {
+    const room = manager.getRoom(roomCode);
+    if (room === undefined) {
+      return;
+    }
+    ws.send(JSON.stringify({ type: "state", state: publicStateFor(room) }));
+  };
+
+  const bindSocket = (ws: SocketLike, roomCode: string, viewer: Viewer): boolean => {
+    let cleanedPreviousPlayer = false;
+    const previous = bindings.get(ws.id);
+    if (previous !== undefined) {
+      bindings.delete(ws.id);
+      if (previous.viewer.role === "player") {
+        cleanedPreviousPlayer = true;
+        manager.disconnectPlayer({
+          roomCode: previous.roomCode,
+          playerId: previous.viewer.playerId,
+        });
+        broadcastState(previous.roomCode);
+      }
+    }
+    bindings.set(ws.id, { roomCode, viewer, ws });
+    return cleanedPreviousPlayer;
+  };
 
   return new Elysia()
     .get("/health", () => ({ status: "ok" }))
@@ -99,8 +152,51 @@ export function createApp(options: CreateAppOptions = {}) {
           ws.send(JSON.stringify(INVALID_MESSAGE));
           return;
         }
-        for (const outbound of handleClientMessage(manager, message)) {
-          ws.send(JSON.stringify(outbound));
+        const outbound = handleClientMessage(manager, message);
+        for (const outgoing of outbound) {
+          ws.send(JSON.stringify(outgoing));
+        }
+
+        const created = outbound.find((outgoing) => outgoing.type === "room_created");
+        if (created?.type === "room_created") {
+          bindSocket(ws, created.roomCode, { role: "host" });
+          return;
+        }
+
+        const joined = outbound.find((outgoing) => outgoing.type === "player_joined");
+        if (joined?.type === "player_joined") {
+          const cleanedPreviousPlayer = bindSocket(ws, joined.roomCode, {
+            role: "player",
+            playerId: joined.playerId,
+          });
+          broadcastState(joined.roomCode, ws.id);
+          if (cleanedPreviousPlayer) {
+            sendState(ws, joined.roomCode);
+          }
+          return;
+        }
+
+        const stateMessage = outbound.find((outgoing) => outgoing.type === "state");
+        if (stateMessage?.type === "state") {
+          if (message.type === "resume_host") {
+            bindSocket(ws, stateMessage.state.roomCode, { role: "host" });
+          } else if (message.type === "start_game") {
+            broadcastState(stateMessage.state.roomCode, ws.id);
+          }
+        }
+      },
+      close(ws) {
+        const binding = bindings.get(ws.id);
+        if (binding === undefined) {
+          return;
+        }
+        bindings.delete(ws.id);
+        if (binding.viewer.role === "player") {
+          manager.disconnectPlayer({
+            roomCode: binding.roomCode,
+            playerId: binding.viewer.playerId,
+          });
+          broadcastState(binding.roomCode);
         }
       },
     })

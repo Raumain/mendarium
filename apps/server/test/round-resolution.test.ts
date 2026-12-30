@@ -240,6 +240,7 @@ test("le filtre expose journal et frise sans fuite de lecture privée ni d'accus
     journal: final.journal,
     frise: final.frise,
     notebook: final.notebook,
+    connectedPlayers: 0,
   };
   const host: Viewer = { role: "host" };
   const alice: Viewer = { role: "player", playerId: "alice" };

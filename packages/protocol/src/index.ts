@@ -7,7 +7,10 @@ export type ErrorCode =
   | "ROOM_NOT_FOUND"
   | "INVALID_HOST_TOKEN"
   | "ROOM_CODE_EXHAUSTED"
-  | "INVALID_MESSAGE";
+  | "INVALID_MESSAGE"
+  | "ROOM_FULL"
+  | "NOT_HOST"
+  | "NOT_ENOUGH_PLAYERS";
 
 export interface ThemeSummary {
   readonly themeId: string;
@@ -63,6 +66,7 @@ export interface PublicState {
   readonly journal: readonly PublicFact[];
   readonly frise: readonly PublicFriseEntry[];
   readonly notebook: readonly NotebookAnnotation[];
+  readonly connectedPlayers: number;
 }
 
 export interface PrivateReading {
@@ -131,6 +135,13 @@ export interface RoomCreatedMessage {
   readonly hostToken: string;
 }
 
+export interface PlayerJoinedMessage {
+  readonly type: "player_joined";
+  readonly roomCode: string;
+  readonly playerId: string;
+  readonly playerToken: string;
+}
+
 export type ServerMessage =
   | StateMessage
   | SecretRevealedMessage
@@ -138,7 +149,8 @@ export type ServerMessage =
   | RevealMessage
   | ErrorMessage
   | ThemesMessage
-  | RoomCreatedMessage;
+  | RoomCreatedMessage
+  | PlayerJoinedMessage;
 
 export interface SubmitMessage {
   readonly type: "submit";
@@ -161,5 +173,21 @@ export interface ResumeHostMessage {
   readonly hostToken: string;
 }
 
+export interface JoinRoomMessage {
+  readonly type: "join_room";
+  readonly roomCode: string;
+}
+
+export interface StartGameMessage {
+  readonly type: "start_game";
+  readonly roomCode: string;
+  readonly hostToken: string;
+}
+
 export type ClientMessage =
-  SubmitMessage | ListThemesMessage | CreateRoomMessage | ResumeHostMessage;
+  | SubmitMessage
+  | ListThemesMessage
+  | CreateRoomMessage
+  | ResumeHostMessage
+  | JoinRoomMessage
+  | StartGameMessage;
