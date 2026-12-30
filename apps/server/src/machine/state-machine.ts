@@ -30,7 +30,7 @@ export function applySubmission<S extends SubmissionState, C extends string = Er
   submission: SubmitMessage,
   actorId: string,
   apply: (state: S, submission: SubmitMessage) => SubmissionOutcome<S, C>,
-): SubmissionOutcome<S, C | ErrorCode> {
+): SubmissionOutcome<S, C | "PHASE_CLOSED"> {
   if (isSubmissionClosed(state.phase)) {
     return {
       ok: false,

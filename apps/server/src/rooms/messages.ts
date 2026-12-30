@@ -1,0 +1,114 @@
+import type {
+  ClientMessage,
+  CreateRoomMessage,
+  ListThemesMessage,
+  ResumeHostMessage,
+  RoomCreatedMessage,
+  ServerMessage,
+  SubmitMessage,
+  ThemesMessage,
+} from "@enquete/protocol";
+import { filterOutboundMessages } from "../privacy/filter";
+import type { RoomManager } from "./manager";
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === "object" && value !== null && !Array.isArray(value);
+}
+
+function isString(value: unknown): value is string {
+  return typeof value === "string";
+}
+
+export function parseClientMessage(raw: unknown): ClientMessage | null {
+  if (!isRecord(raw) || !isString(raw.type)) {
+    return null;
+  }
+  switch (raw.type) {
+    case "list_themes": {
+      const message: ListThemesMessage = { type: "list_themes" };
+      return message;
+    }
+    case "create_room": {
+      if (!isString(raw.themeId)) {
+        return null;
+      }
+      if (raw.seed === undefined) {
+        const message: CreateRoomMessage = { type: "create_room", themeId: raw.themeId };
+        return message;
+      }
+      if (!isString(raw.seed)) {
+        return null;
+      }
+      const message: CreateRoomMessage = {
+        type: "create_room",
+        themeId: raw.themeId,
+        seed: raw.seed,
+      };
+      return message;
+    }
+    case "resume_host": {
+      if (!isString(raw.roomCode) || !isString(raw.hostToken)) {
+        return null;
+      }
+      const message: ResumeHostMessage = {
+        type: "resume_host",
+        roomCode: raw.roomCode,
+        hostToken: raw.hostToken,
+      };
+      return message;
+    }
+    case "submit": {
+      if (!isString(raw.actionId)) {
+        return null;
+      }
+      const message: SubmitMessage = { type: "submit", actionId: raw.actionId };
+      return message;
+    }
+    default:
+      return null;
+  }
+}
+
+export function handleClientMessage(manager: RoomManager, message: ClientMessage): ServerMessage[] {
+  switch (message.type) {
+    case "list_themes": {
+      const themesMessage: ThemesMessage = {
+        type: "themes",
+        themes: manager.listThemeSummaries(),
+      };
+      return [themesMessage];
+    }
+    case "create_room": {
+      const input: { themeId: string; seed?: string } =
+        message.seed === undefined
+          ? { themeId: message.themeId }
+          : { themeId: message.themeId, seed: message.seed };
+      const result = manager.createRoom(input);
+      if (!result.ok) {
+        return [{ type: "error", code: result.code, message: result.message }];
+      }
+      const created: RoomCreatedMessage = {
+        type: "room_created",
+        roomCode: result.room.roomCode,
+        hostToken: result.room.hostToken,
+      };
+      return [created, ...filterOutboundMessages(result.room, { role: "host" })];
+    }
+    case "resume_host": {
+      const result = manager.resumeHost({
+        roomCode: message.roomCode,
+        hostToken: message.hostToken,
+      });
+      if (!result.ok) {
+        return [{ type: "error", code: result.code, message: result.message }];
+      }
+      return filterOutboundMessages(result.room, { role: "host" });
+    }
+    case "submit":
+      return [];
+    default: {
+      const exhaustive: never = message;
+      return exhaustive;
+    }
+  }
+}
