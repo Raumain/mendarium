@@ -78,6 +78,16 @@ function parseSubmittedTurn(raw: unknown): SubmittedTurn | null {
   }
   switch (raw.kind) {
     case "move": {
+      if (!isString(raw.destinationId)) {
+        return null;
+      }
+      const destinationId = raw.destinationId.trim();
+      if (destinationId === "") {
+        return null;
+      }
+      if (raw.publicText === undefined) {
+        return { kind: "move", destinationId };
+      }
       if (!isString(raw.publicText)) {
         return null;
       }
@@ -85,7 +95,7 @@ function parseSubmittedTurn(raw: unknown): SubmittedTurn | null {
       if (publicText === null) {
         return null;
       }
-      return { kind: "move", publicText };
+      return { kind: "move", destinationId, publicText };
     }
     case "action": {
       if (!isActionFamily(raw.family) || !isString(raw.publicText) || !isString(raw.privateText)) {
@@ -307,7 +317,10 @@ export function handleClientMessage(
           : {
               kind: "move",
               actorId: viewer.playerId,
-              publicText: message.turn.publicText,
+              destinationId: message.turn.destinationId,
+              ...(message.turn.publicText === undefined
+                ? {}
+                : { publicText: message.turn.publicText }),
             };
       const result = manager.submitTurn({
         roomCode: context.roomCode,

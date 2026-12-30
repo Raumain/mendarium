@@ -20,6 +20,7 @@ function makeState(): RoundState {
     budget: initialTurnBudget(),
     cardHolders: { ...CARD_HOLDERS },
     players: ["alice", "bob"],
+    positions: { alice: "salon", bob: "salon" },
     locks: {},
     journal: [],
     frise: [],

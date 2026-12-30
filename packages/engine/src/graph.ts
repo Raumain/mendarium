@@ -1,5 +1,28 @@
 export const UNREACHABLE = 1_000_000;
 
+/**
+ * Indique si deux lieux sont reliés par une arête directe du graphe non orienté.
+ * Retourne false pour un lieu identique, une boucle ou une arête inconnue.
+ */
+export function areAdjacent(
+  edges: readonly (readonly [string, string])[],
+  from: string,
+  to: string,
+): boolean {
+  if (from === to) {
+    return false;
+  }
+  for (const [first, second] of edges) {
+    if (first === second) {
+      continue;
+    }
+    if ((first === from && second === to) || (first === to && second === from)) {
+      return true;
+    }
+  }
+  return false;
+}
+
 export interface TravelInfo {
   locationIds: string[];
   indexById: Map<string, number>;

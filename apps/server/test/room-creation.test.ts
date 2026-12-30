@@ -302,7 +302,7 @@ test("le handler répond aux messages list_themes, create_room et resume_host", 
     handleClientMessage(manager, {
       type: "submit",
       actionId: "action-1",
-      turn: { kind: "move", publicText: "Le joueur se déplace." },
+      turn: { kind: "move", destinationId: "bibliotheque", publicText: "Le joueur se déplace." },
     }),
   ).toEqual([{ type: "error", code: "NOT_PLAYER", message: "Seul un joueur peut agir." }]);
 });
@@ -327,12 +327,31 @@ test("parseClientMessage valide strictement les messages et ne lève jamais", ()
     parseClientMessage({
       type: "submit",
       actionId: "a1",
-      turn: { kind: "move", publicText: "  Déplacement au salon.  " },
+      turn: {
+        kind: "move",
+        destinationId: " salon ",
+        publicText: "  Déplacement au salon.  ",
+      },
     }),
   ).toEqual({
     type: "submit",
     actionId: "a1",
-    turn: { kind: "move", publicText: "Déplacement au salon." },
+    turn: {
+      kind: "move",
+      destinationId: "salon",
+      publicText: "Déplacement au salon.",
+    },
+  });
+  expect(
+    parseClientMessage({
+      type: "submit",
+      actionId: "a1",
+      turn: { kind: "move", destinationId: "cuisine" },
+    }),
+  ).toEqual({
+    type: "submit",
+    actionId: "a1",
+    turn: { kind: "move", destinationId: "cuisine" },
   });
   expect(
     parseClientMessage({
@@ -407,6 +426,20 @@ test("parseClientMessage valide strictement les messages et ne lève jamais", ()
       type: "submit",
       actionId: "a1",
       turn: { kind: "move", publicText: "Ligne 1\nLigne 2" },
+    },
+    { type: "submit", actionId: "a1", turn: { kind: "move", destinationId: 12 } },
+    { type: "submit", actionId: "a1", turn: { kind: "move", destinationId: "" } },
+    { type: "submit", actionId: "a1", turn: { kind: "move", destinationId: "   " } },
+    { type: "submit", actionId: "a1", turn: { kind: "move", destinationId: null } },
+    {
+      type: "submit",
+      actionId: "a1",
+      turn: { kind: "move", destinationId: "salon", publicText: 12 },
+    },
+    {
+      type: "submit",
+      actionId: "a1",
+      turn: { kind: "move", destinationId: "salon", publicText: "   " },
     },
     {
       type: "submit",

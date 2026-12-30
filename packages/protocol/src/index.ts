@@ -16,7 +16,8 @@ export type ErrorCode =
   | "NO_TURNS_REMAINING"
   | "OUT_OF_CREDITS"
   | "ROLE_CARD_NOT_HELD"
-  | "EVIDENCE_UNVERIFIABLE";
+  | "EVIDENCE_UNVERIFIABLE"
+  | "NOT_ADJACENT";
 
 export const ERROR_MESSAGES: Readonly<Record<ErrorCode, string>> = {
   PHASE_CLOSED: "Cette phase n'accepte pas cette action.",
@@ -35,6 +36,7 @@ export const ERROR_MESSAGES: Readonly<Record<ErrorCode, string>> = {
   OUT_OF_CREDITS: "Plus aucun crédit disponible pour ce rôle.",
   ROLE_CARD_NOT_HELD: "La carte de rôle correspondante n'est pas détenue.",
   EVIDENCE_UNVERIFIABLE: "La preuve liée à cette action est invérifiable.",
+  NOT_ADJACENT: "Ce lieu n'est pas adjacent à votre position.",
 };
 
 export interface ThemeSummary {
@@ -241,7 +243,8 @@ export type SubmittedTurn =
     }
   | {
       readonly kind: "move";
-      readonly publicText: string;
+      readonly destinationId: string;
+      readonly publicText?: string;
     };
 
 export interface SubmitMessage {

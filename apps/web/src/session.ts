@@ -2,6 +2,7 @@ const HOST_TOKEN_KEY = "enquete.hostToken";
 const HOST_ROOM_CODE_KEY = "enquete.hostRoomCode";
 const PLAYER_TOKEN_KEY = "enquete.playerToken";
 const PLAYER_ROOM_CODE_KEY = "enquete.playerRoomCode";
+const PLAYER_ID_KEY = "enquete.playerId";
 
 export interface Storage {
   getItem(key: string): string | null;
@@ -17,6 +18,7 @@ export interface HostSession {
 export interface PlayerSession {
   readonly roomCode: string;
   readonly playerToken: string;
+  readonly playerId?: string;
 }
 
 export type HostEntry =
@@ -56,6 +58,11 @@ export function clearHostSession(storage: Storage): void {
 export function savePlayerSession(storage: Storage, session: PlayerSession): void {
   storage.setItem(PLAYER_ROOM_CODE_KEY, normalizeRoomCode(session.roomCode));
   storage.setItem(PLAYER_TOKEN_KEY, session.playerToken);
+  if (session.playerId === undefined || session.playerId === "") {
+    storage.removeItem(PLAYER_ID_KEY);
+  } else {
+    storage.setItem(PLAYER_ID_KEY, session.playerId);
+  }
 }
 
 export function loadPlayerSession(storage: Storage): PlayerSession | null {
@@ -68,12 +75,17 @@ export function loadPlayerSession(storage: Storage): PlayerSession | null {
   if (roomCode === "" || playerToken === "") {
     return null;
   }
-  return { roomCode, playerToken };
+  const playerId = storage.getItem(PLAYER_ID_KEY);
+  if (playerId === null || playerId === "") {
+    return { roomCode, playerToken };
+  }
+  return { roomCode, playerToken, playerId };
 }
 
 export function clearPlayerSession(storage: Storage): void {
   storage.removeItem(PLAYER_ROOM_CODE_KEY);
   storage.removeItem(PLAYER_TOKEN_KEY);
+  storage.removeItem(PLAYER_ID_KEY);
 }
 
 export function resolveHostEntry(input: {

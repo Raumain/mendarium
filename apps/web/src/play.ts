@@ -5,6 +5,7 @@ import type {
   PublicState,
   PublicTurns,
   ResumePlayerMessage,
+  SubmitMessage,
 } from "@enquete/protocol";
 import { normalizeRoomCode, type PlayerSession } from "./session";
 
@@ -40,6 +41,75 @@ export interface PhoneResourcesView {
     readonly family: ActionFamily;
     readonly creditsRemaining: number;
   }[];
+}
+
+export interface DestinationView {
+  readonly id: string;
+  readonly name: string;
+}
+
+export function currentPlayerLocation(
+  state: PublicState,
+  playerId: string | undefined,
+): DestinationView | null {
+  if (state.phase !== "investigation" || playerId === undefined) {
+    return null;
+  }
+  const player = state.players.find((candidate) => candidate.id === playerId);
+  if (player === undefined) {
+    return null;
+  }
+  const location = state.locations.find((candidate) => candidate.id === player.locationId);
+  if (location === undefined) {
+    return null;
+  }
+  return { id: location.id, name: location.name };
+}
+
+export function adjacentDestinations(
+  state: PublicState,
+  playerId: string | undefined,
+): DestinationView[] {
+  if (state.phase !== "investigation" || playerId === undefined) {
+    return [];
+  }
+  const player = state.players.find((candidate) => candidate.id === playerId);
+  if (player === undefined) {
+    return [];
+  }
+  const current = player.locationId;
+  const neighborIds = new Set<string>();
+  for (const [from, to] of state.edges) {
+    if (from === to) {
+      continue;
+    }
+    if (from === current) {
+      neighborIds.add(to);
+    }
+    if (to === current) {
+      neighborIds.add(from);
+    }
+  }
+  neighborIds.delete(current);
+  return state.locations
+    .filter((location) => neighborIds.has(location.id))
+    .map((location) => ({ id: location.id, name: location.name }));
+}
+
+export function buildMoveMessage(
+  actionId: string,
+  destinationId: string,
+  publicText?: string,
+): SubmitMessage {
+  return {
+    type: "submit",
+    actionId,
+    turn: {
+      kind: "move",
+      destinationId,
+      ...(publicText === undefined ? {} : { publicText }),
+    },
+  };
 }
 
 export function buildPhoneResourcesView(state: PublicState): PhoneResourcesView {

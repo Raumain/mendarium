@@ -25,12 +25,17 @@ const CARD_HOLDERS = {
   Archives: "alice",
 } as const;
 
+const MOVE_INVESTIGATION = structuredClone(
+  generateInvestigation("mendarium-confidentialite", getTheme("mendarium-manoir")),
+);
+
 function makeState(overrides: Partial<RoundState> = {}): RoundState {
   const base: RoundState = {
     phase: "investigation",
     budget: initialTurnBudget(),
     cardHolders: { ...CARD_HOLDERS },
     players: ["alice", "bob"],
+    positions: {},
     locks: {},
     journal: [],
     frise: [],
@@ -112,10 +117,11 @@ test("un déplacement en 20e manche consomme la manche et force l'accusation", (
   const move: RoundTurn = {
     kind: "move",
     actorId: "alice",
+    destinationId: "bibliotheque",
     publicText: "Alice se rend dans le hall.",
   };
 
-  const result = resolveRoundTurn(state, move);
+  const result = resolveRoundTurn(state, move, MOVE_INVESTIGATION);
 
   expect(result.ok).toBe(true);
   if (!result.ok) {
@@ -125,6 +131,7 @@ test("un déplacement en 20e manche consomme la manche et force l'accusation", (
 
   expect(next.budget.turnsRemaining).toBe(0);
   expect(next.budget.movesUsed).toBe(1);
+  expect(next.positions).toEqual({ alice: "bibliotheque" });
   expect(next.journal).toEqual([{ id: "fact-1", round: 20, text: "Alice se rend dans le hall." }]);
   expect(next.frise).toEqual([{ factId: "fact-1", round: 20 }]);
   expect(next.readings).toEqual([]);
@@ -133,6 +140,140 @@ test("un déplacement en 20e manche consomme la manche et force l'accusation", (
     { playerId: "alice", status: "abstention" },
     { playerId: "bob", status: "abstention" },
   ]);
+});
+
+test("un déplacement adjacent coûte 1 manche, 0 crédit et ne déplace que l'acteur", () => {
+  const state = makeState({
+    positions: { alice: "salon", bob: "salon" },
+  });
+
+  const result = resolveRoundTurn(
+    state,
+    { kind: "move", actorId: "alice", destinationId: "cuisine" },
+    MOVE_INVESTIGATION,
+  );
+
+  expect(result.ok).toBe(true);
+  if (!result.ok) {
+    throw new Error("le déplacement adjacent doit être accepté");
+  }
+  const next = result.state;
+  expect(next.budget.turnsRemaining).toBe(19);
+  expect(next.budget.movesUsed).toBe(1);
+  expect(next.budget.creditsRemaining).toEqual(state.budget.creditsRemaining);
+  expect(next.positions).toEqual({ alice: "cuisine", bob: "salon" });
+  expect(next.journal).toEqual([{ id: "fact-1", round: 1, text: "Déplacement vers Cuisine" }]);
+  expect(next.frise).toEqual([{ factId: "fact-1", round: 1 }]);
+  expect(next.readings).toEqual([]);
+  expect(state.positions).toEqual({ alice: "salon", bob: "salon" });
+});
+
+test("un déplacement non adjacent, inconnu ou vers le lieu courant est refusé NOT_ADJACENT sans mutation", () => {
+  const state = makeState({ positions: { alice: "salon", bob: "salon" } });
+  const snapshot = structuredClone(state);
+
+  for (const destinationId of ["cave", "jardin", "inconnu", "salon"]) {
+    const result = resolveRoundTurn(
+      state,
+      { kind: "move", actorId: "alice", destinationId },
+      MOVE_INVESTIGATION,
+    );
+    expect(result.ok).toBe(false);
+    if (result.ok) {
+      throw new Error(`le déplacement vers ${destinationId} doit être refusé`);
+    }
+    expect(result.code).toBe("NOT_ADJACENT");
+    expect(result.message).toBeUndefined();
+    expect(result.state).toEqual(snapshot);
+  }
+  expect(state).toEqual(snapshot);
+
+  const withoutInvestigation = resolveRoundTurn(state, {
+    kind: "move",
+    actorId: "alice",
+    destinationId: "cuisine",
+  });
+  expect(withoutInvestigation.ok).toBe(false);
+  if (withoutInvestigation.ok) {
+    throw new Error("un déplacement sans investigation doit être refusé");
+  }
+  expect(withoutInvestigation.code).toBe("NOT_ADJACENT");
+  expect(withoutInvestigation.state).toEqual(snapshot);
+});
+
+test("un déplacement avec budget épuisé renvoie NO_TURNS_REMAINING sans mutation", () => {
+  const state = makeState({
+    budget: lastRoundBudget(0),
+    positions: { alice: "salon", bob: "salon" },
+  });
+  const snapshot = structuredClone(state);
+
+  const result = resolveRoundTurn(
+    state,
+    { kind: "move", actorId: "alice", destinationId: "cuisine" },
+    MOVE_INVESTIGATION,
+  );
+
+  expect(result.ok).toBe(false);
+  if (result.ok) {
+    throw new Error("un déplacement sans manche doit être refusé");
+  }
+  expect(result.code).toBe("NO_TURNS_REMAINING");
+  expect(result.state).toEqual(snapshot);
+});
+
+test("le rejeu d'un déplacement ne produit ni double déplacement ni double manche", () => {
+  const state = makeState({ positions: { alice: "salon", bob: "salon" } });
+  const move: RoundTurn = { kind: "move", actorId: "alice", destinationId: "cuisine" };
+  const first = submitRoundTurn(state, "move-1", move, MOVE_INVESTIGATION);
+  if (!first.ok) {
+    throw new Error("le premier déplacement doit être accepté");
+  }
+  const afterFirst = first.state;
+  const snapshot = structuredClone(afterFirst);
+
+  const replay = submitRoundTurn(afterFirst, "move-1", move, MOVE_INVESTIGATION);
+
+  expect(replay.ok).toBe(true);
+  if (!replay.ok) {
+    throw new Error("le rejeu d'un déplacement traité doit être idempotent");
+  }
+  expect(replay.state).toBe(afterFirst);
+  expect(replay.state.budget.turnsRemaining).toBe(19);
+  expect(replay.state.budget.movesUsed).toBe(1);
+  expect(replay.state.journal).toHaveLength(1);
+  expect(replay.state.frise).toHaveLength(1);
+  expect(replay.state.positions).toEqual({ alice: "cuisine", bob: "salon" });
+  expect(afterFirst).toEqual(snapshot);
+});
+
+test("un déplacement refusé n'enregistre pas l'actionId et peut être rejoué une fois corrigé", () => {
+  const state = makeState({ positions: { alice: "salon", bob: "salon" } });
+  const refused = submitRoundTurn(
+    state,
+    "move-1",
+    { kind: "move", actorId: "alice", destinationId: "cave" },
+    MOVE_INVESTIGATION,
+  );
+  expect(refused.ok).toBe(false);
+  if (refused.ok) {
+    throw new Error("le déplacement non adjacent doit être refusé");
+  }
+  expect(refused.code).toBe("NOT_ADJACENT");
+  expect(refused.state.processedActionIds).toEqual([]);
+
+  const accepted = submitRoundTurn(
+    refused.state,
+    "move-1",
+    { kind: "move", actorId: "alice", destinationId: "cuisine" },
+    MOVE_INVESTIGATION,
+  );
+  expect(accepted.ok).toBe(true);
+  if (!accepted.ok) {
+    throw new Error("la même actionId corrigée doit être acceptée");
+  }
+  expect(accepted.state.positions).toEqual({ alice: "cuisine", bob: "salon" });
+  expect(accepted.state.budget.turnsRemaining).toBe(19);
 });
 
 test("une action refusée en 20e manche laisse l'état inchangé et la phase en investigation", () => {
@@ -534,4 +675,38 @@ test("en 20e manche, la révélation forcée n'est déclenchée qu'une fois et l
   expect(late.state).toBe(revealed);
   expect(revealed.journal).toHaveLength(1);
   expect(revealed.accusations).toEqual(snapshot.accusations);
+});
+
+test("un déplacement en lobby ou en révélation est refusé PHASE_CLOSED sans mutation", () => {
+  const move: RoundTurn = { kind: "move", actorId: "alice", destinationId: "cuisine" };
+  for (const phase of ["lobby", "reveal"] as const) {
+    const state = makeState({
+      phase,
+      budget: phase === "reveal" ? lastRoundBudget(0) : initialTurnBudget(),
+      positions: { alice: "salon", bob: "salon" },
+    });
+    const snapshot = structuredClone(state);
+
+    const result = resolveRoundTurn(state, move, MOVE_INVESTIGATION);
+
+    expect(result.ok).toBe(false);
+    if (result.ok) {
+      throw new Error(`la phase ${phase} ne doit pas accepter de déplacement`);
+    }
+    expect(result.code).toBe("PHASE_CLOSED");
+    if (result.code !== "PHASE_CLOSED") {
+      throw new Error("le code d'erreur doit être PHASE_CLOSED");
+    }
+    expect(result.message).toEqual({
+      type: "error",
+      code: "PHASE_CLOSED",
+      message: ERROR_MESSAGES.PHASE_CLOSED,
+    });
+    expect(result.state).toBe(state);
+    expect(result.state).toEqual(snapshot);
+    expect(state.positions).toEqual({ alice: "salon", bob: "salon" });
+    expect(state.journal).toEqual([]);
+    expect(state.frise).toEqual([]);
+    expect(state.budget).toEqual(snapshot.budget);
+  }
 });
