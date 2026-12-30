@@ -14,8 +14,16 @@ const CARD_HOLDERS = {
   Archives: "alice",
 } as const;
 
-function makeState(): RoundState {
-  return {
+const REQUIRED_PIECES = [
+  ...new Set(
+    generateInvestigation("objective-facts", getTheme("mendarium-manoir")).evidence.flatMap(
+      (evidence) => evidence.requires,
+    ),
+  ),
+];
+
+function makeState(overrides: Partial<RoundState> = {}): RoundState {
+  const base: RoundState = {
     phase: "investigation",
     budget: initialTurnBudget(),
     cardHolders: { ...CARD_HOLDERS },
@@ -28,7 +36,9 @@ function makeState(): RoundState {
     readings: [],
     accusations: [],
     processedActionIds: [],
+    heldEvidenceIds: { alice: REQUIRED_PIECES },
   };
+  return { ...base, ...overrides };
 }
 
 function actionTurn(evidenceId: string, family: ActionFamily = "Interrogatoire"): RoundTurn {
@@ -172,7 +182,9 @@ test("une preuve de contradiction ne déclenche pas de découverte de secret", (
     ),
     "une preuve de contradiction doit viser un suspect",
   );
-  const state = makeState();
+  const state = makeState({
+    positions: { alice: contradiction.action.locationId, bob: "salon" },
+  });
 
   const discovery = findSecretDiscovery({
     investigation,

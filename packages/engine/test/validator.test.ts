@@ -55,4 +55,26 @@ describe("validator — mutations invalides", () => {
     mutated.budget.credits.Fouille += 1;
     expect(validateInvestigation(mutated).valid).toBe(false);
   });
+
+  test("un cycle dans le graphe de déverrouillage rend l'enquête invalide", () => {
+    const mutated = structuredClone(validBase());
+    const locked = mutated.evidence.find((item) => item.requires.length > 0);
+    if (locked === undefined) {
+      throw new Error("preuve verrouillée introuvable");
+    }
+    const prerequisiteId = locked.requires[0];
+    if (prerequisiteId === undefined) {
+      throw new Error("prérequis introuvable");
+    }
+    const prerequisite = mutated.evidence.find((item) => item.id === prerequisiteId);
+    if (prerequisite === undefined) {
+      throw new Error("preuve prérequise introuvable");
+    }
+    prerequisite.requires = [...prerequisite.requires, locked.id];
+
+    const report = validateInvestigation(mutated);
+    expect(report.valid).toBe(false);
+    const unlockCheck = report.checks.find((check) => check.id === "verrous_acycliques");
+    expect(unlockCheck?.ok).toBe(false);
+  });
 });

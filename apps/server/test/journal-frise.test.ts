@@ -43,6 +43,33 @@ function findSecretEvidence(investigation: Investigation) {
   });
 }
 
+function prerequisiteEvidence(
+  investigation: Investigation,
+  evidenceId: string,
+): Investigation["evidence"] {
+  const target = investigation.evidence.find((evidence) => evidence.id === evidenceId);
+  if (target === undefined) {
+    throw new Error(`preuve ${evidenceId} introuvable`);
+  }
+  const ordered: Investigation["evidence"] = [];
+  const visit = (id: string): void => {
+    const evidence = investigation.evidence.find((item) => item.id === id);
+    if (evidence === undefined) {
+      throw new Error(`prérequis ${id} introuvable`);
+    }
+    for (const requiredId of evidence.requires) {
+      visit(requiredId);
+    }
+    if (!ordered.some((item) => item.id === evidence.id)) {
+      ordered.push(evidence);
+    }
+  };
+  for (const requiredId of target.requires) {
+    visit(requiredId);
+  }
+  return ordered;
+}
+
 function startRoom(
   initialRoleCardHolders: NonNullable<RoomManagerOptions["initialRoleCardHolders"]>,
 ) {
@@ -68,6 +95,7 @@ function startRoom(
 const ACTION_TURN = {
   kind: "action",
   family: "Fouille",
+  target: { type: "poi", poiId: "salon-bougie" },
   publicText: "Le joueur 1 fouille le bureau.",
   privateText: "Indice privé du joueur 1.",
 } as const;
@@ -133,6 +161,7 @@ test("une action refusée laisse le journal, la frise et le budget intacts", () 
       turn: {
         kind: "action",
         family: "Analyse",
+        target: { type: "poi", poiId: "salon-bougie" },
         publicText: "Le joueur 2 tente une analyse.",
         privateText: "Lecture privée.",
       },
@@ -228,12 +257,35 @@ test("une preuve révélant un secret ajoute un fait secret et une entrée de fr
   if (candidate === undefined) {
     throw new Error("l'enquête de test doit contenir une preuve de secret");
   }
+  const prereqs = prerequisiteEvidence(room.investigation, candidate.id);
+  let current = room;
+  for (const [index, prereq] of prereqs.entries()) {
+    const prereqResult = manager.submitTurn({
+      roomCode,
+      actionId: `prereq-${index}`,
+      turn: {
+        kind: "action",
+        actorId: "player-1",
+        family: prereq.action.family,
+        publicText: `Prérequis ${index + 1}.`,
+        privateText: `Lecture privée ${index + 1}.`,
+        evidenceId: prereq.id,
+      },
+    });
+    expect(prereqResult.ok).toBe(true);
+    if (!prereqResult.ok) {
+      throw new Error(`le prérequis doit être accepté : ${prereqResult.code}`);
+    }
+    current = prereqResult.room;
+  }
+  const publicText = "Une preuve est examinée.";
+  const privateText = "Lecture privée de la preuve.";
   const turn = {
     kind: "action",
     actorId: "player-1",
     family: candidate.action.family,
-    publicText: "Une preuve est examinée.",
-    privateText: "Lecture privée de la preuve.",
+    publicText,
+    privateText,
     evidenceId: candidate.id,
   } as const;
 
@@ -243,24 +295,28 @@ test("une preuve révélant un secret ajoute un fait secret et une entrée de fr
   if (!result.ok) {
     throw new Error(`l'action doit être acceptée : ${result.code}`);
   }
-  expect(result.room.journal).toHaveLength(2);
-  expect(result.room.journal[0]).toEqual({
-    id: "fact-1",
-    round: 1,
+  const publicFactCount = prereqs.length + 1;
+  const totalFactCount = publicFactCount + 1;
+  expect(result.room.journal).toHaveLength(totalFactCount);
+  expect(result.room.journal[prereqs.length]).toEqual({
+    id: `fact-${publicFactCount}`,
+    round: publicFactCount,
     text: turn.publicText,
   });
-  expect(result.room.journal[1]?.kind).toBe("secret");
-  expect(result.room.frise).toEqual([
-    { factId: "fact-1", round: 1 },
-    { factId: "fact-2", round: 1 },
-  ]);
+  expect(result.room.journal[publicFactCount]?.kind).toBe("secret");
+  expect(result.room.frise).toHaveLength(totalFactCount);
+  expect(result.room.frise[prereqs.length]).toEqual({
+    factId: `fact-${publicFactCount}`,
+    round: publicFactCount,
+  });
   expect(result.room.notebook).toHaveLength(1);
+  expect(current.readings).toHaveLength(prereqs.length);
   const hostState = filterOutboundMessages(result.room, { role: "host" })[0];
   if (hostState?.type !== "state") {
     throw new Error("l'hôte doit recevoir l'état public");
   }
-  expect(hostState.state.journal).toHaveLength(2);
-  expect(hostState.state.frise).toHaveLength(2);
+  expect(hostState.state.journal).toHaveLength(totalFactCount);
+  expect(hostState.state.frise).toHaveLength(totalFactCount);
 });
 
 const wsManager = new RoomManager({ initialRoleCardHolders: holdersFor("player-1") });
@@ -502,6 +558,24 @@ test("un submit WebSocket avec preuve secrète diffuse état, frise et secret_re
   if (candidate === undefined) {
     throw new Error("l'enquête de test doit contenir une preuve de secret");
   }
+  const prereqs = prerequisiteEvidence(room.investigation, candidate.id);
+  for (const [index, prereq] of prereqs.entries()) {
+    player1.send({
+      type: "submit",
+      actionId: `prereq-${index}`,
+      turn: {
+        kind: "action",
+        family: prereq.action.family,
+        publicText: `Prérequis ${index + 1}.`,
+        privateText: `Lecture privée ${index + 1}.`,
+        evidenceId: prereq.id,
+      },
+    });
+    await host.waitFor(
+      (message) => message.type === "state" && message.state.journal.length === index + 1,
+      `hôte reçoit le prérequis ${index + 1}`,
+    );
+  }
 
   const publicText = "Le joueur 1 examine une preuve secrète.";
   const privateText = "Lecture privée secrète du joueur 1.";
@@ -517,21 +591,24 @@ test("un submit WebSocket avec preuve secrète diffuse état, frise et secret_re
     },
   });
 
+  const publicIndex = prereqs.length;
+  const publicFactCount = prereqs.length + 1;
+  const totalFactCount = prereqs.length + 2;
   const hostState = expectType(
     await host.waitFor(
-      (message) => message.type === "state" && message.state.journal.length === 2,
+      (message) => message.type === "state" && message.state.journal.length === totalFactCount,
       "hôte reçoit l'état avec fait secret",
     ),
     "state",
   );
-  expect(hostState.state.journal).toHaveLength(2);
-  expect(hostState.state.journal[0]?.text).toBe(publicText);
-  const secretFact = hostState.state.journal[1];
+  expect(hostState.state.journal).toHaveLength(totalFactCount);
+  expect(hostState.state.journal[publicIndex]?.text).toBe(publicText);
+  const secretFact = hostState.state.journal[publicFactCount];
   if (secretFact === undefined) {
     throw new Error("l'hôte doit recevoir le fait secret");
   }
   expect(secretFact.kind).toBe("secret");
-  expect(hostState.state.frise).toHaveLength(2);
+  expect(hostState.state.frise).toHaveLength(totalFactCount);
   const hostSecret = expectType(
     await host.waitFor((message) => message.type === "secret_revealed", "hôte secret_revealed"),
     "secret_revealed",
@@ -542,15 +619,15 @@ test("un submit WebSocket avec preuve secrète diffuse état, frise et secret_re
 
   const player2State = expectType(
     await player2.waitFor(
-      (message) => message.type === "state" && message.state.journal.length === 2,
+      (message) => message.type === "state" && message.state.journal.length === totalFactCount,
       "player2 reçoit l'état avec fait secret",
     ),
     "state",
   );
-  expect(player2State.state.journal).toHaveLength(2);
-  expect(player2State.state.journal[0]?.text).toBe(publicText);
-  expect(player2State.state.journal[1]?.kind).toBe("secret");
-  expect(player2State.state.frise).toHaveLength(2);
+  expect(player2State.state.journal).toHaveLength(totalFactCount);
+  expect(player2State.state.journal[publicIndex]?.text).toBe(publicText);
+  expect(player2State.state.journal[publicFactCount]?.kind).toBe("secret");
+  expect(player2State.state.frise).toHaveLength(totalFactCount);
   expectType(
     await player2.waitFor(
       (message) => message.type === "secret_revealed",
@@ -563,13 +640,13 @@ test("un submit WebSocket avec preuve secrète diffuse état, frise et secret_re
 
   const player1State = expectType(
     await player1.waitFor(
-      (message) => message.type === "state" && message.state.journal.length === 2,
+      (message) => message.type === "state" && message.state.journal.length === totalFactCount,
       "player1 reçoit son propre état",
     ),
     "state",
   );
-  expect(player1State.state.journal).toHaveLength(2);
-  expect(player1State.state.frise).toHaveLength(2);
+  expect(player1State.state.journal).toHaveLength(totalFactCount);
+  expect(player1State.state.frise).toHaveLength(totalFactCount);
   expectType(
     await player1.waitFor(
       (message) => message.type === "secret_revealed",
@@ -579,7 +656,7 @@ test("un submit WebSocket avec preuve secrète diffuse état, frise et secret_re
   );
   const privateReading = expectType(
     await player1.waitFor(
-      (message) => message.type === "private_reading",
+      (message) => message.type === "private_reading" && message.reading.text === privateText,
       "player1 private_reading",
     ),
     "private_reading",

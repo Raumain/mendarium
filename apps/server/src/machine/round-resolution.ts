@@ -1,4 +1,10 @@
-import { type ActionFamily, areAdjacent, type Investigation, TOTAL_TURNS } from "@enquete/engine";
+import {
+  type ActionFamily,
+  areAdjacent,
+  type Evidence,
+  type Investigation,
+  TOTAL_TURNS,
+} from "@enquete/engine";
 import {
   ERROR_MESSAGES,
   type NotebookAnnotation,
@@ -6,6 +12,7 @@ import {
   type PrivateReading,
   type PublicFact,
   type PublicFriseEntry,
+  type SubmittedActionTarget,
 } from "@enquete/protocol";
 import { findSecretDiscovery } from "./secret-discovery";
 import { applySubmission, type SubmissionOutcome } from "./state-machine";
@@ -49,6 +56,7 @@ export interface RoundState {
   readonly readings: readonly PrivateReading[];
   readonly accusations: readonly AccusationRecord[];
   readonly processedActionIds: readonly string[];
+  readonly heldEvidenceIds: Readonly<Record<string, readonly string[]>>;
 }
 
 export type RoundTurn =
@@ -56,6 +64,7 @@ export type RoundTurn =
       readonly kind: "action";
       readonly actorId: string;
       readonly family: ActionFamily;
+      readonly target?: SubmittedActionTarget;
       readonly publicText: string;
       readonly privateText: string;
       readonly evidenceId?: string;
@@ -68,9 +77,125 @@ export type RoundTurn =
     };
 
 export type RoundErrorCode =
-  "PHASE_CLOSED" | "EVIDENCE_UNVERIFIABLE" | "NOT_ADJACENT" | TurnBudgetErrorCode;
+  | "PHASE_CLOSED"
+  | "EVIDENCE_UNVERIFIABLE"
+  | "NOT_ADJACENT"
+  | "UNKNOWN_TARGET"
+  | "TARGET_NOT_HERE"
+  | "TARGET_LOCKED"
+  | TurnBudgetErrorCode;
 
 export type RoundResult = SubmissionOutcome<RoundState, RoundErrorCode>;
+
+interface ResolvedActionTarget {
+  readonly locationId: string;
+  readonly evidence: Evidence | undefined;
+}
+
+type TargetResolution =
+  | { readonly ok: true; readonly resolved: ResolvedActionTarget }
+  | { readonly ok: false; readonly code: "UNKNOWN_TARGET" };
+
+function matchesEvidenceTarget(target: SubmittedActionTarget, evidence: Evidence): boolean {
+  const evidenceTarget = evidence.action.target;
+  switch (target.type) {
+    case "poi":
+      return evidenceTarget.type === "poi" && evidenceTarget.poiId === target.poiId;
+    case "suspect":
+      return evidenceTarget.type === "suspect" && evidenceTarget.suspectId === target.suspectId;
+    case "analysis":
+      return evidenceTarget.type === "analysis" && evidenceTarget.itemId === target.itemId;
+  }
+}
+
+function deriveSubmittedTarget(evidence: Evidence): SubmittedActionTarget {
+  const evidenceTarget = evidence.action.target;
+  switch (evidenceTarget.type) {
+    case "poi":
+      return { type: "poi", poiId: evidenceTarget.poiId };
+    case "suspect":
+      return { type: "suspect", suspectId: evidenceTarget.suspectId };
+    case "analysis":
+      return { type: "analysis", itemId: evidenceTarget.itemId };
+  }
+}
+
+function resolveActionTarget(
+  investigation: Investigation,
+  target: SubmittedActionTarget | undefined,
+  evidenceId: string | undefined,
+): TargetResolution {
+  const providedEvidence =
+    evidenceId === undefined
+      ? undefined
+      : investigation.evidence.find((evidence) => evidence.id === evidenceId);
+  if (evidenceId !== undefined && providedEvidence === undefined) {
+    return { ok: false, code: "UNKNOWN_TARGET" };
+  }
+
+  if (target === undefined) {
+    if (providedEvidence === undefined) {
+      return { ok: false, code: "UNKNOWN_TARGET" };
+    }
+    return resolveActionTarget(investigation, deriveSubmittedTarget(providedEvidence), evidenceId);
+  }
+
+  if (providedEvidence !== undefined && !matchesEvidenceTarget(target, providedEvidence)) {
+    return { ok: false, code: "UNKNOWN_TARGET" };
+  }
+
+  switch (target.type) {
+    case "poi": {
+      const location = investigation.locations.find((candidate) =>
+        candidate.pois.some((poi) => poi.id === target.poiId),
+      );
+      if (location === undefined) {
+        return { ok: false, code: "UNKNOWN_TARGET" };
+      }
+      const evidence =
+        providedEvidence ??
+        investigation.evidence.find(
+          (candidate) =>
+            candidate.action.target.type === "poi" &&
+            candidate.action.target.poiId === target.poiId,
+        );
+      return {
+        ok: true,
+        resolved: { locationId: location.id, evidence },
+      };
+    }
+    case "suspect": {
+      const suspect = investigation.suspects.find((candidate) => candidate.id === target.suspectId);
+      if (suspect === undefined) {
+        return { ok: false, code: "UNKNOWN_TARGET" };
+      }
+      return {
+        ok: true,
+        resolved: {
+          locationId: suspect.initialLocationId,
+          evidence: providedEvidence,
+        },
+      };
+    }
+    case "analysis": {
+      const analyzed = investigation.evidence.find((candidate) => candidate.id === target.itemId);
+      if (analyzed === undefined) {
+        return { ok: false, code: "UNKNOWN_TARGET" };
+      }
+      const evidence =
+        providedEvidence ??
+        investigation.evidence.find(
+          (candidate) =>
+            candidate.action.target.type === "analysis" &&
+            candidate.action.target.itemId === target.itemId,
+        );
+      return {
+        ok: true,
+        resolved: { locationId: analyzed.action.locationId, evidence },
+      };
+    }
+  }
+}
 
 /**
  * Résout un tour de manche : applique le budget, journalise le fait public, ajoute la lecture
@@ -90,8 +215,31 @@ export function resolveRoundTurn(
     };
   }
 
-  if (turn.kind === "action" && turn.evidenceId !== undefined && investigation === undefined) {
-    return { ok: false, code: "EVIDENCE_UNVERIFIABLE", state };
+  let actionEvidence: Evidence | undefined;
+  if (turn.kind === "action") {
+    if (turn.target === undefined && turn.evidenceId === undefined) {
+      return { ok: false, code: "UNKNOWN_TARGET", state };
+    }
+    if (investigation === undefined) {
+      return { ok: false, code: "EVIDENCE_UNVERIFIABLE", state };
+    }
+    const resolution = resolveActionTarget(investigation, turn.target, turn.evidenceId);
+    if (!resolution.ok) {
+      return { ok: false, code: resolution.code, state };
+    }
+    const actorLocation = state.positions[turn.actorId] ?? investigation.startLocationId;
+    if (actorLocation !== resolution.resolved.locationId) {
+      return { ok: false, code: "TARGET_NOT_HERE", state };
+    }
+    actionEvidence = resolution.resolved.evidence;
+    if (actionEvidence !== undefined && actionEvidence.requires.length > 0) {
+      // Les pièces et lectures privées restent au joueur qui les a obtenues : le verrou
+      // ne se déverrouille que pour l'acteur qui détient tous les prérequis.
+      const held = state.heldEvidenceIds[turn.actorId] ?? [];
+      if (actionEvidence.requires.some((requiredId) => !held.includes(requiredId))) {
+        return { ok: false, code: "TARGET_LOCKED", state };
+      }
+    }
   }
 
   let generatedMoveText: string | null = null;
@@ -119,10 +267,7 @@ export function resolveRoundTurn(
     return { ok: false, code: budgetResult.code, state };
   }
 
-  const evidence =
-    turn.kind === "action" && turn.evidenceId !== undefined && investigation !== undefined
-      ? investigation.evidence.find((item) => item.id === turn.evidenceId)
-      : undefined;
+  const evidence = actionEvidence;
   const pendingMoveText = turn.publicText ?? generatedMoveText;
   const factText =
     turn.kind === "action" ? turn.publicText : (pendingMoveText ?? turn.destinationId);
@@ -141,10 +286,10 @@ export function resolveRoundTurn(
   let frise: readonly PublicFriseEntry[] = [...state.frise, friseEntry];
   let notebook: readonly NotebookAnnotation[] = [...state.notebook];
 
-  if (turn.kind === "action" && turn.evidenceId !== undefined && investigation !== undefined) {
+  if (turn.kind === "action" && evidence !== undefined && investigation !== undefined) {
     const discovery = findSecretDiscovery({
       investigation,
-      evidenceId: turn.evidenceId,
+      evidenceId: evidence.id,
       existingAnnotations: state.notebook,
       family: turn.family,
     });
@@ -205,6 +350,17 @@ export function resolveRoundTurn(
       ? { ...state.positions, [turn.actorId]: turn.destinationId }
       : state.positions;
 
+  let heldEvidenceIds = state.heldEvidenceIds;
+  if (turn.kind === "action" && evidence !== undefined) {
+    const held = state.heldEvidenceIds[turn.actorId] ?? [];
+    if (!held.includes(evidence.id)) {
+      heldEvidenceIds = {
+        ...state.heldEvidenceIds,
+        [turn.actorId]: [...held, evidence.id],
+      };
+    }
+  }
+
   return {
     ok: true,
     state: {
@@ -217,6 +373,7 @@ export function resolveRoundTurn(
       notebook,
       readings,
       accusations,
+      heldEvidenceIds,
     },
   };
 }

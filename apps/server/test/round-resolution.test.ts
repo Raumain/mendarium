@@ -43,6 +43,7 @@ function makeState(overrides: Partial<RoundState> = {}): RoundState {
     readings: [],
     accusations: [],
     processedActionIds: [],
+    heldEvidenceIds: {},
   };
   return { ...base, ...overrides };
 }
@@ -55,6 +56,7 @@ const ACTION_TURN: RoundTurn = {
   kind: "action",
   actorId: "alice",
   family: "Fouille",
+  target: { type: "poi", poiId: "salon-bougie" },
   publicText: "Alice fouille le bureau.",
   privateText: "Indice privé d'Alice.",
 };
@@ -65,7 +67,7 @@ test("la 20e manche résout entièrement l'action puis force l'accusation avec a
   };
   const state = makeState({ budget: lastRoundBudget(1), locks });
 
-  const result = resolveRoundTurn(state, ACTION_TURN);
+  const result = resolveRoundTurn(state, ACTION_TURN, MOVE_INVESTIGATION);
 
   expect(result.ok).toBe(true);
   if (!result.ok) {
@@ -95,7 +97,7 @@ test("la 20e manche résout entièrement l'action puis force l'accusation avec a
 test("la 19e manche laisse la phase en investigation sans fait d'abstention", () => {
   const state = makeState({ budget: lastRoundBudget(2) });
 
-  const result = resolveRoundTurn(state, ACTION_TURN);
+  const result = resolveRoundTurn(state, ACTION_TURN, MOVE_INVESTIGATION);
 
   expect(result.ok).toBe(true);
   if (!result.ok) {
@@ -281,7 +283,7 @@ test("une action refusée en 20e manche laisse l'état inchangé et la phase en 
     budget: lastRoundBudget(1),
     cardHolders: { ...CARD_HOLDERS, Fouille: "bob" },
   });
-  const wrongHolder = resolveRoundTurn(withoutCard, ACTION_TURN);
+  const wrongHolder = resolveRoundTurn(withoutCard, ACTION_TURN, MOVE_INVESTIGATION);
 
   expect(wrongHolder.ok).toBe(false);
   if (wrongHolder.ok) {
@@ -299,7 +301,7 @@ test("une action refusée en 20e manche laisse l'état inchangé et la phase en 
       creditsRemaining: { Fouille: 0, Interrogatoire: 5, Analyse: 3, Archives: 3 },
     },
   });
-  const exhausted = resolveRoundTurn(noCredit, ACTION_TURN);
+  const exhausted = resolveRoundTurn(noCredit, ACTION_TURN, MOVE_INVESTIGATION);
 
   expect(exhausted.ok).toBe(false);
   if (exhausted.ok) {
@@ -369,7 +371,7 @@ test("plusieurs joueurs sans verrou deviennent des abstentions dans l'ordre des 
   };
   const state = makeState({ players, locks, budget: lastRoundBudget(1) });
 
-  const result = resolveRoundTurn(state, ACTION_TURN);
+  const result = resolveRoundTurn(state, ACTION_TURN, MOVE_INVESTIGATION);
 
   expect(result.ok).toBe(true);
   if (!result.ok) {
@@ -390,7 +392,7 @@ test("le filtre expose journal et frise sans fuite de lecture privée ni d'accus
     budget: lastRoundBudget(1),
     locks: { alice: { suspectId: "suspect-1", mobileId: "mobile-1" } },
   });
-  const resolved = resolveRoundTurn(state, ACTION_TURN);
+  const resolved = resolveRoundTurn(state, ACTION_TURN, MOVE_INVESTIGATION);
   if (!resolved.ok) {
     throw new Error("l'action de la 20e manche doit être acceptée");
   }
@@ -449,7 +451,7 @@ test("resolveRoundTurn ne mute jamais l'état d'entrée", () => {
   });
   const snapshot = structuredClone(state);
 
-  const result = resolveRoundTurn(state, ACTION_TURN);
+  const result = resolveRoundTurn(state, ACTION_TURN, MOVE_INVESTIGATION);
 
   expect(result.ok).toBe(true);
   if (!result.ok) {
@@ -477,7 +479,7 @@ test("submitRoundTurn engage l'action une seule fois et enregistre l'actionId sc
   const state = makeState();
   const snapshot = structuredClone(state);
 
-  const result = submitRoundTurn(state, ACTION_1, ACTION_TURN);
+  const result = submitRoundTurn(state, ACTION_1, ACTION_TURN, MOVE_INVESTIGATION);
 
   expect(result.ok).toBe(true);
   if (!result.ok) {
@@ -497,14 +499,14 @@ test("submitRoundTurn engage l'action une seule fois et enregistre l'actionId sc
 
 test("le rejeu de la même soumission ne produit aucun double effet", () => {
   const state = makeState();
-  const first = submitRoundTurn(state, ACTION_1, ACTION_TURN);
+  const first = submitRoundTurn(state, ACTION_1, ACTION_TURN, MOVE_INVESTIGATION);
   if (!first.ok) {
     throw new Error("la première soumission doit être acceptée");
   }
   const afterFirst = first.state;
   const snapshot = structuredClone(afterFirst);
 
-  const replay = submitRoundTurn(afterFirst, ACTION_1, ACTION_TURN);
+  const replay = submitRoundTurn(afterFirst, ACTION_1, ACTION_TURN, MOVE_INVESTIGATION);
 
   expect(replay.ok).toBe(true);
   if (!replay.ok) {
@@ -529,7 +531,7 @@ test("un refus métier ne consomme rien ni n'enregistre l'actionId, puis la mêm
   });
   const snapshot = structuredClone(refusedState);
 
-  const refused = submitRoundTurn(refusedState, ACTION_1, ACTION_TURN);
+  const refused = submitRoundTurn(refusedState, ACTION_1, ACTION_TURN, MOVE_INVESTIGATION);
 
   expect(refused.ok).toBe(false);
   if (refused.ok) {
@@ -544,7 +546,7 @@ test("un refus métier ne consomme rien ni n'enregistre l'actionId, puis la mêm
   expect(refused.state.processedActionIds).toEqual([]);
 
   const corrected = makeState({ cardHolders: { ...CARD_HOLDERS, Fouille: "alice" } });
-  const accepted = submitRoundTurn(corrected, ACTION_1, ACTION_TURN);
+  const accepted = submitRoundTurn(corrected, ACTION_1, ACTION_TURN, MOVE_INVESTIGATION);
 
   expect(accepted.ok).toBe(true);
   if (!accepted.ok) {
@@ -568,15 +570,16 @@ test("deux acteurs différents avec le même actionId exercent chacun leur actio
     kind: "action",
     actorId: "bob",
     family: "Interrogatoire",
+    target: { type: "poi", poiId: "salon-bougie" },
     publicText: "Bob interroge le majordome.",
     privateText: "Indice privé de Bob.",
   };
 
-  const aliceResult = submitRoundTurn(state, ACTION_1, ACTION_TURN);
+  const aliceResult = submitRoundTurn(state, ACTION_1, ACTION_TURN, MOVE_INVESTIGATION);
   if (!aliceResult.ok) {
     throw new Error("l'action d'Alice doit être acceptée");
   }
-  const bobResult = submitRoundTurn(aliceResult.state, ACTION_1, bobTurn);
+  const bobResult = submitRoundTurn(aliceResult.state, ACTION_1, bobTurn, MOVE_INVESTIGATION);
 
   expect(bobResult.ok).toBe(true);
   if (!bobResult.ok) {
@@ -628,7 +631,7 @@ test("en 20e manche, la révélation forcée n'est déclenchée qu'une fois et l
   };
   const state = makeState({ budget: lastRoundBudget(1), locks });
 
-  const first = submitRoundTurn(state, ACTION_1, ACTION_TURN);
+  const first = submitRoundTurn(state, ACTION_1, ACTION_TURN, MOVE_INVESTIGATION);
 
   expect(first.ok).toBe(true);
   if (!first.ok) {

@@ -179,6 +179,7 @@ test("chaque action envoie une lecture privée à son seul acteur et la rejoue �
     turn: {
       kind: "action",
       family: "Fouille",
+      target: { type: "poi", poiId: "salon-bougie" },
       publicText: player1Public,
       privateText: player1Private,
     },
@@ -213,6 +214,7 @@ test("chaque action envoie une lecture privée à son seul acteur et la rejoue �
     turn: {
       kind: "action",
       family: "Interrogatoire",
+      target: { type: "poi", poiId: "salon-bougie" },
       publicText: player2Public,
       privateText: player2Private,
     },
