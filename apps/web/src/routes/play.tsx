@@ -32,6 +32,7 @@ import {
 } from "../session";
 import { browserStorage, PHASE_LABELS } from "../ui";
 import { connectWs, type WsConnection } from "../ws/client";
+import { reconnectDelayMs } from "../ws/reconnect";
 
 export interface PhoneSectionsProps {
   readonly state: PublicState;
@@ -273,6 +274,8 @@ export function PlayPage() {
   const [connectionLost, setConnectionLost] = useState(false);
   const [reconnectKey, setReconnectKey] = useState(0);
   const connectionRef = useRef<WsConnection | null>(null);
+  const connectedRef = useRef(false);
+  const reconnectAttemptRef = useRef(0);
 
   useEffect(() => {
     if (reconnectKey > 0) {
@@ -281,11 +284,71 @@ export function PlayPage() {
       setConnectionLost(false);
     }
     let active = true;
+    let retryTimer: ReturnType<typeof setTimeout> | null = null;
+    let hiddenSinceOpen = false;
+    connectedRef.current = false;
+
+    const reconnectNow = () => {
+      if (!active) {
+        return;
+      }
+      if (retryTimer !== null) {
+        clearTimeout(retryTimer);
+        retryTimer = null;
+      }
+      setReconnectKey((key) => key + 1);
+    };
+
+    const scheduleReconnect = () => {
+      if (!active || retryTimer !== null) {
+        return;
+      }
+      const delay = reconnectDelayMs(reconnectAttemptRef.current);
+      reconnectAttemptRef.current += 1;
+      retryTimer = setTimeout(() => {
+        retryTimer = null;
+        if (active) {
+          setReconnectKey((key) => key + 1);
+        }
+      }, delay);
+    };
+
+    const handleOnline = () => {
+      if (!connectedRef.current) {
+        reconnectNow();
+      }
+    };
+
+    const handleVisibility = () => {
+      if (typeof document === "undefined") {
+        return;
+      }
+      if (document.visibilityState === "hidden") {
+        hiddenSinceOpen = true;
+        return;
+      }
+      if (document.visibilityState === "visible") {
+        if (!connectedRef.current || hiddenSinceOpen) {
+          hiddenSinceOpen = false;
+          reconnectNow();
+        }
+      }
+    };
+
+    if (typeof window !== "undefined") {
+      window.addEventListener("online", handleOnline);
+    }
+    if (typeof document !== "undefined") {
+      document.addEventListener("visibilitychange", handleVisibility);
+    }
+
     const connection = connectWs({
       onOpen: () => {
         if (!active) {
           return;
         }
+        connectedRef.current = true;
+        reconnectAttemptRef.current = 0;
         setConnected(true);
         setConnectionLost(false);
         const stored = loadPlayerSession(browserStorage());
@@ -340,24 +403,38 @@ export function PlayPage() {
       },
       onConnectionError: () => {
         if (active) {
+          connectedRef.current = false;
           setConnected(false);
           setJoining(false);
           setConnectionLost(true);
           setError("Connexion au serveur impossible.");
+          scheduleReconnect();
         }
       },
       onClose: () => {
         if (active) {
+          connectedRef.current = false;
           setConnected(false);
           setJoining(false);
           setConnectionLost(true);
           setError("Connexion au serveur perdue.");
+          scheduleReconnect();
         }
       },
     });
     connectionRef.current = connection;
     return () => {
       active = false;
+      if (retryTimer !== null) {
+        clearTimeout(retryTimer);
+      }
+      if (typeof window !== "undefined") {
+        window.removeEventListener("online", handleOnline);
+      }
+      if (typeof document !== "undefined") {
+        document.removeEventListener("visibilitychange", handleVisibility);
+      }
+      connectedRef.current = false;
       connectionRef.current = null;
       connection.close();
     };
@@ -449,6 +526,7 @@ export function PlayPage() {
           <button
             type="button"
             onClick={() => {
+              reconnectAttemptRef.current = 0;
               setError(null);
               setJoining(false);
               setReconnectKey((key) => key + 1);
