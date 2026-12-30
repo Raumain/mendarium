@@ -119,7 +119,7 @@ Règles de déterminisme du gate, toutes obligatoires :
 | G4 | **Aucune assertion temporelle** : pas de dépendance à `Date.now()`, à un timeout réel, ni à l'ordre d'arrivée de messages non synchronisé. |
 | G5 | **Sortie stable** : mêmes erreurs, même ordre, même code de sortie sur la même entrée. |
 | G6 | **Versions exactes** (sans `^`) pour les outils du gate : Biome, TypeScript, Knip, dependency-cruiser, fast-check. Lockfile commité. |
-| G7 | `GATE_PROP_RUNS` vaut **2000** par défaut. Le gate ne lance jamais plus. La commande de vérification pré-déploiement, hors gate, est `docker compose run --rm -e GATE_PROP_RUNS=10000 gate bun run test:prop`. |
+| G7 | `GATE_PROP_RUNS` vaut **10000** par défaut. Le gate ne lance jamais plus. La commande de vérification pré-déploiement, hors gate, est `docker compose run --rm -e GATE_PROP_RUNS=10000 gate bun run test:prop`. |
 
 ## 7. Arborescence imposée
 
@@ -154,7 +154,7 @@ Frontières, vérifiées par dependency-cruiser :
 | P7 | Aucun message serveur → client ne contient la solution ni la donnée privée d'un autre joueur avant la phase de révélation. Le filtrage passe par un point unique, testé. |
 | P8 | Un redémarrage serveur détruit les parties en cours. Aucune persistance, aucune reprise. |
 
-Variables d'environnement, liste exhaustive : `PORT` (3000), `ROOM_TTL_MINUTES` (30), `GATE_PROP_RUNS` (2000).
+Variables d'environnement, liste exhaustive : `PORT` (3000), `ROOM_TTL_MINUTES` (30), `GATE_PROP_RUNS` (10000).
 
 ## 9. Règles de test
 
