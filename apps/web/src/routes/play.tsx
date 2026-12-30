@@ -12,6 +12,7 @@ import {
   buildDropRoleCardMessage,
   buildJoinRoomMessage,
   buildMoveMessage,
+  buildPassTurnMessage,
   buildPhoneAccusationView,
   buildPhoneConvocationView,
   buildPhoneFriseEntries,
@@ -48,6 +49,7 @@ export interface PhoneSectionsProps {
   readonly readings: readonly PrivateReading[];
   readonly playerId: string | undefined;
   readonly onMove: (destinationId: string) => void;
+  readonly onPassTurn: () => void;
   readonly onTakeCard: (family: ActionFamily) => void;
   readonly onDropCard: (family: ActionFamily) => void;
   readonly onPublishReading: (readingId: string) => void;
@@ -64,6 +66,7 @@ export function PhoneSections({
   readings,
   playerId,
   onMove,
+  onPassTurn,
   onTakeCard,
   onDropCard,
   onPublishReading,
@@ -135,6 +138,9 @@ export function PhoneSections({
                   ))}
                 </ul>
               )}
+              <button type="button" onClick={onPassTurn}>
+                Passer la manche
+              </button>
             </>
           )}
         </section>
@@ -499,6 +505,15 @@ export function PlayPage() {
     connection.send(buildMoveMessage(crypto.randomUUID(), destinationId));
   };
 
+  const passTurn = () => {
+    const connection = connectionRef.current;
+    if (connection === null) {
+      return;
+    }
+    setError(null);
+    connection.send(buildPassTurnMessage(crypto.randomUUID()));
+  };
+
   const takeCard = (family: Parameters<typeof buildTakeRoleCardMessage>[0]) => {
     const connection = connectionRef.current;
     if (connection === null) {
@@ -564,6 +579,7 @@ export function PlayPage() {
               readings={readings}
               playerId={playerId}
               onMove={moveTo}
+              onPassTurn={passTurn}
               onTakeCard={takeCard}
               onDropCard={dropCard}
               onPublishReading={publishReading}

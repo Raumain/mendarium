@@ -21,6 +21,7 @@ import { applySubmission, type SubmissionOutcome } from "./state-machine";
 import {
   confirmAction,
   confirmMove,
+  confirmPass,
   isAccusationForced,
   type RoleCardHolders,
   type TurnBudget,
@@ -77,6 +78,10 @@ export type RoundTurn =
       readonly actorId: string;
       readonly destinationId: string;
       readonly publicText?: string;
+    }
+  | {
+      readonly kind: "pass";
+      readonly actorId: string;
     };
 
 export type RoundErrorCode =
@@ -342,7 +347,9 @@ export function resolveRoundTurn(
   const budgetResult =
     turn.kind === "action"
       ? confirmAction(state.budget, state.cardHolders, turn.family, turn.actorId)
-      : confirmMove(state.budget);
+      : turn.kind === "move"
+        ? confirmMove(state.budget)
+        : confirmPass(state.budget);
 
   if (!budgetResult.ok) {
     return { ok: false, code: budgetResult.code, state };
@@ -371,11 +378,13 @@ export function resolveRoundTurn(
           ...(actionEvidence === undefined ? {} : { evidence: actionEvidence }),
         })
       : null;
-  const pendingMoveText = turn.publicText ?? generatedMoveText;
+  const pendingMoveText = turn.kind === "move" ? (turn.publicText ?? generatedMoveText) : null;
   const factText =
     turn.kind === "action"
       ? (interrogationOutcome?.publicFactText ?? turn.publicText)
-      : (pendingMoveText ?? turn.destinationId);
+      : turn.kind === "move"
+        ? (pendingMoveText ?? turn.destinationId)
+        : "Manche passée.";
   const contradictionSuspectId =
     interrogationOutcome?.contradiction === true && interrogation !== undefined
       ? interrogation.suspectId

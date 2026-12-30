@@ -118,6 +118,14 @@ export function buildMoveMessage(
   };
 }
 
+export function buildPassTurnMessage(actionId: string): SubmitMessage {
+  return {
+    type: "submit",
+    actionId,
+    turn: { kind: "pass" },
+  };
+}
+
 export function buildPhoneResourcesView(state: PublicState): PhoneResourcesView {
   return {
     turns: {

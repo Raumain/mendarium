@@ -120,6 +120,25 @@ export function confirmMove(budget: TurnBudget): TurnBudgetResult {
   };
 }
 
+/**
+ * Confirme « passer la manche » : consomme une manche, aucun crédit et aucun déplacement.
+ * Disponible à tout joueur, sans carte de rôle ni crédit restant.
+ */
+export function confirmPass(budget: TurnBudget): TurnBudgetResult {
+  if (budget.turnsRemaining <= 0) {
+    return { ok: false, code: "NO_TURNS_REMAINING", budget };
+  }
+
+  return {
+    ok: true,
+    budget: {
+      ...budget,
+      turnsRemaining: budget.turnsRemaining - 1,
+      creditsRemaining: { ...budget.creditsRemaining },
+    },
+  };
+}
+
 /** L'accusation n'est forcée que par l'épuisement des manches, jamais par celui des crédits. */
 export function isAccusationForced(budget: TurnBudget): boolean {
   return budget.turnsRemaining === 0;

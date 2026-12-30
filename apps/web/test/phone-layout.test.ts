@@ -109,6 +109,7 @@ function renderPhone(state: PublicState = makePhoneState(), readings = READINGS)
       readings,
       playerId: "player-1",
       onMove: noop,
+      onPassTurn: noop,
       onTakeCard: noop,
       onDropCard: noop,
       onPublishReading: noop,
@@ -123,6 +124,28 @@ test("le téléphone ne rend jamais la narration longue réservée à l'hôte", 
   for (const narration of [LONG_BRIEFING, LONG_INTRO, LONG_OUTRO_SUCCES, LONG_OUTRO_ECHEC]) {
     expect(html).not.toContain(narration);
   }
+});
+
+test("le téléphone propose passer la manche en investigation, même sans crédit ni carte de rôle", () => {
+  const withoutCredits = makePhoneState();
+  const html = renderToStaticMarkup(
+    createElement(PhoneSections, {
+      state: {
+        ...withoutCredits,
+        roleCards: withoutCredits.roleCards.map((card) => ({ ...card, creditsRemaining: 0 })),
+      },
+      readings: READINGS,
+      playerId: "player-1",
+      onMove: () => {},
+      onPassTurn: () => {},
+      onTakeCard: () => {},
+      onDropCard: () => {},
+      onPublishReading: () => {},
+      onProposeConvocation: () => {},
+      onRespondConvocation: () => {},
+    }),
+  );
+  expect(html).toContain("Passer la manche");
 });
 
 test("les blocs narratifs du téléphone sont rendus dans des blocs dédiés non tronqués à une ligne", () => {

@@ -165,6 +165,9 @@ function parseSubmittedTurn(raw: unknown): SubmittedTurn | null {
       }
       return { kind: "move", destinationId, publicText };
     }
+    case "pass": {
+      return { kind: "pass" };
+    }
     case "action": {
       if (!isActionFamily(raw.family) || !isString(raw.publicText) || !isString(raw.privateText)) {
         return null;
@@ -513,14 +516,16 @@ export function handleClientMessage(
                 ? {}
                 : { evidenceId: message.turn.evidenceId }),
             }
-          : {
-              kind: "move",
-              actorId: viewer.playerId,
-              destinationId: message.turn.destinationId,
-              ...(message.turn.publicText === undefined
-                ? {}
-                : { publicText: message.turn.publicText }),
-            };
+          : message.turn.kind === "move"
+            ? {
+                kind: "move",
+                actorId: viewer.playerId,
+                destinationId: message.turn.destinationId,
+                ...(message.turn.publicText === undefined
+                  ? {}
+                  : { publicText: message.turn.publicText }),
+              }
+            : { kind: "pass", actorId: viewer.playerId };
       const result = manager.submitTurn({
         roomCode: context.roomCode,
         actionId: message.actionId,
