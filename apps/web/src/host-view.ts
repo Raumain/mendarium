@@ -5,6 +5,7 @@ import type {
   PublicPoi,
   PublicState,
   PublicSuspect,
+  RevealPayload,
 } from "@enquete/protocol";
 
 export interface HostLocationView {
@@ -76,6 +77,27 @@ export function buildFriseEntries(state: PublicState): HostFriseEntry[] {
     round: entry.round,
     text: textByFactId.get(entry.factId) ?? entry.factId,
   }));
+}
+
+export type HostCooperativeScoreView = Pick<
+  RevealPayload,
+  "resolved" | "turnsRemaining" | "totalTurns"
+>;
+
+export function buildHostCooperativeScore(
+  reveal: HostCooperativeScoreView,
+): HostCooperativeScoreView {
+  return {
+    resolved: reveal.resolved,
+    turnsRemaining: reveal.turnsRemaining,
+    totalTurns: reveal.totalTurns,
+  };
+}
+
+export function formatHostCooperativeScore(reveal: HostCooperativeScoreView): string {
+  const score = buildHostCooperativeScore(reveal);
+  const resolvedLabel = score.resolved ? "Oui" : "Non";
+  return `Résolu : ${resolvedLabel} — Élégance : ${score.turnsRemaining} / ${score.totalTurns} manches restantes`;
 }
 
 export function formatHostConvocation(state: PublicState): string {

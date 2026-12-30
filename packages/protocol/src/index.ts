@@ -218,6 +218,10 @@ export interface RevealPayload {
   readonly timeline: readonly RevealTimelineEntry[];
   readonly accusations: readonly RevealAccusation[];
   readonly resolved: boolean;
+  /** Élégance du score coopératif : manches restantes à la révélation. */
+  readonly turnsRemaining: number;
+  /** Dénominateur de l'élégance : total de manches de la partie. */
+  readonly totalTurns: number;
 }
 
 export interface StateMessage {

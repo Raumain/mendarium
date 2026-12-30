@@ -155,6 +155,7 @@ export function revealFor(room: RoomPrivacyState): RevealPayload {
   }));
 
   const accusations = room.accusations ?? [];
+  const totalTurns = room.investigation.budget.totalTurns;
   return {
     culpritId: room.investigation.culpritId,
     mobileId: room.investigation.mobileId,
@@ -163,6 +164,8 @@ export function revealFor(room: RoomPrivacyState): RevealPayload {
     timeline,
     accusations,
     resolved: isResolutionResolved(room.investigation, accusations),
+    turnsRemaining: room.turnsRemaining ?? totalTurns,
+    totalTurns,
   };
 }
 

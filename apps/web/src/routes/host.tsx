@@ -1,4 +1,4 @@
-import type { PublicState, ThemeSummary } from "@enquete/protocol";
+import type { PublicState, RevealPayload, ThemeSummary } from "@enquete/protocol";
 import { useNavigate } from "@tanstack/react-router";
 import { type FormEvent, useEffect, useRef, useState } from "react";
 import {
@@ -6,6 +6,7 @@ import {
   buildHostLocationViews,
   buildRoleCardViews,
   formatHostConvocation,
+  formatHostCooperativeScore,
 } from "../host-view";
 import { buildStartGameMessage, canStartGame, MIN_CONNECTED_PLAYERS } from "../lobby";
 import { buildCreateRoomMessage, errorText } from "../new-game";
@@ -185,6 +186,7 @@ function NewGameScreen({ themeId, seed, resume }: NewGameScreenProps) {
 function RoomScreen({ roomCode }: { readonly roomCode: string }) {
   const navigate = useNavigate();
   const [state, setState] = useState<PublicState | null>(null);
+  const [reveal, setReveal] = useState<RevealPayload | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [copied, setCopied] = useState(false);
   const [seedCopied, setSeedCopied] = useState(false);
@@ -278,8 +280,13 @@ function RoomScreen({ roomCode }: { readonly roomCode: string }) {
         }
         if (message.type === "state") {
           setState(message.state);
+          if (message.state.phase !== "reveal") {
+            setReveal(null);
+          }
           setError(null);
           setStarting(false);
+        } else if (message.type === "reveal") {
+          setReveal(message.reveal);
         } else if (message.type === "error") {
           setStarting(false);
           if (message.code === "ROOM_NOT_FOUND" || message.code === "INVALID_HOST_TOKEN") {
@@ -431,6 +438,12 @@ function RoomScreen({ roomCode }: { readonly roomCode: string }) {
         ) : null}
         {state !== null ? (
           <div className="host-sections">
+            {state.phase === "reveal" && reveal !== null ? (
+              <section aria-labelledby="score-heading" className="host-section">
+                <h2 id="score-heading">Score coopératif</h2>
+                <p>{formatHostCooperativeScore(reveal)}</p>
+              </section>
+            ) : null}
             {state.phase === "investigation" ? (
               <section aria-labelledby="convocation-heading" className="host-section">
                 <h2 id="convocation-heading">Convocation</h2>
