@@ -244,6 +244,8 @@ export function createApp(options: CreateAppOptions = {}) {
             broadcastState(stateMessage.state.roomCode, ws.id);
           } else if (message.type === "submit") {
             broadcastRoomUpdate(stateMessage.state.roomCode, ws.id);
+          } else if (message.type === "take_role_card" || message.type === "drop_role_card") {
+            broadcastState(stateMessage.state.roomCode, ws.id);
           }
         }
       },

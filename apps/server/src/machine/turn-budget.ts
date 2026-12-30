@@ -28,6 +28,41 @@ export function emptyRoleCards(): RoleCardHolders {
 }
 
 /**
+ * Prend une carte de rôle pour un joueur. Les cartes appartiennent au groupe :
+ * un joueur peut en tenir plusieurs et reprendre une carte déjà tenue par un autre.
+ */
+export function takeRoleCard(
+  cardHolders: RoleCardHolders,
+  family: ActionFamily,
+  playerId: string,
+): RoleCardHolders {
+  if (cardHolders[family] === playerId) {
+    return cardHolders;
+  }
+  return { ...cardHolders, [family]: playerId };
+}
+
+export type DropRoleCardResult =
+  | { readonly ok: true; readonly cardHolders: RoleCardHolders }
+  | { readonly ok: false; readonly code: "ROLE_CARD_NOT_HELD" };
+
+/** Dépose une carte de rôle en réserve ; un dépôt d'une carte déjà en réserve est idempotent. */
+export function dropRoleCard(
+  cardHolders: RoleCardHolders,
+  family: ActionFamily,
+  playerId: string,
+): DropRoleCardResult {
+  const holder = cardHolders[family];
+  if (holder === null) {
+    return { ok: true, cardHolders };
+  }
+  if (holder !== playerId) {
+    return { ok: false, code: "ROLE_CARD_NOT_HELD" };
+  }
+  return { ok: true, cardHolders: { ...cardHolders, [family]: null } };
+}
+
+/**
  * Nombre maximal d'actions encore finançables selon les déplacements déjà effectués.
  * Les `MOVEMENT_MARGIN_TURNS` premiers déplacements ne réduisent pas ce maximum.
  */
