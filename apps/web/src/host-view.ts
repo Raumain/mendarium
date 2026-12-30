@@ -1,4 +1,5 @@
 import type {
+  AccusationCountdown,
   ActionFamily,
   PublicLocation,
   PublicPlayer,
@@ -213,6 +214,17 @@ export function formatHostAccusation(accusation: HostRevealAccusation): string {
         accusation.mobileCorrect ? "correct" : "incorrect"
       })`;
   return `${accusation.playerLabel} — ${accusation.suspectLabel} / ${accusation.mobileLabel} — ${verdict}`;
+}
+
+export function formatHostAccusationCountdown(
+  countdown: AccusationCountdown | null,
+  now: number,
+): string | null {
+  if (countdown === null) {
+    return null;
+  }
+  const seconds = Math.max(0, Math.ceil((countdown.endsAt - now) / 1000));
+  return `Révélation dans ${seconds} s`;
 }
 
 export function formatHostConvocation(state: PublicState): string {

@@ -74,6 +74,7 @@ const state: PublicState = {
   notebook: [],
   connectedPlayers: 1,
   convocation: null,
+  accusationCountdown: null,
 };
 
 describe("buildHostLocationViews", () => {

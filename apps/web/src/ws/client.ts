@@ -15,13 +15,31 @@ function isErrorCode(value: unknown): value is ErrorCode {
   return typeof value === "string" && ERROR_CODES.has(value);
 }
 
+function isAccusationCountdown(value: unknown): boolean {
+  if (value === null) {
+    return true;
+  }
+  return (
+    isRecord(value) &&
+    typeof value.endsAt === "number" &&
+    Number.isFinite(value.endsAt) &&
+    typeof value.durationSeconds === "number" &&
+    Number.isFinite(value.durationSeconds) &&
+    value.durationSeconds > 0
+  );
+}
+
 function isServerMessage(value: unknown): value is ServerMessage {
   if (!isRecord(value) || typeof value.type !== "string") {
     return false;
   }
   switch (value.type) {
     case "state":
-      return isRecord(value.state) && typeof value.state.roomCode === "string";
+      return (
+        isRecord(value.state) &&
+        typeof value.state.roomCode === "string" &&
+        isAccusationCountdown(value.state.accusationCountdown)
+      );
     case "private_reading":
       return (
         isRecord(value.reading) &&

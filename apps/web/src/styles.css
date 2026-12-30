@@ -985,6 +985,20 @@ button.secondary:hover:not(:disabled) {
   border-left: 3px solid var(--burgundy);
 }
 
+.accusation-countdown {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  margin: 1rem 0 0;
+  padding: 0.75rem 1.1rem;
+  border-radius: var(--radius-md);
+  border: 1px solid var(--burgundy);
+  background: var(--paper-raised);
+  font-family: var(--font-display);
+  font-size: 1.15rem;
+  color: var(--burgundy);
+}
+
 .convocation-text {
   margin: 0;
   font-family: var(--font-display);

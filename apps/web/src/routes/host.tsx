@@ -21,6 +21,7 @@ import {
   buildHostRevealView,
   buildRoleCardViews,
   formatHostAccusation,
+  formatHostAccusationCountdown,
   formatHostConvocation,
   formatHostCooperativeScore,
   formatHostPlayerPath,
@@ -301,6 +302,42 @@ function NewGameScreen({ themeId, seed, resume }: NewGameScreenProps) {
         </section>
       </div>
     </main>
+  );
+}
+
+export interface HostAccusationCountdownProps {
+  readonly state: PublicState;
+  readonly now?: number;
+}
+
+export function HostAccusationCountdown({ state, now: nowProp }: HostAccusationCountdownProps) {
+  const [tickNow, setTickNow] = useState(() => Date.now());
+  const countdown = state.accusationCountdown;
+  const hasCountdown = countdown !== null;
+
+  useEffect(() => {
+    if (nowProp !== undefined || !hasCountdown) {
+      return;
+    }
+    setTickNow(Date.now());
+    const timer = setInterval(() => {
+      setTickNow(Date.now());
+    }, 1000);
+    return () => {
+      clearInterval(timer);
+    };
+  }, [nowProp, hasCountdown]);
+
+  const now = nowProp ?? tickNow;
+  const text = formatHostAccusationCountdown(countdown, now);
+  if (text === null) {
+    return null;
+  }
+  return (
+    <p role="status" className="accusation-countdown">
+      <IconClock className="icon" />
+      {text}
+    </p>
   );
 }
 
@@ -794,6 +831,7 @@ function RoomScreen({ roomCode }: { readonly roomCode: string }) {
               Connexion à la partie…
             </p>
           ) : null}
+          {state !== null ? <HostAccusationCountdown state={state} /> : null}
           {state !== null && state.phase === "lobby" ? (
             <div className="lobby">
               <div className="lobby-art">

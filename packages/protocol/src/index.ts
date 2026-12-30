@@ -169,6 +169,13 @@ export interface PublicMobile {
   readonly label: string;
 }
 
+export const ACCUSATION_COUNTDOWN_SECONDS = 60;
+
+export interface AccusationCountdown {
+  readonly endsAt: number;
+  readonly durationSeconds: number;
+}
+
 export interface PublicConvocation {
   readonly proposerId: string;
   readonly acceptedPlayerIds: readonly string[];
@@ -204,6 +211,7 @@ export interface PublicState {
   readonly notebook: readonly NotebookAnnotation[];
   readonly connectedPlayers: number;
   readonly convocation: PublicConvocation | null;
+  readonly accusationCountdown: AccusationCountdown | null;
 }
 
 export interface PrivateReading {

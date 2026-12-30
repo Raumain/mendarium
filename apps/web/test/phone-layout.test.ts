@@ -89,6 +89,7 @@ function makePhoneState(): PublicState {
     ],
     connectedPlayers: 1,
     convocation: null,
+    accusationCountdown: null,
   };
 }
 
