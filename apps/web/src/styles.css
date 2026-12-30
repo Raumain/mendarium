@@ -174,6 +174,43 @@ button.secondary {
   margin: 0.25rem 0;
 }
 
+.reveal-overview {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(16rem, 1fr));
+  gap: 0.75rem 1.5rem;
+}
+
+.reveal-section h3 {
+  margin: 1rem 0 0.25rem;
+  font-size: 1rem;
+}
+
+.reveal-timeline {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.9rem;
+}
+
+.reveal-timeline th,
+.reveal-timeline td {
+  border: 1px solid #d8cdbb;
+  padding: 0.35rem 0.5rem;
+  text-align: left;
+}
+
+.reveal-evidence,
+.reveal-paths,
+.reveal-accusations {
+  margin: 0.25rem 0 0;
+  padding-left: 1.25rem;
+}
+
+.reveal-evidence li,
+.reveal-paths li,
+.reveal-accusations li {
+  margin: 0.25rem 0;
+}
+
 .phone-sections {
   display: flex;
   flex-direction: column;
@@ -301,6 +338,11 @@ button.secondary {
 
   .phone-list {
     background: #2e2922;
+    border-color: #3f372c;
+  }
+
+  .reveal-timeline th,
+  .reveal-timeline td {
     border-color: #3f372c;
   }
 

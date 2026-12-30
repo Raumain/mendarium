@@ -10,6 +10,8 @@ function makeReveal(overrides: Partial<RevealPayload> = {}): RevealPayload {
     method: "Méthode",
     crimeLocationId: "salon",
     timeline: [],
+    decisiveEvidence: [],
+    playerPaths: [],
     accusations: [],
     resolved: true,
     turnsRemaining: 11,

@@ -65,6 +65,7 @@ export interface Room extends RoomPrivacyState {
   readonly movesUsed: number;
   readonly locks: Readonly<Record<string, AccusationLock>>;
   readonly accusations: readonly AccusationRecord[];
+  readonly playerPaths: Readonly<Record<string, readonly string[]>>;
   readonly processedActionIds: readonly string[];
   readonly heldEvidenceIds: Readonly<Record<string, readonly string[]>>;
   readonly questionsBySuspect: Readonly<Record<string, number>>;
@@ -280,6 +281,7 @@ export class RoomManager {
       movesUsed: 0,
       locks: {},
       accusations: [],
+      playerPaths: {},
       processedActionIds: [],
       heldEvidenceIds: {},
       questionsBySuspect: {},
@@ -356,6 +358,10 @@ export class RoomManager {
       ...room,
       players,
       connectedPlayers: countConnected(players),
+      playerPaths: {
+        ...room.playerPaths,
+        [player.playerId]: [room.investigation.startLocationId],
+      },
     };
     this.rooms.set(updated.roomCode, updated);
     return { ok: true, room: updated, player };
@@ -633,18 +639,29 @@ export class RoomManager {
         ? room.discoveredPoiIds
         : [...room.discoveredPoiIds, discoveredPoiId];
     const nextPosition = next.positions[input.turn.actorId];
-    const players: readonly PlayerSeat[] =
-      input.turn.kind === "move" && nextPosition !== undefined
-        ? room.players.map((player) =>
-            player.playerId === input.turn.actorId
-              ? { ...player, locationId: nextPosition }
-              : player,
-          )
-        : room.players;
+    const moveApplied =
+      input.turn.kind === "move" &&
+      nextPosition !== undefined &&
+      next.processedActionIds.length > room.processedActionIds.length;
+    const players: readonly PlayerSeat[] = moveApplied
+      ? room.players.map((player) =>
+          player.playerId === input.turn.actorId ? { ...player, locationId: nextPosition } : player,
+        )
+      : room.players;
+    const playerPaths: Readonly<Record<string, readonly string[]>> = moveApplied
+      ? {
+          ...room.playerPaths,
+          [input.turn.actorId]: [
+            ...(room.playerPaths[input.turn.actorId] ?? [room.investigation.startLocationId]),
+            nextPosition,
+          ],
+        }
+      : room.playerPaths;
     const updated: Room = {
       ...room,
       phase: next.phase,
       players,
+      playerPaths,
       turnsRemaining: next.budget.turnsRemaining,
       movesUsed: next.budget.movesUsed,
       creditsRemaining: next.budget.creditsRemaining,
