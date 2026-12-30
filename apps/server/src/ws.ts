@@ -180,6 +180,12 @@ export function createApp(options: CreateAppOptions = {}) {
           bindings.delete(socketId);
         }
       }
+    } else {
+      for (const [socketId, binding] of bindings) {
+        if (socketId !== ws.id && binding.roomCode === roomCode && binding.viewer.role === "host") {
+          bindings.delete(socketId);
+        }
+      }
     }
     bindings.set(ws.id, { roomCode, viewer, ws });
     return cleanedPreviousPlayer;

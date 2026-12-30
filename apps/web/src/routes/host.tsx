@@ -5,6 +5,7 @@ import { buildFriseEntries, buildHostLocationViews, buildRoleCardViews } from ".
 import { buildStartGameMessage, canStartGame, MIN_CONNECTED_PLAYERS } from "../lobby";
 import { buildCreateRoomMessage, errorText } from "../new-game";
 import {
+  buildResumeHostMessage,
   clearHostSession,
   loadHostSession,
   normalizeRoomCode,
@@ -13,6 +14,7 @@ import {
 } from "../session";
 import { browserStorage, PHASE_LABELS } from "../ui";
 import { connectWs, type WsConnection } from "../ws/client";
+import { reconnectDelayMs } from "../ws/reconnect";
 
 const NOT_ENOUGH_PLAYERS_HINT = "Il faut au moins 2 joueurs connectés pour lancer l'enquête.";
 
@@ -183,14 +185,87 @@ function RoomScreen({ roomCode }: { readonly roomCode: string }) {
   const [seedCopied, setSeedCopied] = useState(false);
   const [codeInput, setCodeInput] = useState(roomCode);
   const [starting, setStarting] = useState(false);
+  const [connectionLost, setConnectionLost] = useState(false);
+  const [reconnectKey, setReconnectKey] = useState(0);
   const [hostToken] = useState(() => hostTokenFor(roomCode));
   const connectionRef = useRef<WsConnection | null>(null);
+  const connectedRef = useRef(false);
+  const reconnectAttemptRef = useRef(0);
 
   useEffect(() => {
+    if (reconnectKey > 0) {
+      setStarting(false);
+      setConnectionLost(false);
+    }
     let active = true;
+    let retryTimer: ReturnType<typeof setTimeout> | null = null;
+    let hiddenSinceOpen = false;
+    let fatal = false;
+    connectedRef.current = false;
+
+    const reconnectNow = () => {
+      if (!active) {
+        return;
+      }
+      if (retryTimer !== null) {
+        clearTimeout(retryTimer);
+        retryTimer = null;
+      }
+      setReconnectKey((key) => key + 1);
+    };
+
+    const scheduleReconnect = () => {
+      if (!active || fatal || retryTimer !== null) {
+        return;
+      }
+      const delay = reconnectDelayMs(reconnectAttemptRef.current);
+      reconnectAttemptRef.current += 1;
+      retryTimer = setTimeout(() => {
+        retryTimer = null;
+        if (active) {
+          setReconnectKey((key) => key + 1);
+        }
+      }, delay);
+    };
+
+    const handleOnline = () => {
+      if (!connectedRef.current) {
+        reconnectNow();
+      }
+    };
+
+    const handleVisibility = () => {
+      if (typeof document === "undefined") {
+        return;
+      }
+      if (document.visibilityState === "hidden") {
+        hiddenSinceOpen = true;
+        return;
+      }
+      if (document.visibilityState === "visible") {
+        if (!connectedRef.current || hiddenSinceOpen) {
+          hiddenSinceOpen = false;
+          reconnectNow();
+        }
+      }
+    };
+
+    if (typeof window !== "undefined") {
+      window.addEventListener("online", handleOnline);
+    }
+    if (typeof document !== "undefined") {
+      document.addEventListener("visibilitychange", handleVisibility);
+    }
+
     const connection = connectWs({
       onOpen: () => {
-        connection.send({ type: "resume_host", roomCode, hostToken });
+        if (!active) {
+          return;
+        }
+        connectedRef.current = true;
+        reconnectAttemptRef.current = 0;
+        setConnectionLost(false);
+        connection.send(buildResumeHostMessage({ roomCode, hostToken }));
       },
       onMessage: (message) => {
         if (!active) {
@@ -203,6 +278,7 @@ function RoomScreen({ roomCode }: { readonly roomCode: string }) {
         } else if (message.type === "error") {
           setStarting(false);
           if (message.code === "ROOM_NOT_FOUND" || message.code === "INVALID_HOST_TOKEN") {
+            fatal = true;
             clearHostSession(browserStorage());
           }
           setError(errorText(message.code, message.message));
@@ -210,24 +286,40 @@ function RoomScreen({ roomCode }: { readonly roomCode: string }) {
       },
       onConnectionError: () => {
         if (active) {
+          connectedRef.current = false;
           setStarting(false);
+          setConnectionLost(true);
           setError("Connexion au serveur impossible.");
+          scheduleReconnect();
         }
       },
       onClose: () => {
         if (active) {
+          connectedRef.current = false;
           setStarting(false);
+          setConnectionLost(true);
           setError("Connexion au serveur perdue.");
+          scheduleReconnect();
         }
       },
     });
     connectionRef.current = connection;
     return () => {
       active = false;
+      if (retryTimer !== null) {
+        clearTimeout(retryTimer);
+      }
+      if (typeof window !== "undefined") {
+        window.removeEventListener("online", handleOnline);
+      }
+      if (typeof document !== "undefined") {
+        document.removeEventListener("visibilitychange", handleVisibility);
+      }
+      connectedRef.current = false;
       connectionRef.current = null;
       connection.close();
     };
-  }, [roomCode, hostToken]);
+  }, [roomCode, hostToken, reconnectKey]);
 
   const startGame = () => {
     const connection = connectionRef.current;
@@ -434,21 +526,35 @@ function RoomScreen({ roomCode }: { readonly roomCode: string }) {
         {error !== null ? (
           <div className="error">
             <p role="alert">{error}</p>
-            <form onSubmit={goToCode}>
-              <label htmlFor="room-code-input">Code de la partie</label>
-              <input
-                id="room-code-input"
-                type="text"
-                value={codeInput}
-                maxLength={5}
-                autoCapitalize="characters"
-                autoComplete="off"
-                onChange={(event) => {
-                  setCodeInput(event.target.value);
+            {connectionLost ? (
+              <button
+                type="button"
+                onClick={() => {
+                  reconnectAttemptRef.current = 0;
+                  setError(null);
+                  setStarting(false);
+                  setReconnectKey((key) => key + 1);
                 }}
-              />
-              <button type="submit">Vérifier le code</button>
-            </form>
+              >
+                Réessayer
+              </button>
+            ) : (
+              <form onSubmit={goToCode}>
+                <label htmlFor="room-code-input">Code de la partie</label>
+                <input
+                  id="room-code-input"
+                  type="text"
+                  value={codeInput}
+                  maxLength={5}
+                  autoCapitalize="characters"
+                  autoComplete="off"
+                  onChange={(event) => {
+                    setCodeInput(event.target.value);
+                  }}
+                />
+                <button type="submit">Vérifier le code</button>
+              </form>
+            )}
           </div>
         ) : null}
         <p className="links">

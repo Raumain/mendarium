@@ -1,6 +1,7 @@
 import { expect, test } from "bun:test";
 import { buildCreateRoomMessage, errorText } from "../src/new-game";
 import {
+  buildResumeHostMessage,
   clearHostSession,
   loadHostSession,
   resolveHostEntry,
@@ -56,6 +57,8 @@ test("la session hôte se sauvegarde, se recharge et s'efface ; une session inco
   expect(loadHostSession(storage)).toBeNull();
 
   saveHostSession(storage, { roomCode: "abcde", hostToken: "jeton" });
+  expect(storage.getItem("enquete.hostRoomCode")).toBe("ABCDE");
+  expect(storage.getItem("enquete.hostToken")).toBe("jeton");
   expect(loadHostSession(storage)).toEqual({ roomCode: "ABCDE", hostToken: "jeton" });
 
   storage.setItem("enquete.hostToken", "");
@@ -63,7 +66,17 @@ test("la session hôte se sauvegarde, se recharge et s'efface ; une session inco
 
   saveHostSession(storage, { roomCode: "abcde", hostToken: "jeton" });
   clearHostSession(storage);
+  expect(storage.getItem("enquete.hostRoomCode")).toBeNull();
+  expect(storage.getItem("enquete.hostToken")).toBeNull();
   expect(loadHostSession(storage)).toBeNull();
+});
+
+test("buildResumeHostMessage rejoint la salle par le code normalisé avec le jeton hôte", () => {
+  expect(buildResumeHostMessage({ roomCode: " abcde ", hostToken: "jeton-hote" })).toEqual({
+    type: "resume_host",
+    roomCode: "ABCDE",
+    hostToken: "jeton-hote",
+  });
 });
 
 test("buildCreateRoomMessage omet une seed vide ou blanche et transmet une seed non vide", () => {
