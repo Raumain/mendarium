@@ -1,5 +1,11 @@
 import { expect, test } from "bun:test";
-import { buildCreateRoomMessage, errorText } from "../src/new-game";
+import type { ThemeSummary } from "@enquete/protocol";
+import {
+  buildCreateRoomMessage,
+  errorText,
+  isReplayUrl,
+  resolveRequestedTheme,
+} from "../src/new-game";
 import {
   buildResumeHostMessage,
   clearHostSession,
@@ -101,4 +107,32 @@ test("errorText privilégie le message serveur et retombe sur un texte français
   expect(errorText("NO_VALID_INVESTIGATION", "")).toBe(
     "cette seed ne produit pas d'enquête valide, rechargez",
   );
+});
+
+test("resolveRequestedTheme sélectionne un thème connu et signale explicitement un thème inconnu", () => {
+  const themes: readonly ThemeSummary[] = [
+    { themeId: "mendarium-manoir", title: "Le dîner du manoir Mendarium", subtitle: "Manoir" },
+    { themeId: "autre-theme", title: "Autre thème", subtitle: "Autre" },
+  ];
+  expect(resolveRequestedTheme(undefined, themes)).toEqual({ kind: "default" });
+  expect(resolveRequestedTheme("   ", themes)).toEqual({ kind: "default" });
+  expect(resolveRequestedTheme("mendarium-manoir", themes)).toEqual({
+    kind: "known",
+    themeId: "mendarium-manoir",
+  });
+  const unknown = resolveRequestedTheme("theme-inconnu", themes);
+  expect(unknown.kind).toBe("unknown");
+  if (unknown.kind === "unknown") {
+    expect(unknown.message).toBe(
+      'Thème inconnu : "theme-inconnu". Thèmes disponibles : mendarium-manoir, autre-theme',
+    );
+  }
+});
+
+test("isReplayUrl exige un thème et une seed non vides", () => {
+  expect(isReplayUrl("mendarium-manoir", "ma-seed")).toBe(true);
+  expect(isReplayUrl(undefined, "ma-seed")).toBe(false);
+  expect(isReplayUrl("mendarium-manoir", undefined)).toBe(false);
+  expect(isReplayUrl("", "ma-seed")).toBe(false);
+  expect(isReplayUrl("mendarium-manoir", "   ")).toBe(false);
 });

@@ -1,7 +1,10 @@
 import { describe, expect, test } from "bun:test";
 import { assert, integer, property } from "fast-check";
 import {
+  deriveAttemptSeed,
+  GENERATOR_VERSION,
   generateInvestigation,
+  MAX_GENERATION_ATTEMPTS,
   NoValidInvestigationError,
   type ThemePack,
   validateInvestigation,
@@ -117,5 +120,19 @@ describe("invariants de génération", () => {
       expect(caught.message).toBe("cette seed ne produit pas d'enquête valide, rechargez");
       expect(caught.seed).toBe("seed-impossible");
     }
+  });
+
+  test("le générateur est borné à 200 tentatives dérivées de la même seed et des versions", () => {
+    expect(MAX_GENERATION_ATTEMPTS).toBe(200);
+    const attempts = Array.from({ length: MAX_GENERATION_ATTEMPTS }, (_, attempt) =>
+      deriveAttemptSeed(
+        "seed-impossible",
+        manoirPack.themeId,
+        manoirPack.contentVersion,
+        GENERATOR_VERSION,
+        attempt,
+      ),
+    );
+    expect(new Set(attempts).size).toBe(MAX_GENERATION_ATTEMPTS);
   });
 });
