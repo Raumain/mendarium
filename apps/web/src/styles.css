@@ -2686,3 +2686,295 @@ button.secondary:hover:not(:disabled) {
     animation: none;
   }
 }
+
+/* Aplatissement de l'interface téléphone sur mobile ------------------------ */
+@media (max-width: 639px) {
+  .page--phone {
+    padding: 0;
+    background: var(--paper);
+  }
+
+  .page--phone .phone-card {
+    max-width: none;
+    min-height: 100dvh;
+    padding: 0 1rem calc(5.9rem + env(safe-area-inset-bottom));
+    border: 0;
+    border-top: 3px solid var(--gold);
+    border-radius: 0;
+    background: transparent;
+    box-shadow: none;
+  }
+
+  .page--phone .phone-header {
+    margin: 0 -1rem 0.25rem;
+    padding: calc(0.4rem + env(safe-area-inset-top)) 1rem 0.45rem;
+    border-radius: 0;
+    border-bottom: 1px solid var(--line);
+    background: color-mix(in srgb, var(--paper) 90%, transparent);
+    box-shadow: none;
+  }
+
+  .page--phone .phone-brand {
+    gap: 0.5rem;
+  }
+
+  .page--phone .phone-emblem {
+    width: 2.05rem;
+    height: 2.05rem;
+  }
+
+  .page--phone .phone-brand h1 {
+    font-size: 1.45rem;
+  }
+
+  .page--phone .phone-status {
+    align-items: center;
+    gap: 0.5rem;
+    margin-top: 0.05rem;
+  }
+
+  .page--phone .phone-status .detail-chip {
+    flex-direction: row;
+    align-items: baseline;
+    gap: 0.32rem;
+    padding: 0;
+    border: 0;
+    border-radius: 0;
+    background: transparent;
+    box-shadow: none;
+  }
+
+  .page--phone .phone-status .detail-chip + .detail-chip {
+    padding-left: 0.5rem;
+    border-left: 1px solid var(--line);
+  }
+
+  .page--phone .phone-status dt {
+    font-size: 0.55rem;
+    letter-spacing: 0.05em;
+  }
+
+  .page--phone .phone-status dd {
+    font-size: 0.8rem;
+  }
+
+  .page--phone .phone-status .phase-pill {
+    font-size: 0.8rem;
+  }
+
+  .page--phone .phone-tabpanels {
+    margin-top: 0;
+  }
+
+  .page--phone .phone-tabpanel,
+  .page--phone .phone-subpanel {
+    gap: 0.7rem;
+  }
+
+  .page--phone .phone-section {
+    padding: 0;
+    border: 0;
+    border-radius: 0;
+    background: transparent;
+    box-shadow: none;
+  }
+
+  .page--phone .phone-section h2 {
+    margin-bottom: 0.45rem;
+    font-size: 1.1rem;
+  }
+
+  .page--phone .phone-section h2::after {
+    display: none;
+  }
+
+  .page--phone .phone-tabpanel > .phone-section + .phone-section {
+    padding-top: 0.7rem;
+    border-top: 1px solid var(--line);
+  }
+
+  .page--phone .phone-subpanel .phone-section h2 {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    margin: -1px;
+    padding: 0;
+    border: 0;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+
+  .page--phone .phone-subtabs {
+    gap: 0;
+    padding: 0;
+    border: 0;
+    border-bottom: 1px solid var(--line);
+    border-radius: 0;
+    background: transparent;
+  }
+
+  .page--phone .phone-subtabs .phone-subtab {
+    position: relative;
+    min-height: 2.75rem;
+    padding: 0.35rem 0.35rem 0.55rem;
+    border: 0;
+    border-radius: 0;
+    background: transparent;
+    box-shadow: none;
+    color: var(--ink-soft);
+  }
+
+  .page--phone .phone-subtabs .phone-subtab[aria-pressed="true"] {
+    background: transparent;
+    color: var(--ink);
+  }
+
+  .page--phone .phone-subtabs .phone-subtab[aria-pressed="true"]::after {
+    content: "";
+    position: absolute;
+    right: 0.55rem;
+    bottom: -1px;
+    left: 0.55rem;
+    height: 3px;
+    border-radius: 3px 3px 0 0;
+    background: var(--burgundy);
+  }
+
+  .page--phone .phone-tabpanel .phone-list {
+    margin-top: 0.15rem;
+    border: 0;
+    border-radius: 0;
+    background: transparent;
+    box-shadow: none;
+  }
+
+  .page--phone .phone-tabpanel .phone-list > li {
+    padding-right: 0;
+    padding-left: 0;
+    border-bottom: 1px solid var(--line);
+  }
+
+  .page--phone .phone-tabpanel .phone-list > li:last-child {
+    border-bottom: 0;
+  }
+
+  .page--phone .phone-tabpanel .phone-list > li.phone-list-narrative {
+    padding-top: 0.65rem;
+    padding-bottom: 0.65rem;
+  }
+
+  .page--phone .phone-tabpanel .phone-list > li.phone-list-line:not(.phone-list-row) {
+    line-height: 2rem;
+    padding-top: 0.5rem;
+    padding-bottom: 0.5rem;
+  }
+
+  .page--phone .phone-tabpanel .phone-list > li > button {
+    min-height: 2.4rem;
+    padding: 0.3rem 0.7rem;
+    border: 1px solid var(--line-strong);
+    border-radius: 999px;
+    background-color: transparent;
+    background-image: none;
+    color: var(--ink);
+    font-size: 0.78rem;
+    box-shadow: none;
+  }
+
+  .page--phone .phone-tabpanel .phone-list > li > button:hover:not(:disabled) {
+    border-color: var(--gold);
+    background-color: var(--paper-sunk);
+    box-shadow: none;
+  }
+
+  .page--phone .current-location {
+    min-height: 7rem;
+    margin: 0 -1rem 0.55rem;
+    border-right: 0;
+    border-left: 0;
+    border-radius: 0;
+  }
+
+  .page--phone .current-location-label {
+    padding: 0.65rem 1rem;
+    font-size: 1.06rem;
+  }
+
+  .page--phone .phone-list--destinations > li.phone-list-row {
+    gap: 0;
+    padding: 0;
+  }
+
+  .page--phone .phone-list--destinations > li.phone-list-row > button {
+    width: 100%;
+    min-height: 3.15rem;
+    justify-content: flex-start;
+    gap: 0.55rem;
+    padding: 0.65rem 0.25rem;
+    border: 0;
+    border-radius: 0;
+    background: transparent;
+    box-shadow: none;
+    color: var(--ink);
+    font-size: 0.95rem;
+  }
+
+  .page--phone .phone-list--destinations > li.phone-list-row > button:hover:not(:disabled),
+  .page--phone .phone-list--destinations > li.phone-list-row > button:active:not(:disabled) {
+    transform: none;
+    background: var(--paper-sunk);
+    box-shadow: none;
+  }
+
+  .page--phone .accusation-note {
+    margin-bottom: 0.85rem;
+    padding: 0.1rem 0 0.1rem 0.65rem;
+    border: 0;
+    border-left: 3px solid var(--burgundy);
+    border-radius: 0;
+    background: transparent;
+  }
+
+  .page--phone .phone-locked-recap {
+    padding: 0;
+    border: 0;
+    background: transparent;
+  }
+
+  .page--phone .phone-reveal-banner {
+    margin: 0 -1rem 0.35rem;
+    padding: 0.5rem 1rem;
+    border: 0;
+    border-radius: 0;
+  }
+
+  .page--phone .join-hero {
+    margin: 0 -1rem 0.85rem;
+    border-right: 0;
+    border-left: 0;
+    border-radius: 0;
+  }
+
+  .page--phone .phone-lobby {
+    gap: 0;
+    margin: 0 -1rem;
+  }
+
+  .page--phone .phone-lobby-hero {
+    margin: 0;
+    aspect-ratio: 16 / 10;
+    border-right: 0;
+    border-left: 0;
+    border-radius: 0;
+  }
+
+  .page--phone .phone-lobby-card {
+    gap: 0.45rem;
+    margin: 0;
+    padding: 1rem 1rem 0;
+    border: 0;
+    border-radius: 0;
+    background: transparent;
+  }
+}
