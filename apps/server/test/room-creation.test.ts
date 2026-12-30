@@ -1,4 +1,7 @@
 import { expect, test } from "bun:test";
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { getTheme, themes } from "@enquete/content";
 import { generateInvestigation, NoValidInvestigationError } from "@enquete/engine";
 import {
@@ -353,4 +356,45 @@ test("parseRawMessage refuse le JSON invalide et l'application Elysia expose /he
   const response = await app.handle(new Request("http://localhost/health"));
   expect(response.status).toBe(200);
   expect(await response.json()).toEqual({ status: "ok" });
+});
+
+test("l'application sert apps/web/dist, le fallback SPA, et signale une dist absente", async () => {
+  const distDir = mkdtempSync(join(tmpdir(), "mendarium-web-"));
+  try {
+    mkdirSync(join(distDir, "assets"));
+    writeFileSync(join(distDir, "index.html"), "<!doctype html><title>Mendarium test</title>");
+    writeFileSync(join(distDir, "assets", "app.js"), "console.log('ok');");
+
+    const app = createApp({ webDistDir: distDir });
+
+    const healthResponse = await app.handle(new Request("http://localhost/health"));
+    expect(healthResponse.status).toBe(200);
+    expect(await healthResponse.json()).toEqual({ status: "ok" });
+
+    for (const path of ["/", "/host", "/host?code=ABCDE", "/play"]) {
+      const page = await app.handle(new Request(`http://localhost${path}`));
+      expect(page.status).toBe(200);
+      expect(page.headers.get("content-type")).toContain("text/html");
+      expect(await page.text()).toContain("Mendarium test");
+    }
+
+    const asset = await app.handle(new Request("http://localhost/assets/app.js"));
+    expect(asset.status).toBe(200);
+    expect(asset.headers.get("content-type")).toContain("javascript");
+    expect(await asset.text()).toBe("console.log('ok');");
+
+    const missingAsset = await app.handle(new Request("http://localhost/assets/absent.js"));
+    expect(missingAsset.status).toBe(404);
+
+    const traversal = await app.handle(new Request("http://localhost/..%2f..%2f..%2fpackage.json"));
+    expect(traversal.status).toBe(404);
+    expect(await traversal.text()).not.toContain('"name": "enquete"');
+
+    const missingDist = createApp({ webDistDir: join(distDir, "absent") });
+    const unavailable = await missingDist.handle(new Request("http://localhost/host"));
+    expect(unavailable.status).toBe(503);
+    expect(await unavailable.text()).toContain("bun run build");
+  } finally {
+    rmSync(distDir, { recursive: true, force: true });
+  }
 });

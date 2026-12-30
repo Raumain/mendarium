@@ -84,6 +84,7 @@ interface WsConnectionOptions {
   readonly onMessage: (message: ServerMessage) => void;
   readonly onOpen?: (() => void) | undefined;
   readonly onConnectionError?: (() => void) | undefined;
+  readonly onClose?: (() => void) | undefined;
   readonly url?: string | undefined;
 }
 
@@ -95,6 +96,7 @@ export interface WsConnection {
 export function connectWs(options: WsConnectionOptions): WsConnection {
   const socket = new WebSocket(options.url ?? wsUrl(window.location));
   let closed = false;
+  let failureNotified = false;
 
   socket.addEventListener("open", () => {
     if (!closed) {
@@ -111,9 +113,18 @@ export function connectWs(options: WsConnectionOptions): WsConnection {
     }
   });
   socket.addEventListener("error", () => {
-    if (!closed) {
-      options.onConnectionError?.();
+    if (closed || failureNotified) {
+      return;
     }
+    failureNotified = true;
+    options.onConnectionError?.();
+  });
+  socket.addEventListener("close", () => {
+    if (closed || failureNotified) {
+      return;
+    }
+    failureNotified = true;
+    options.onClose?.();
   });
 
   return {

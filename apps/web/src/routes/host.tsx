@@ -2,7 +2,13 @@ import type { PublicState, ThemeSummary } from "@enquete/protocol";
 import { useNavigate } from "@tanstack/react-router";
 import { type FormEvent, useEffect, useRef, useState } from "react";
 import { buildCreateRoomMessage, errorText } from "../new-game";
-import { loadHostSession, resolveHostEntry, type Storage, saveHostSession } from "../session";
+import {
+  clearHostSession,
+  loadHostSession,
+  resolveHostEntry,
+  type Storage,
+  saveHostSession,
+} from "../session";
 import { connectWs, type WsConnection } from "../ws/client";
 
 export interface HostPageProps {
@@ -71,6 +77,12 @@ function NewGameScreen({ themeId, seed, resume }: NewGameScreenProps) {
         if (active) {
           setCreating(false);
           setError("Connexion au serveur impossible.");
+        }
+      },
+      onClose: () => {
+        if (active) {
+          setCreating(false);
+          setError("Connexion au serveur perdue.");
         }
       },
     });
@@ -180,12 +192,20 @@ function RoomScreen({ roomCode }: { readonly roomCode: string }) {
           setState(message.state);
           setError(null);
         } else if (message.type === "error") {
+          if (message.code === "ROOM_NOT_FOUND" || message.code === "INVALID_HOST_TOKEN") {
+            clearHostSession(browserStorage());
+          }
           setError(errorText(message.code, message.message));
         }
       },
       onConnectionError: () => {
         if (active) {
           setError("Connexion au serveur impossible.");
+        }
+      },
+      onClose: () => {
+        if (active) {
+          setError("Connexion au serveur perdue.");
         }
       },
     });
