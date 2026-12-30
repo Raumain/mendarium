@@ -1,24 +1,11 @@
-import type { ClientMessage, ErrorCode, ServerMessage } from "@enquete/protocol";
+import {
+  type ClientMessage,
+  ERROR_MESSAGES,
+  type ErrorCode,
+  type ServerMessage,
+} from "@enquete/protocol";
 
-const ERROR_CODES = new Set<string>([
-  "PHASE_CLOSED",
-  "UNKNOWN_THEME",
-  "NO_VALID_INVESTIGATION",
-  "ROOM_NOT_FOUND",
-  "INVALID_HOST_TOKEN",
-  "INVALID_PLAYER_TOKEN",
-  "ROOM_CODE_EXHAUSTED",
-  "INVALID_MESSAGE",
-  "ROOM_FULL",
-  "NOT_HOST",
-  "NOT_ENOUGH_PLAYERS",
-  "NOT_PLAYER",
-  "NO_TURNS_REMAINING",
-  "OUT_OF_CREDITS",
-  "ROLE_CARD_NOT_HELD",
-  "EVIDENCE_UNVERIFIABLE",
-  "NOT_ADJACENT",
-]);
+const ERROR_CODES: ReadonlySet<string> = new Set(Object.keys(ERROR_MESSAGES));
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
@@ -82,7 +69,7 @@ function isServerMessage(value: unknown): value is ServerMessage {
   }
 }
 
-function parseServerMessage(raw: unknown): ServerMessage | null {
+export function parseServerMessage(raw: unknown): ServerMessage | null {
   if (typeof raw !== "string") {
     return null;
   }

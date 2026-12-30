@@ -12,7 +12,7 @@ import {
   type RoundErrorCode,
   type RoundState,
   type RoundTurn,
-  resolveRoundTurn,
+  type resolveRoundTurn,
   submitRoundTurn,
 } from "../src/machine/round-resolution";
 import { initialTurnBudget } from "../src/machine/turn-budget";
@@ -74,10 +74,7 @@ function makeInvestigation() {
   return structuredClone(generateInvestigation(SEED, getTheme("mendarium-manoir")));
 }
 
-function requireEvidence(
-  investigation: Investigation,
-  testCase: FamilyCase,
-): Evidence {
+function requireEvidence(investigation: Investigation, testCase: FamilyCase): Evidence {
   const evidence = testCase.select(investigation);
   if (evidence === undefined) {
     throw new Error(`une preuve ${testCase.family} doit exister`);
