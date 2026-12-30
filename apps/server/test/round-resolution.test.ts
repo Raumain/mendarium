@@ -1,13 +1,15 @@
 import { expect, test } from "bun:test";
 import { getTheme } from "@enquete/content";
 import { generateInvestigation } from "@enquete/engine";
-import type { PrivateReading, ServerMessage, Viewer } from "@enquete/protocol";
+import type { PrivateReading, ServerMessage, SubmitMessage, Viewer } from "@enquete/protocol";
 import {
   type AccusationLock,
   type RoundState,
   type RoundTurn,
   resolveRoundTurn,
+  submitRoundTurn,
 } from "../src/machine/round-resolution";
+import { submissionKey } from "../src/machine/state-machine";
 import { initialTurnBudget } from "../src/machine/turn-budget";
 import { filterOutboundMessages } from "../src/privacy/filter";
 
@@ -29,6 +31,7 @@ function makeState(overrides: Partial<RoundState> = {}): RoundState {
     frise: [],
     readings: [],
     accusations: [],
+    processedActionIds: [],
   };
   return { ...base, ...overrides };
 }
@@ -299,4 +302,203 @@ test("resolveRoundTurn ne mute jamais l'état d'entrée", () => {
     actorId: "alice",
     text: "Indice privé d'Alice.",
   });
+});
+
+const SUBMIT_ACTION_1: SubmitMessage = { type: "submit", actionId: "action-1" };
+
+test("submitRoundTurn engage l'action une seule fois et enregistre l'actionId scopé", () => {
+  const state = makeState();
+  const snapshot = structuredClone(state);
+
+  const result = submitRoundTurn(state, SUBMIT_ACTION_1, ACTION_TURN);
+
+  expect(result.ok).toBe(true);
+  if (!result.ok) {
+    throw new Error("la première soumission doit être acceptée");
+  }
+  const next = result.state;
+  expect(next.budget.creditsRemaining.Fouille).toBe(state.budget.creditsRemaining.Fouille - 1);
+  expect(next.budget.turnsRemaining).toBe(state.budget.turnsRemaining - 1);
+  expect(next.journal).toHaveLength(1);
+  expect(next.frise).toHaveLength(1);
+  expect(next.readings).toEqual([
+    { id: "reading-1", actorId: "alice", text: "Indice privé d'Alice." },
+  ]);
+  expect(next.processedActionIds).toEqual([submissionKey("alice", "action-1")]);
+  expect(state).toEqual(snapshot);
+});
+
+test("le rejeu de la même soumission ne produit aucun double effet", () => {
+  const state = makeState();
+  const first = submitRoundTurn(state, SUBMIT_ACTION_1, ACTION_TURN);
+  if (!first.ok) {
+    throw new Error("la première soumission doit être acceptée");
+  }
+  const afterFirst = first.state;
+  const snapshot = structuredClone(afterFirst);
+
+  const replay = submitRoundTurn(afterFirst, SUBMIT_ACTION_1, ACTION_TURN);
+
+  expect(replay.ok).toBe(true);
+  if (!replay.ok) {
+    throw new Error("le rejeu d'une soumission traitée doit être idempotent");
+  }
+  expect(replay.state).toBe(afterFirst);
+  expect(replay.state.budget.creditsRemaining).toEqual(afterFirst.budget.creditsRemaining);
+  expect(replay.state.budget.turnsRemaining).toBe(afterFirst.budget.turnsRemaining);
+  expect(replay.state.journal).toEqual(afterFirst.journal);
+  expect(replay.state.journal).toHaveLength(1);
+  expect(replay.state.frise).toEqual(afterFirst.frise);
+  expect(replay.state.frise).toHaveLength(1);
+  expect(replay.state.readings).toEqual(afterFirst.readings);
+  expect(replay.state.readings).toHaveLength(1);
+  expect(replay.state.processedActionIds).toEqual([submissionKey("alice", "action-1")]);
+  expect(afterFirst).toEqual(snapshot);
+});
+
+test("un refus métier ne consomme rien ni n'enregistre l'actionId, puis la même actionId est acceptée après correction", () => {
+  const refusedState = makeState({
+    cardHolders: { ...CARD_HOLDERS, Fouille: "bob" },
+  });
+  const snapshot = structuredClone(refusedState);
+
+  const refused = submitRoundTurn(refusedState, SUBMIT_ACTION_1, ACTION_TURN);
+
+  expect(refused.ok).toBe(false);
+  if (refused.ok) {
+    throw new Error("un joueur sans la carte doit être refusé");
+  }
+  expect(refused.code).toBe("ROLE_CARD_NOT_HELD");
+  expect(refused.state).toEqual(snapshot);
+  expect(refused.state.budget).toEqual(refusedState.budget);
+  expect(refused.state.journal).toEqual([]);
+  expect(refused.state.frise).toEqual([]);
+  expect(refused.state.readings).toEqual([]);
+  expect(refused.state.processedActionIds).toEqual([]);
+
+  const corrected = makeState({ cardHolders: { ...CARD_HOLDERS, Fouille: "alice" } });
+  const accepted = submitRoundTurn(corrected, SUBMIT_ACTION_1, ACTION_TURN);
+
+  expect(accepted.ok).toBe(true);
+  if (!accepted.ok) {
+    throw new Error("la même actionId doit être acceptée une fois la carte détenue");
+  }
+  expect(accepted.state.budget.creditsRemaining.Fouille).toBe(
+    corrected.budget.creditsRemaining.Fouille - 1,
+  );
+  expect(accepted.state.budget.turnsRemaining).toBe(corrected.budget.turnsRemaining - 1);
+  expect(accepted.state.journal).toHaveLength(1);
+  expect(accepted.state.frise).toHaveLength(1);
+  expect(accepted.state.readings).toHaveLength(1);
+  expect(accepted.state.processedActionIds).toEqual([submissionKey("alice", "action-1")]);
+});
+
+test("deux acteurs différents avec le même actionId exercent chacun leur action", () => {
+  const state = makeState({
+    cardHolders: { ...CARD_HOLDERS, Fouille: "alice", Interrogatoire: "bob" },
+  });
+  const bobTurn: RoundTurn = {
+    kind: "action",
+    actorId: "bob",
+    family: "Interrogatoire",
+    publicText: "Bob interroge le majordome.",
+    privateText: "Indice privé de Bob.",
+  };
+
+  const aliceResult = submitRoundTurn(state, SUBMIT_ACTION_1, ACTION_TURN);
+  if (!aliceResult.ok) {
+    throw new Error("l'action d'Alice doit être acceptée");
+  }
+  const bobResult = submitRoundTurn(aliceResult.state, SUBMIT_ACTION_1, bobTurn);
+
+  expect(bobResult.ok).toBe(true);
+  if (!bobResult.ok) {
+    throw new Error("l'action de Bob doit être acceptée");
+  }
+  const next = bobResult.state;
+  expect(next.journal).toHaveLength(2);
+  expect(next.frise).toHaveLength(2);
+  expect(next.readings).toHaveLength(2);
+  expect(next.budget.turnsRemaining).toBe(state.budget.turnsRemaining - 2);
+  expect(next.budget.creditsRemaining.Fouille).toBe(state.budget.creditsRemaining.Fouille - 1);
+  expect(next.budget.creditsRemaining.Interrogatoire).toBe(
+    state.budget.creditsRemaining.Interrogatoire - 1,
+  );
+  expect(next.processedActionIds).toEqual([
+    submissionKey("alice", "action-1"),
+    submissionKey("bob", "action-1"),
+  ]);
+});
+
+test("une soumission en phase reveal renvoie PHASE_CLOSED sans mutation même avec un actionId déjà traité", () => {
+  const revealed = makeState({
+    phase: "reveal",
+    budget: lastRoundBudget(0),
+    processedActionIds: [submissionKey("alice", "action-1")],
+  });
+  const snapshot = structuredClone(revealed);
+
+  const result = submitRoundTurn(revealed, SUBMIT_ACTION_1, ACTION_TURN);
+
+  expect(result.ok).toBe(false);
+  if (result.ok) {
+    throw new Error("la phase reveal doit être close");
+  }
+  expect(result.code).toBe("PHASE_CLOSED");
+  expect(result.message).toEqual({ type: "error", code: "PHASE_CLOSED" });
+  expect(result.state).toBe(revealed);
+  expect(result.state).toEqual(snapshot);
+  expect(revealed).toEqual(snapshot);
+});
+
+test("en 20e manche, la révélation forcée n'est déclenchée qu'une fois et le rejeu renvoie PHASE_CLOSED", () => {
+  const locks: Readonly<Record<string, AccusationLock>> = {
+    alice: { suspectId: "suspect-1", mobileId: "mobile-1" },
+  };
+  const state = makeState({ budget: lastRoundBudget(1), locks });
+
+  const first = submitRoundTurn(state, SUBMIT_ACTION_1, ACTION_TURN);
+
+  expect(first.ok).toBe(true);
+  if (!first.ok) {
+    throw new Error("l'action de la 20e manche doit être acceptée");
+  }
+  const revealed = first.state;
+  expect(revealed.phase).toBe("reveal");
+  expect(revealed.journal).toHaveLength(1);
+  expect(revealed.frise).toHaveLength(1);
+  expect(revealed.readings).toHaveLength(1);
+  expect(revealed.accusations).toEqual([
+    {
+      playerId: "alice",
+      status: "locked",
+      suspectId: "suspect-1",
+      mobileId: "mobile-1",
+    },
+    { playerId: "bob", status: "abstention" },
+  ]);
+  expect(revealed.processedActionIds).toEqual([submissionKey("alice", "action-1")]);
+  const snapshot = structuredClone(revealed);
+
+  const replay = submitRoundTurn(revealed, SUBMIT_ACTION_1, ACTION_TURN);
+
+  expect(replay.ok).toBe(false);
+  if (replay.ok) {
+    throw new Error("le rejeu après révélation doit être refusé");
+  }
+  expect(replay.code).toBe("PHASE_CLOSED");
+  expect(replay.message).toEqual({ type: "error", code: "PHASE_CLOSED" });
+  expect(replay.state).toBe(revealed);
+  expect(replay.state).toEqual(snapshot);
+
+  const freshId: SubmitMessage = { type: "submit", actionId: "action-2" };
+  const late = submitRoundTurn(revealed, freshId, ACTION_TURN);
+  expect(late.ok).toBe(false);
+  if (late.ok) {
+    throw new Error("une nouvelle soumission après révélation doit être refusée");
+  }
+  expect(late.code).toBe("PHASE_CLOSED");
+  expect(late.state).toBe(revealed);
+  expect(revealed.journal).toHaveLength(1);
+  expect(revealed.accusations).toEqual(snapshot.accusations);
 });
