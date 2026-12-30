@@ -517,6 +517,7 @@ function validateEdges(
 function validateSecrets(
   value: unknown,
   characterNames: readonly string[],
+  locationNames: readonly string[],
   issues: string[],
 ): void {
   if (!Array.isArray(value) || value.length === 0) {
@@ -547,6 +548,16 @@ function validateSecrets(
         issues.push(
           `${path}.revealTemplate contient un nom de personnage en dur : ${literalCharacters.join(", ")}`,
         );
+      }
+      const literalLocations = findLiteralNames(rawSecret.revealTemplate, locationNames);
+      if (literalLocations.length > 0) {
+        issues.push(
+          `${path}.revealTemplate contient un nom de lieu en dur : ${literalLocations.join(", ")}`,
+        );
+      }
+      const markers = extractTemplateMarkers(rawSecret.revealTemplate).markers;
+      if (!markers.includes("suspect")) {
+        issues.push(`${path}.revealTemplate doit contenir le marqueur {suspect}`);
       }
     }
   });
@@ -695,6 +706,7 @@ function validateNarration(
 function validateEvidenceTemplates(
   value: unknown,
   characterNames: readonly string[],
+  locationNames: readonly string[],
   issues: string[],
 ): void {
   if (!Array.isArray(value) || value.length === 0) {
@@ -755,6 +767,10 @@ function validateEvidenceTemplates(
           `${path}.text contient un nom de personnage en dur : ${literalCharacters.join(", ")}`,
         );
       }
+      const literalLocations = findLiteralNames(rawTemplate.text, locationNames);
+      if (literalLocations.length > 0) {
+        issues.push(`${path}.text contient un nom de lieu en dur : ${literalLocations.join(", ")}`);
+      }
     }
     for (const field of ["unlocks", "requires"] as const) {
       const optionalValue = rawTemplate[field];
@@ -791,10 +807,10 @@ export function validateThemePack(input: unknown): ThemePack {
   const { characterIds, characterNames } = validateCharacters(input.characters, issues);
   const { locationIds, locationNames, poiIds } = validateLocations(input.locations, issues);
   validateEdges(input.edges, locationIds, input.startLocationId, issues);
-  validateSecrets(input.secrets, characterNames, issues);
+  validateSecrets(input.secrets, characterNames, locationNames, issues);
   validateMobiles(input.mobiles, issues);
   validateNarration(input.narration, characterIds, poiIds, characterNames, locationNames, issues);
-  validateEvidenceTemplates(input.evidenceTemplates, characterNames, issues);
+  validateEvidenceTemplates(input.evidenceTemplates, characterNames, locationNames, issues);
 
   if (issues.length > 0) {
     throw new ThemePackValidationError(issues);

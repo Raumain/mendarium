@@ -68,6 +68,55 @@ function extractMarkers(text: string): string[] {
   return [...text.matchAll(/\{([^{}]*)\}/g)].map((match) => match[1] ?? "");
 }
 
+function renderTemplate(
+  template: string,
+  values: { suspect: string; lieu: string; creneau: string; objet: string },
+): string {
+  return template
+    .split("{suspect}")
+    .join(values.suspect)
+    .split("{lieu}")
+    .join(values.lieu)
+    .split("{creneau}")
+    .join(values.creneau)
+    .split("{objet}")
+    .join(values.objet);
+}
+
+function findForbiddenLocationPrepositions(
+  text: string,
+  locationNames: readonly string[],
+): string[] {
+  const normalized = normalizeText(text);
+  const locationAlternation = locationNames
+    .map((name) => escapeForRegExp(normalizeText(name)))
+    .join("|");
+  const pattern = new RegExp(
+    `(?<![\\p{L}\\p{N}])(?:pres de|a|au|dans|vers|de)\\s+(?:(?:le|la|les|l')\\s*)?(?:${locationAlternation})(?![\\p{L}\\p{N}])`,
+    "gu",
+  );
+  return [...normalized.matchAll(pattern)].map((match) => match[0]);
+}
+
+function findAvoirVuSecretLabels(text: string, secretLabels: readonly string[]): string[] {
+  const normalized = normalizeText(text);
+  const found: string[] = [];
+  for (const label of secretLabels) {
+    const normalizedLabel = normalizeText(label);
+    if (normalizedLabel.length === 0) {
+      continue;
+    }
+    const pattern = new RegExp(
+      `(?<![\\p{L}\\p{N}])avoir\\s+vu\\s+${escapeForRegExp(normalizedLabel)}(?![\\p{L}\\p{N}])`,
+      "u",
+    );
+    if (pattern.test(normalized)) {
+      found.push(label);
+    }
+  }
+  return found;
+}
+
 function collectStrings(value: unknown, output: string[]): void {
   if (typeof value === "string") {
     output.push(value);
@@ -381,17 +430,41 @@ describe("validateThemePack — pack valide et mutations invalides", () => {
   test("rejette un nom de personnage en dur dans un evidenceTemplate", () => {
     const error = expectRejection((pack) => {
       const template = first(pack.evidenceTemplates);
-      template.text = "Fabien était bien à {lieu} au créneau {creneau}.";
+      template.text = "Fabien était bien sur place — lieu : {lieu}, créneau {creneau}.";
     });
     expect(error.issues.some((issue) => issue.includes("personnage en dur"))).toBe(true);
+  });
+
+  test("rejette un nom de lieu en dur dans un evidenceTemplate", () => {
+    const error = expectRejection((pack) => {
+      const template = first(pack.evidenceTemplates);
+      template.text = "{suspect} était bien sur place — lieu : Salon, créneau {creneau}.";
+    });
+    expect(error.issues.some((issue) => issue.includes("lieu en dur"))).toBe(true);
   });
 
   test("rejette un nom de personnage en dur dans un revealTemplate", () => {
     const error = expectRejection((pack) => {
       const secret = first(pack.secrets);
-      secret.revealTemplate = "Fabien avoue avoir échangé des lettres en cachette.";
+      secret.revealTemplate = "{suspect} avoue avoir échangé des lettres avec Fabien en cachette.";
     });
     expect(error.issues.some((issue) => issue.includes("personnage en dur"))).toBe(true);
+  });
+
+  test("rejette un nom de lieu en dur dans un revealTemplate", () => {
+    const error = expectRejection((pack) => {
+      const secret = first(pack.secrets);
+      secret.revealTemplate = "{suspect} avoue avoir déplacé un bibelot — Salon.";
+    });
+    expect(error.issues.some((issue) => issue.includes("lieu en dur"))).toBe(true);
+  });
+
+  test("rejette un revealTemplate sans {suspect}", () => {
+    const error = expectRejection((pack) => {
+      const secret = first(pack.secrets);
+      secret.revealTemplate = "La vérité éclate au grand jour.";
+    });
+    expect(error.issues.some((issue) => issue.includes("{suspect}"))).toBe(true);
   });
 
   test("rejette un slot inconnu", () => {
@@ -488,5 +561,64 @@ describe("lexique exclu et accès aux thèmes", () => {
     const investigation = generateInvestigation("mendarium", pack);
     expect(validateInvestigation(investigation).valid).toBe(true);
     expect(investigation.themeId).toBe("mendarium-manoir");
+  });
+});
+
+describe("non-régression du texte rendu", () => {
+  test("chaque revealTemplate contient {suspect}", () => {
+    const pack = getTheme("mendarium-manoir");
+    for (const secret of pack.secrets) {
+      expect(extractMarkers(secret.revealTemplate)).toContain("suspect");
+    }
+  });
+
+  test("les textes de preuves n'ont pas de préposition ambiguë ni « avoir vu » absurde", () => {
+    const pack = getTheme("mendarium-manoir");
+    const locationNames = pack.locations.map((location) => location.name);
+    const secretLabels = pack.secrets.map((secret) => secret.label);
+    const investigation = generateInvestigation("mendarium", pack);
+    for (const evidence of investigation.evidence) {
+      expect(findForbiddenLocationPrepositions(evidence.text, locationNames)).toEqual([]);
+      expect(findAvoirVuSecretLabels(evidence.text, secretLabels)).toEqual([]);
+      expect(normalizeText(evidence.text)).not.toContain("avoir vu");
+    }
+  });
+
+  test("les gabarits de narration rendus ne produisent pas ces enchaînements", () => {
+    const pack = getTheme("mendarium-manoir");
+    const locationNames = pack.locations.map((location) => location.name);
+    const secretLabels = pack.secrets.map((secret) => secret.label);
+    const sampleSuspect = first(pack.characters).name;
+    const sampleObjet = first(pack.secrets).label;
+    for (const character of pack.characters) {
+      const narration = pack.narration.suspects[character.id];
+      if (narration === undefined) {
+        throw new Error("narration de suspect introuvable");
+      }
+      for (const family of QUESTION_FAMILIES) {
+        const template = narration.answerTemplates[family] ?? "";
+        for (const lieu of locationNames) {
+          const rendered = renderTemplate(template, {
+            suspect: sampleSuspect,
+            lieu,
+            creneau: "2",
+            objet: sampleObjet,
+          });
+          expect(findForbiddenLocationPrepositions(rendered, locationNames)).toEqual([]);
+          expect(findAvoirVuSecretLabels(rendered, secretLabels)).toEqual([]);
+        }
+      }
+    }
+  });
+
+  test("les 5 evidenceTemplates n'ont pas de préposition ambiguë devant {lieu}", () => {
+    const pack = getTheme("mendarium-manoir");
+    expect(pack.evidenceTemplates.length).toBe(5);
+    for (const template of pack.evidenceTemplates) {
+      const normalized = normalizeText(template.text);
+      const hasPrepositionBeforeLieu =
+        /(?<![\p{L}\p{N}])(?:pres de|a|au|dans|vers|de)\s+\{lieu\}/u.test(normalized);
+      expect(hasPrepositionBeforeLieu).toBe(false);
+    }
   });
 });
