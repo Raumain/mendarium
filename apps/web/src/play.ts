@@ -3,6 +3,7 @@ import type {
   JoinRoomMessage,
   PrivateReading,
   PublicState,
+  PublicTurns,
   ResumePlayerMessage,
 } from "@enquete/protocol";
 import { normalizeRoomCode, type PlayerSession } from "./session";
@@ -34,10 +35,7 @@ export function canSubmitJoinCode(code: string, connected: boolean, joining: boo
 }
 
 export interface PhoneResourcesView {
-  readonly turns: {
-    readonly total: number;
-    readonly remaining: number;
-  };
+  readonly turns: PublicTurns;
   readonly credits: readonly {
     readonly family: ActionFamily;
     readonly creditsRemaining: number;

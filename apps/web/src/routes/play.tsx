@@ -126,7 +126,7 @@ export function PlayPage() {
     <main className="page">
       <section className="card">
         <h1>Mendarium</h1>
-        {state !== null && resources !== null ? (
+        {state !== null ? (
           <>
             <p className="room-code">{state.roomCode}</p>
             <dl className="details">
