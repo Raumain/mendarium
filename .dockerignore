@@ -1,0 +1,7 @@
+node_modules
+.git
+dist
+aidd_docs
+*_docs
+tools
+.orchestrator
