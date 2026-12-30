@@ -5,6 +5,7 @@ import type {
   PrivateReading,
   PublicState,
   PublicTurns,
+  PublishReadingMessage,
   ResumePlayerMessage,
   SubmitMessage,
   TakeRoleCardMessage,
@@ -161,4 +162,12 @@ export function buildTakeRoleCardMessage(family: ActionFamily): TakeRoleCardMess
 
 export function buildDropRoleCardMessage(family: ActionFamily): DropRoleCardMessage {
   return { type: "drop_role_card", family };
+}
+
+export function buildPublishReadingMessage(readingId: string): PublishReadingMessage {
+  return { type: "publish_reading", readingId };
+}
+
+export function isReadingPublished(state: PublicState, readingId: string): boolean {
+  return state.journal.some((fact) => fact.readingId === readingId);
 }

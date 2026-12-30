@@ -9,10 +9,12 @@ import {
   buildMoveMessage,
   buildPhoneResourcesView,
   buildPhoneRoleCardViews,
+  buildPublishReadingMessage,
   buildResumePlayerMessage,
   buildTakeRoleCardMessage,
   canSubmitJoinCode,
   currentPlayerLocation,
+  isReadingPublished,
 } from "../src/play";
 import {
   clearPlayerSession,
@@ -356,6 +358,25 @@ test("les constructeurs de messages prennent et déposent une carte de rôle", (
     type: "drop_role_card",
     family: "Archives",
   });
+});
+
+test("verser une lecture construit publish_reading et se lit dans le journal public", () => {
+  expect(buildPublishReadingMessage("reading-1")).toEqual({
+    type: "publish_reading",
+    readingId: "reading-1",
+  });
+
+  const unpublished = makeInvestigationState();
+  expect(isReadingPublished(unpublished, "reading-1")).toBe(false);
+
+  const published = makeInvestigationState({
+    journal: [
+      { id: "fact-1", round: 1, text: "Lecture versée.", readingId: "reading-1" },
+      { id: "fact-2", round: 2, text: "Fait public sans lecture." },
+    ],
+  });
+  expect(isReadingPublished(published, "reading-1")).toBe(true);
+  expect(isReadingPublished(published, "reading-2")).toBe(false);
 });
 
 test("addPrivateReading déduplique par id lors du rejeu de reconnexion", () => {

@@ -22,7 +22,8 @@ export type ErrorCode =
   | "TARGET_NOT_HERE"
   | "TARGET_LOCKED"
   | "WRONG_ACTION_FAMILY"
-  | "SUSPECT_PATIENCE_EXHAUSTED";
+  | "SUSPECT_PATIENCE_EXHAUSTED"
+  | "READING_NOT_FOUND";
 
 export const ERROR_MESSAGES: Readonly<Record<ErrorCode, string>> = {
   PHASE_CLOSED: "Cette phase n'accepte pas cette action.",
@@ -48,6 +49,7 @@ export const ERROR_MESSAGES: Readonly<Record<ErrorCode, string>> = {
   WRONG_ACTION_FAMILY:
     "Cette action ne correspond pas à la famille de rôle requise pour cette cible.",
   SUSPECT_PATIENCE_EXHAUSTED: "Ce suspect n'accepte plus de questions.",
+  READING_NOT_FOUND: "Cette lecture privée n'est pas dans votre dossier.",
 };
 
 export interface ThemeSummary {
@@ -125,6 +127,8 @@ export interface PublicFact {
   readonly round: number;
   readonly text: string;
   readonly kind?: PublicFactKind;
+  /** Renseigné quand le fait provient d'une lecture privée versée au dossier public. */
+  readonly readingId?: string;
 }
 
 export interface NotebookAnnotation {
@@ -329,6 +333,11 @@ export interface DropRoleCardMessage {
   readonly family: ActionFamily;
 }
 
+export interface PublishReadingMessage {
+  readonly type: "publish_reading";
+  readonly readingId: string;
+}
+
 export type ClientMessage =
   | SubmitMessage
   | ListThemesMessage
@@ -338,4 +347,5 @@ export type ClientMessage =
   | ResumePlayerMessage
   | StartGameMessage
   | TakeRoleCardMessage
-  | DropRoleCardMessage;
+  | DropRoleCardMessage
+  | PublishReadingMessage;
