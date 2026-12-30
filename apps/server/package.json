@@ -3,5 +3,10 @@
   "private": true,
   "type": "module",
   "main": "src/index.ts",
-  "version": "0.0.0"
+  "version": "0.0.0",
+  "dependencies": {
+    "@enquete/content": "workspace:*",
+    "@enquete/engine": "workspace:*",
+    "@enquete/protocol": "workspace:*"
+  }
 }
