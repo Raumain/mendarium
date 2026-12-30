@@ -519,6 +519,78 @@ describe("validateThemePack — pack valide et mutations invalides", () => {
     expect(error.issues.some((issue) => issue.includes("lieu en dur"))).toBe(true);
   });
 
+  test("rejette un nom de personnage en dur dans le briefing", () => {
+    const error = expectRejection((pack) => {
+      pack.narration.briefing = "Amélie mène l'enquête ce soir au manoir.";
+    });
+    expect(error.issues.some((issue) => issue.includes("personnage en dur"))).toBe(true);
+  });
+
+  test("rejette un nom de lieu en dur dans l'intro", () => {
+    const error = expectRejection((pack) => {
+      pack.narration.intro = "Installez-vous au Salon avant de commencer.";
+    });
+    expect(error.issues.some((issue) => issue.includes("lieu en dur"))).toBe(true);
+  });
+
+  test("rejette un nom de personnage en dur dans l'outro de succès", () => {
+    const error = expectRejection((pack) => {
+      pack.narration.outro_succes = "Bravo ! Fabien avait tout avoué.";
+    });
+    expect(error.issues.some((issue) => issue.includes("personnage en dur"))).toBe(true);
+  });
+
+  test("rejette un nom de lieu en dur dans l'outro d'échec", () => {
+    const error = expectRejection((pack) => {
+      pack.narration.outro_echec = "Le mystère reste entier dans la Cuisine.";
+    });
+    expect(error.issues.some((issue) => issue.includes("lieu en dur"))).toBe(true);
+  });
+
+  test("rejette un nom de personnage en dur dans la description d'un lieu", () => {
+    const error = expectRejection((pack) => {
+      const location = first(pack.locations);
+      location.description = "Amélie a laissé son écharpe près de la cheminée.";
+    });
+    expect(error.issues.some((issue) => issue.includes("personnage en dur"))).toBe(true);
+  });
+
+  test("rejette un nom de lieu en dur dans un foundText", () => {
+    const error = expectRejection((pack) => {
+      const poiId = first(first(pack.locations).pois).id;
+      const narration = pack.narration.pois[poiId];
+      if (narration === undefined) {
+        throw new Error("narration de POI introuvable");
+      }
+      narration.foundText = "Un billet indique un rendez-vous à la Bibliothèque.";
+    });
+    expect(error.issues.some((issue) => issue.includes("lieu en dur"))).toBe(true);
+  });
+
+  test("rejette un nom de personnage en dur dans un libellé de secret", () => {
+    const error = expectRejection((pack) => {
+      const secret = first(pack.secrets);
+      secret.label = "une lettre échangée avec Fabien";
+    });
+    expect(error.issues.some((issue) => issue.includes("personnage en dur"))).toBe(true);
+  });
+
+  test("rejette un nom de lieu en dur dans un libellé de mobile", () => {
+    const error = expectRejection((pack) => {
+      const mobile = first(pack.mobiles);
+      mobile.label = "Hériter du manoir après la soirée au Jardin";
+    });
+    expect(error.issues.some((issue) => issue.includes("lieu en dur"))).toBe(true);
+  });
+
+  test("rejette un nom de personnage en dur dans une méthode de mobile", () => {
+    const error = expectRejection((pack) => {
+      const mobile = first(pack.mobiles);
+      mobile.method = "un cadeau offert par Élise";
+    });
+    expect(error.issues.some((issue) => issue.includes("personnage en dur"))).toBe(true);
+  });
+
   test("rejette un revealTemplate sans {suspect}", () => {
     const error = expectRejection((pack) => {
       const secret = first(pack.secrets);
