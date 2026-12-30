@@ -1,4 +1,10 @@
-import type { JoinRoomMessage, PrivateReading, ResumePlayerMessage } from "@enquete/protocol";
+import type {
+  ActionFamily,
+  JoinRoomMessage,
+  PrivateReading,
+  PublicState,
+  ResumePlayerMessage,
+} from "@enquete/protocol";
 import { normalizeRoomCode, type PlayerSession } from "./session";
 
 export function addPrivateReading(
@@ -25,4 +31,28 @@ export function buildResumePlayerMessage(session: PlayerSession): ResumePlayerMe
 
 export function canSubmitJoinCode(code: string, connected: boolean, joining: boolean): boolean {
   return connected && !joining && normalizeRoomCode(code) !== "";
+}
+
+export interface PhoneResourcesView {
+  readonly turns: {
+    readonly total: number;
+    readonly remaining: number;
+  };
+  readonly credits: readonly {
+    readonly family: ActionFamily;
+    readonly creditsRemaining: number;
+  }[];
+}
+
+export function buildPhoneResourcesView(state: PublicState): PhoneResourcesView {
+  return {
+    turns: {
+      total: state.turns.total,
+      remaining: state.turns.remaining,
+    },
+    credits: state.roleCards.map((card) => ({
+      family: card.family,
+      creditsRemaining: card.creditsRemaining,
+    })),
+  };
 }
