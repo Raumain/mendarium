@@ -1,3 +1,5 @@
+import type { ResumeHostMessage } from "@enquete/protocol";
+
 const HOST_TOKEN_KEY = "enquete.hostToken";
 const HOST_ROOM_CODE_KEY = "enquete.hostRoomCode";
 const PLAYER_TOKEN_KEY = "enquete.playerToken";
@@ -53,6 +55,14 @@ export function loadHostSession(storage: Storage): HostSession | null {
 export function clearHostSession(storage: Storage): void {
   storage.removeItem(HOST_ROOM_CODE_KEY);
   storage.removeItem(HOST_TOKEN_KEY);
+}
+
+export function buildResumeHostMessage(session: HostSession): ResumeHostMessage {
+  return {
+    type: "resume_host",
+    roomCode: normalizeRoomCode(session.roomCode),
+    hostToken: session.hostToken,
+  };
 }
 
 export function savePlayerSession(storage: Storage, session: PlayerSession): void {
