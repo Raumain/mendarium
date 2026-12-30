@@ -154,6 +154,19 @@ export type ConvocationUpdateResult =
       readonly message: string;
     };
 
+export type LockAccusationResult =
+  | { readonly ok: true; readonly room: Room }
+  | {
+      readonly ok: false;
+      readonly code:
+        | "ROOM_NOT_FOUND"
+        | "PHASE_CLOSED"
+        | "NOT_PLAYER"
+        | "UNKNOWN_TARGET"
+        | "ACCUSATION_ALREADY_LOCKED";
+      readonly message: string;
+    };
+
 function countConnected(players: readonly PlayerSeat[]): number {
   return players.filter((player) => player.connected).length;
 }
@@ -484,6 +497,51 @@ export class RoomManager {
     return this.updateConvocation(input, (room, playerIds) =>
       respondConvocation(room.convocation, input.playerId, input.response, playerIds),
     );
+  }
+
+  lockAccusation(input: {
+    readonly roomCode: string;
+    readonly playerId: string;
+    readonly suspectId: string;
+    readonly mobileId: string;
+  }): LockAccusationResult {
+    const room = this.getRoom(input.roomCode);
+    if (room === undefined) {
+      return { ok: false, code: "ROOM_NOT_FOUND", message: ROOM_NOT_FOUND_MESSAGE };
+    }
+    if (!room.players.some((player) => player.playerId === input.playerId)) {
+      return { ok: false, code: "NOT_PLAYER", message: ERROR_MESSAGES.NOT_PLAYER };
+    }
+    if (room.phase !== "investigation") {
+      return { ok: false, code: "PHASE_CLOSED", message: PHASE_CLOSED_MESSAGE };
+    }
+    const suspectExists = room.investigation.suspects.some(
+      (suspect) => suspect.id === input.suspectId,
+    );
+    const mobileExists = room.investigation.mobiles.some((mobile) => mobile.id === input.mobileId);
+    if (!suspectExists || !mobileExists) {
+      return { ok: false, code: "UNKNOWN_TARGET", message: ERROR_MESSAGES.UNKNOWN_TARGET };
+    }
+    const existing = room.locks[input.playerId];
+    if (existing !== undefined) {
+      if (existing.suspectId === input.suspectId && existing.mobileId === input.mobileId) {
+        return { ok: true, room };
+      }
+      return {
+        ok: false,
+        code: "ACCUSATION_ALREADY_LOCKED",
+        message: ERROR_MESSAGES.ACCUSATION_ALREADY_LOCKED,
+      };
+    }
+    const updated: Room = {
+      ...room,
+      locks: {
+        ...room.locks,
+        [input.playerId]: { suspectId: input.suspectId, mobileId: input.mobileId },
+      },
+    };
+    this.rooms.set(updated.roomCode, updated);
+    return { ok: true, room: updated };
   }
 
   publishReading(input: {

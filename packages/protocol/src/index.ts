@@ -24,7 +24,8 @@ export type ErrorCode =
   | "WRONG_ACTION_FAMILY"
   | "SUSPECT_PATIENCE_EXHAUSTED"
   | "READING_NOT_FOUND"
-  | "NO_CONVOCATION";
+  | "NO_CONVOCATION"
+  | "ACCUSATION_ALREADY_LOCKED";
 
 export const ERROR_MESSAGES: Readonly<Record<ErrorCode, string>> = {
   PHASE_CLOSED: "Cette phase n'accepte pas cette action.",
@@ -52,6 +53,7 @@ export const ERROR_MESSAGES: Readonly<Record<ErrorCode, string>> = {
   SUSPECT_PATIENCE_EXHAUSTED: "Ce suspect n'accepte plus de questions.",
   READING_NOT_FOUND: "Cette lecture privée n'est pas dans votre dossier.",
   NO_CONVOCATION: "Aucune convocation n'est en cours.",
+  ACCUSATION_ALREADY_LOCKED: "Votre accusation est déjà verrouillée.",
 };
 
 export interface ThemeSummary {
@@ -196,12 +198,26 @@ export interface RevealTimelineEntry {
   readonly locations: readonly string[];
 }
 
+export type RevealAccusation =
+  | {
+      readonly playerId: string;
+      readonly status: "locked";
+      readonly suspectId: string;
+      readonly mobileId: string;
+    }
+  | {
+      readonly playerId: string;
+      readonly status: "abstention";
+    };
+
 export interface RevealPayload {
   readonly culpritId: string;
   readonly mobileId: string;
   readonly method: string;
   readonly crimeLocationId: string;
   readonly timeline: readonly RevealTimelineEntry[];
+  readonly accusations: readonly RevealAccusation[];
+  readonly resolved: boolean;
 }
 
 export interface StateMessage {
@@ -251,6 +267,12 @@ export interface RoomCreatedMessage {
   readonly hostToken: string;
 }
 
+export interface AccusationLockedMessage {
+  readonly type: "accusation_locked";
+  readonly suspectId: string;
+  readonly mobileId: string;
+}
+
 export interface PlayerJoinedMessage {
   readonly type: "player_joined";
   readonly roomCode: string;
@@ -273,7 +295,8 @@ export type ServerMessage =
   | ThemesMessage
   | RoomCreatedMessage
   | PlayerJoinedMessage
-  | PlayerResumedMessage;
+  | PlayerResumedMessage
+  | AccusationLockedMessage;
 
 /** Cible d'une action : point d'intérêt, suspect ou pièce à analyser. */
 export type SubmittedActionTarget =
@@ -347,6 +370,12 @@ export interface StartGameMessage {
   readonly hostToken: string;
 }
 
+export interface LockAccusationMessage {
+  readonly type: "lock_accusation";
+  readonly suspectId: string;
+  readonly mobileId: string;
+}
+
 export interface TakeRoleCardMessage {
   readonly type: "take_role_card";
   readonly family: ActionFamily;
@@ -379,6 +408,7 @@ export type ClientMessage =
   | JoinRoomMessage
   | ResumePlayerMessage
   | StartGameMessage
+  | LockAccusationMessage
   | TakeRoleCardMessage
   | DropRoleCardMessage
   | PublishReadingMessage

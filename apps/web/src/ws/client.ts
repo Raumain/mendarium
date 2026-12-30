@@ -64,6 +64,8 @@ function isServerMessage(value: unknown): value is ServerMessage {
       );
     case "player_resumed":
       return typeof value.roomCode === "string" && typeof value.playerId === "string";
+    case "accusation_locked":
+      return typeof value.suspectId === "string" && typeof value.mobileId === "string";
     default:
       return false;
   }

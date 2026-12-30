@@ -119,6 +119,52 @@ function renderPhone(state: PublicState = makePhoneState(), readings = READINGS)
   );
 }
 
+test("le téléphone propose le formulaire de verrouillage puis affiche l'état verrouillé", () => {
+  const state = makePhoneState();
+  const noop = () => {};
+  const unlockedHtml = renderToStaticMarkup(
+    createElement(PhoneSections, {
+      state,
+      readings: READINGS,
+      playerId: "player-1",
+      onMove: noop,
+      onPassTurn: noop,
+      onTakeCard: noop,
+      onDropCard: noop,
+      onPublishReading: noop,
+      onProposeConvocation: noop,
+      onRespondConvocation: noop,
+      lockedAccusation: null,
+      onLockAccusation: noop,
+    }),
+  );
+  expect(unlockedHtml).toContain("Verrouiller mon accusation");
+  expect(unlockedHtml).toContain('for="accusation-suspect"');
+  expect(unlockedHtml).toContain('for="accusation-mobile"');
+  expect(unlockedHtml).toContain("Choisir un suspect");
+  expect(unlockedHtml).toContain("Choisir un mobile");
+  expect(unlockedHtml).not.toContain("Accusation verrouillée.");
+
+  const lockedHtml = renderToStaticMarkup(
+    createElement(PhoneSections, {
+      state,
+      readings: READINGS,
+      playerId: "player-1",
+      onMove: noop,
+      onPassTurn: noop,
+      onTakeCard: noop,
+      onDropCard: noop,
+      onPublishReading: noop,
+      onProposeConvocation: noop,
+      onRespondConvocation: noop,
+      lockedAccusation: { suspectId: "suspect-1", mobileId: "mobile-1" },
+      onLockAccusation: noop,
+    }),
+  );
+  expect(lockedHtml).toContain("Accusation verrouillée.");
+  expect(lockedHtml).not.toContain("Verrouiller mon accusation");
+});
+
 test("le téléphone ne rend jamais la narration longue réservée à l'hôte", () => {
   const html = renderPhone();
   for (const narration of [LONG_BRIEFING, LONG_INTRO, LONG_OUTRO_SUCCES, LONG_OUTRO_ECHEC]) {

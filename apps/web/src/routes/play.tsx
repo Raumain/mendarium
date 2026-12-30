@@ -11,6 +11,7 @@ import {
   adjacentDestinations,
   buildDropRoleCardMessage,
   buildJoinRoomMessage,
+  buildLockAccusationMessage,
   buildMoveMessage,
   buildPassTurnMessage,
   buildPhoneAccusationView,
@@ -32,6 +33,7 @@ import {
   formatPhoneLocationRow,
   formatPhoneSuspectRow,
   isReadingPublished,
+  type PhoneAccusationView,
   singleLineText,
 } from "../play";
 import {
@@ -55,10 +57,64 @@ export interface PhoneSectionsProps {
   readonly onPublishReading: (readingId: string) => void;
   readonly onProposeConvocation: () => void;
   readonly onRespondConvocation: (response: ConvocationResponse) => void;
+  readonly lockedAccusation?: { readonly suspectId: string; readonly mobileId: string } | null;
+  readonly onLockAccusation?: (suspectId: string, mobileId: string) => void;
 }
 
 function NarrativeText({ children }: { readonly children: string }) {
   return <span className="phone-narrative">{singleLineText(children)}</span>;
+}
+
+function AccusationLockForm({
+  accusationView,
+  onLock,
+}: {
+  readonly accusationView: PhoneAccusationView;
+  readonly onLock: (suspectId: string, mobileId: string) => void;
+}) {
+  const [suspectId, setSuspectId] = useState("");
+  const [mobileId, setMobileId] = useState("");
+  const canLock = suspectId !== "" && mobileId !== "";
+  return (
+    <form
+      onSubmit={(event) => {
+        event.preventDefault();
+        if (canLock) {
+          onLock(suspectId, mobileId);
+        }
+      }}
+    >
+      <label htmlFor="accusation-suspect">Suspect</label>
+      <select
+        id="accusation-suspect"
+        value={suspectId}
+        onChange={(event) => setSuspectId(event.target.value)}
+      >
+        <option value="">Choisir un suspect</option>
+        {accusationView.suspects.map((suspect) => (
+          <option key={suspect.id} value={suspect.id}>
+            {suspect.name} — {suspect.role}
+          </option>
+        ))}
+      </select>
+      <label htmlFor="accusation-mobile">Mobile</label>
+      <select
+        id="accusation-mobile"
+        value={mobileId}
+        onChange={(event) => setMobileId(event.target.value)}
+      >
+        <option value="">Choisir un mobile</option>
+        {accusationView.mobiles.map((mobile) => (
+          <option key={mobile.id} value={mobile.id}>
+            {mobile.label}
+          </option>
+        ))}
+      </select>
+      <button type="submit" disabled={!canLock}>
+        Verrouiller mon accusation
+      </button>
+    </form>
+  );
 }
 
 export function PhoneSections({
@@ -72,6 +128,8 @@ export function PhoneSections({
   onPublishReading,
   onProposeConvocation,
   onRespondConvocation,
+  lockedAccusation,
+  onLockAccusation,
 }: PhoneSectionsProps) {
   const resources = buildPhoneResourcesView(state);
   const roleCards = buildPhoneRoleCardViews(state, playerId);
@@ -274,6 +332,13 @@ export function PhoneSections({
                   )}
                 </div>
               ) : null}
+              {state.phase === "investigation" ? (
+                lockedAccusation !== undefined && lockedAccusation !== null ? (
+                  <p>Accusation verrouillée.</p>
+                ) : onLockAccusation === undefined ? null : (
+                  <AccusationLockForm accusationView={accusationView} onLock={onLockAccusation} />
+                )
+              ) : null}
               <h3>Suspects</h3>
               {accusationView.suspects.length === 0 ? (
                 <p>Aucun suspect.</p>
@@ -313,6 +378,10 @@ export function PlayPage() {
   const [codeInput, setCodeInput] = useState("");
   const [state, setState] = useState<PublicState | null>(null);
   const [readings, setReadings] = useState<readonly PrivateReading[]>([]);
+  const [lockedAccusation, setLockedAccusation] = useState<{
+    readonly suspectId: string;
+    readonly mobileId: string;
+  } | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [joining, setJoining] = useState(false);
   const [connected, setConnected] = useState(false);
@@ -420,6 +489,7 @@ export function PlayPage() {
           savePlayerSession(browserStorage(), next);
           setSession(next);
           setReadings([]);
+          setLockedAccusation(null);
           setError(null);
           setJoining(false);
         } else if (message.type === "player_resumed") {
@@ -435,6 +505,8 @@ export function PlayPage() {
           }
           setError(null);
           setJoining(false);
+        } else if (message.type === "accusation_locked") {
+          setLockedAccusation({ suspectId: message.suspectId, mobileId: message.mobileId });
         } else if (message.type === "error") {
           setJoining(false);
           if (message.code === "ROOM_NOT_FOUND" || message.code === "INVALID_PLAYER_TOKEN") {
@@ -442,6 +514,7 @@ export function PlayPage() {
             setSession(null);
             setState(null);
             setReadings([]);
+            setLockedAccusation(null);
           }
           setError(errorText(message.code, message.message));
         }
@@ -559,6 +632,15 @@ export function PlayPage() {
     connection.send(buildRespondConvocationMessage(response));
   };
 
+  const lockAccusation = (suspectId: string, mobileId: string) => {
+    const connection = connectionRef.current;
+    if (connection === null) {
+      return;
+    }
+    setError(null);
+    connection.send(buildLockAccusationMessage(suspectId, mobileId));
+  };
+
   const playerId = session?.playerId;
 
   return (
@@ -585,6 +667,8 @@ export function PlayPage() {
               onPublishReading={publishReading}
               onProposeConvocation={proposeConvocation}
               onRespondConvocation={respondConvocation}
+              lockedAccusation={lockedAccusation}
+              onLockAccusation={lockAccusation}
             />
           </>
         ) : session !== null ? (

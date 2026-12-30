@@ -6,6 +6,7 @@ import {
   adjacentDestinations,
   buildDropRoleCardMessage,
   buildJoinRoomMessage,
+  buildLockAccusationMessage,
   buildMoveMessage,
   buildPassTurnMessage,
   buildPhoneAccusationView,
@@ -721,6 +722,14 @@ test("buildPhoneAccusationView expose suspects et mobiles disponibles", () => {
       { id: "mobile-1", label: "Héritage" },
       { id: "mobile-2", label: "Jalousie" },
     ],
+  });
+});
+
+test("buildLockAccusationMessage construit lock_accusation avec suspect et mobile", () => {
+  expect(buildLockAccusationMessage("suspect-1", "mobile-1")).toEqual({
+    type: "lock_accusation",
+    suspectId: "suspect-1",
+    mobileId: "mobile-1",
   });
 });
 
