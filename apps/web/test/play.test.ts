@@ -248,24 +248,68 @@ test("buildMoveMessage construit un submit move avec publicText optionnel", () =
   expect("publicText" in buildMoveMessage("action-1", "salon").turn).toBe(false);
 });
 
+const UUID_V4_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
+
+function withGlobalCrypto<T>(value: unknown, run: () => T): T {
+  const descriptor = Object.getOwnPropertyDescriptor(globalThis, "crypto");
+  Object.defineProperty(globalThis, "crypto", { value, configurable: true, writable: true });
+  try {
+    return run();
+  } finally {
+    if (descriptor !== undefined) {
+      Object.defineProperty(globalThis, "crypto", descriptor);
+    }
+  }
+}
+
 test("createRequestId produit un UUID v4 distinct", () => {
-  const pattern = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
   const first = createRequestId();
   const second = createRequestId();
-  expect(first).toMatch(pattern);
-  expect(second).toMatch(pattern);
+  expect(first).toMatch(UUID_V4_PATTERN);
+  expect(second).toMatch(UUID_V4_PATTERN);
   expect(first).not.toBe(second);
 });
 
+test("createRequestId privilégie randomUUID quand il est disponible", () => {
+  const expected = "11111111-1111-4111-8111-111111111111";
+  const id = withGlobalCrypto({ randomUUID: () => expected }, () => createRequestId());
+  expect(id).toBe(expected);
+});
+
 test("createRequestId se rabat sur getRandomValues sans randomUUID", () => {
-  const original = crypto.randomUUID;
-  Object.defineProperty(crypto, "randomUUID", { value: undefined, configurable: true });
+  const stub = {
+    getRandomValues: (bytes: Uint8Array): Uint8Array => {
+      bytes.fill(0xab);
+      return bytes;
+    },
+  };
+  expect(withGlobalCrypto(stub, () => createRequestId())).toBe(
+    "abababab-abab-4bab-abab-abababababab",
+  );
+});
+
+test("createRequestId fonctionne sans crypto global ni Math.random", () => {
+  const originalRandom = Math.random;
+  Math.random = () => {
+    throw new Error("Math.random ne doit pas être utilisé");
+  };
   try {
-    const pattern = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
-    expect(createRequestId()).toMatch(pattern);
+    const first = withGlobalCrypto(undefined, () => createRequestId());
+    const second = withGlobalCrypto(undefined, () => createRequestId());
+    expect(first).toMatch(UUID_V4_PATTERN);
+    expect(second).toMatch(UUID_V4_PATTERN);
+    expect(first).not.toBe(second);
   } finally {
-    Object.defineProperty(crypto, "randomUUID", { value: original, configurable: true });
+    Math.random = originalRandom;
   }
+});
+
+test("createRequestId se rabat sur le repli quand crypto n'a aucune méthode utile", () => {
+  const first = withGlobalCrypto({}, () => createRequestId());
+  const second = withGlobalCrypto({}, () => createRequestId());
+  expect(first).toMatch(UUID_V4_PATTERN);
+  expect(second).toMatch(UUID_V4_PATTERN);
+  expect(first).not.toBe(second);
 });
 
 test("buildPassTurnMessage construit un submit pass sans texte ni cible", () => {

@@ -103,17 +103,28 @@ export function adjacentDestinations(
     .map((location) => ({ id: location.id, name: location.name }));
 }
 
+let fallbackSequence = 0;
+
+function fillFallbackBytes(bytes: Uint8Array): void {
+  fallbackSequence = (fallbackSequence + 1) % 0xffffffff;
+  const timestamp = Date.now();
+  const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+  view.setUint32(0, Math.floor(timestamp / 0x1_0000_0000));
+  view.setUint32(4, timestamp >>> 0);
+  view.setUint32(8, fallbackSequence);
+  view.setUint32(12, fallbackSequence ^ (timestamp >>> 0));
+}
+
 export function createRequestId(): string {
-  if (typeof crypto.randomUUID === "function") {
-    return crypto.randomUUID();
+  const cryptoApi = typeof crypto === "undefined" ? undefined : crypto;
+  if (cryptoApi !== undefined && typeof cryptoApi.randomUUID === "function") {
+    return cryptoApi.randomUUID();
   }
   const bytes = new Uint8Array(16);
-  if (typeof crypto.getRandomValues === "function") {
-    crypto.getRandomValues(bytes);
+  if (cryptoApi !== undefined && typeof cryptoApi.getRandomValues === "function") {
+    cryptoApi.getRandomValues(bytes);
   } else {
-    for (let index = 0; index < bytes.length; index += 1) {
-      bytes[index] = Math.floor(Math.random() * 256);
-    }
+    fillFallbackBytes(bytes);
   }
   bytes[6] = ((bytes[6] ?? 0) & 0x0f) | 0x40;
   bytes[8] = ((bytes[8] ?? 0) & 0x3f) | 0x80;

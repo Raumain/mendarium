@@ -180,6 +180,7 @@ export function HostMap({ locationViews, edges }: HostMapProps) {
                 <div className="map-room-scrim" aria-hidden="true" />
                 <div className="map-room-content">
                   <h3>{location.name}</h3>
+                  <p className="map-room-description">{location.description}</p>
                   {location.players.length > 0 || location.suspects.length > 0 ? (
                     <div className="map-room-tokens">
                       {location.players.map((player) => (
