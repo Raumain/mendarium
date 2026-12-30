@@ -123,7 +123,7 @@ test("parseClientMessage accepte lock_accusation en trimmant et refuse les champ
   }
 });
 
-test("verrouiller son accusation en investigation ne consomme ni manche ni crédit et reste privé", () => {
+test("verrouiller un couple incorrect en investigation ne consomme ni manche ni crédit et reste privé", () => {
   const { manager, roomCode, room } = startRoom();
   const before = structuredClone(room);
 
@@ -131,7 +131,7 @@ test("verrouiller son accusation en investigation ne consomme ni manche ni créd
     manager,
     {
       type: "lock_accusation",
-      suspectId: VALID_SUSPECT_ID,
+      suspectId: WRONG_SUSPECT_ID,
       mobileId: VALID_MOBILE_ID,
     },
     { roomCode, viewer: { role: "player", playerId: "player-1" } },
@@ -140,7 +140,7 @@ test("verrouiller son accusation en investigation ne consomme ni manche ni créd
   expect(result.map((message) => message.type)).toEqual(["state", "accusation_locked"]);
   expect(result).toContainEqual({
     type: "accusation_locked",
-    suspectId: VALID_SUSPECT_ID,
+    suspectId: WRONG_SUSPECT_ID,
     mobileId: VALID_MOBILE_ID,
   });
   expect(room).toEqual(before);
@@ -150,8 +150,10 @@ test("verrouiller son accusation en investigation ne consomme ni manche ni créd
   if (updated === undefined) {
     throw new Error("la partie mise à jour doit exister");
   }
+  expect(updated.phase).toBe("investigation");
+  expect(updated.accusations).toEqual([]);
   expect(updated.locks).toEqual({
-    "player-1": { suspectId: VALID_SUSPECT_ID, mobileId: VALID_MOBILE_ID },
+    "player-1": { suspectId: WRONG_SUSPECT_ID, mobileId: VALID_MOBILE_ID },
   });
   expect(updated.turnsRemaining).toBe(before.turnsRemaining);
   expect(updated.movesUsed).toBe(before.movesUsed);
@@ -174,7 +176,7 @@ test("reverrouiller le même couple est idempotent et un second choix est refus�
   const first = manager.lockAccusation({
     roomCode,
     playerId: "player-1",
-    suspectId: VALID_SUSPECT_ID,
+    suspectId: WRONG_SUSPECT_ID,
     mobileId: VALID_MOBILE_ID,
   });
   if (!first.ok) {
@@ -185,7 +187,7 @@ test("reverrouiller le même couple est idempotent et un second choix est refus�
   const replay = manager.lockAccusation({
     roomCode,
     playerId: "player-1",
-    suspectId: VALID_SUSPECT_ID,
+    suspectId: WRONG_SUSPECT_ID,
     mobileId: VALID_MOBILE_ID,
   });
   expect(replay.ok).toBe(true);
@@ -199,7 +201,7 @@ test("reverrouiller le même couple est idempotent et un second choix est refus�
   const conflict = manager.lockAccusation({
     roomCode,
     playerId: "player-1",
-    suspectId: WRONG_SUSPECT_ID,
+    suspectId: VALID_SUSPECT_ID,
     mobileId: VALID_MOBILE_ID,
   });
   expect(conflict.ok).toBe(false);
@@ -209,9 +211,101 @@ test("reverrouiller le même couple est idempotent et un second choix est refus�
   expect(conflict.code).toBe("ACCUSATION_ALREADY_LOCKED");
   expect(conflict.message).toBe(ERROR_MESSAGES.ACCUSATION_ALREADY_LOCKED);
   expect(manager.getRoom(roomCode)).toEqual(snapshot);
+  expect(snapshot.phase).toBe("investigation");
   expect(snapshot.locks).toEqual({
+    "player-1": { suspectId: WRONG_SUSPECT_ID, mobileId: VALID_MOBILE_ID },
+  });
+});
+
+test("verrouiller le couple exact passe la partie en reveal et expose les accusations résolues", () => {
+  const { manager, roomCode, room } = startRoom();
+  const before = structuredClone(room);
+
+  const result = handleClientMessage(
+    manager,
+    {
+      type: "lock_accusation",
+      suspectId: VALID_SUSPECT_ID,
+      mobileId: VALID_MOBILE_ID,
+    },
+    { roomCode, viewer: { role: "player", playerId: "player-1" } },
+  );
+
+  expect(result.map((message) => message.type)).toEqual(["state", "accusation_locked", "reveal"]);
+  const revealMessage = result.find((message) => message.type === "reveal");
+  if (revealMessage?.type !== "reveal") {
+    throw new Error("message reveal attendu");
+  }
+  expect(revealMessage.reveal.resolved).toBe(true);
+  expect(revealMessage.reveal.accusations).toEqual([
+    {
+      playerId: "player-1",
+      status: "locked",
+      suspectId: VALID_SUSPECT_ID,
+      mobileId: VALID_MOBILE_ID,
+    },
+    { playerId: "player-2", status: "abstention" },
+  ]);
+
+  const updated = manager.getRoom(roomCode);
+  if (updated === undefined) {
+    throw new Error("la partie mise à jour doit exister");
+  }
+  expect(updated.phase).toBe("reveal");
+  expect(updated.locks).toEqual({
     "player-1": { suspectId: VALID_SUSPECT_ID, mobileId: VALID_MOBILE_ID },
   });
+  expect(updated.accusations).toEqual([
+    {
+      playerId: "player-1",
+      status: "locked",
+      suspectId: VALID_SUSPECT_ID,
+      mobileId: VALID_MOBILE_ID,
+    },
+    { playerId: "player-2", status: "abstention" },
+  ]);
+  expect(updated.turnsRemaining).toBe(before.turnsRemaining);
+  expect(updated.journal).toEqual(before.journal);
+  expect(revealFor(updated)).toMatchObject({
+    resolved: true,
+    accusations: updated.accusations,
+    turnsRemaining: before.turnsRemaining,
+  });
+});
+
+test("un verrou incorrect ne déclenche pas la révélation et ne diffuse pas le verrou aux autres", () => {
+  const { manager, roomCode, room } = startRoom();
+  const before = structuredClone(room);
+
+  const result = handleClientMessage(
+    manager,
+    {
+      type: "lock_accusation",
+      suspectId: WRONG_SUSPECT_ID,
+      mobileId: VALID_MOBILE_ID,
+    },
+    { roomCode, viewer: { role: "player", playerId: "player-1" } },
+  );
+
+  expect(result.some((message) => message.type === "reveal")).toBe(false);
+  const updated = manager.getRoom(roomCode);
+  if (updated === undefined) {
+    throw new Error("la partie mise à jour doit exister");
+  }
+  expect(updated.phase).toBe("investigation");
+  expect(updated.accusations).toEqual([]);
+  expect(updated.turnsRemaining).toBe(before.turnsRemaining);
+  for (const viewer of [HOST, { role: "player", playerId: "player-2" }] as const) {
+    const outbound = filterOutboundMessages(updated, viewer);
+    expect(outbound.some((message) => message.type === "reveal")).toBe(false);
+    expect(outbound.some((message) => message.type === "accusation_locked")).toBe(false);
+    const stateMessage = outbound.find((message) => message.type === "state");
+    if (stateMessage?.type !== "state") {
+      throw new Error("message state attendu");
+    }
+    expect(Object.keys(stateMessage.state)).not.toContain("locks");
+    expect(Object.keys(stateMessage.state)).not.toContain("accusations");
+  }
 });
 
 test("un suspect ou mobile inconnu, un joueur inconnu et l'hôte sont refusés sans mutation", () => {

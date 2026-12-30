@@ -141,15 +141,6 @@ test("le chemin de chaque joueur suit les lieux visités et la révélation hôt
     throw new Error("le lieu de départ doit avoir un voisin");
   }
 
-  const locked = manager.lockAccusation({
-    roomCode,
-    playerId: "player-1",
-    suspectId: investigation.culpritId,
-    mobileId: investigation.mobileId,
-  });
-  if (!locked.ok) {
-    throw new Error("le verrou exact doit être accepté");
-  }
   const wrongLock = manager.lockAccusation({
     roomCode,
     playerId: "player-2",
@@ -185,7 +176,7 @@ test("le chemin de chaque joueur suit les lieux visités et la révélation hôt
   });
   expect(back.ok).toBe(true);
 
-  for (let index = 3; index <= TOTAL_TURNS; index += 1) {
+  for (let index = 3; index < TOTAL_TURNS; index += 1) {
     const result = manager.submitTurn({
       roomCode,
       actionId: `pass-${index}`,
@@ -194,6 +185,16 @@ test("le chemin de chaque joueur suit les lieux visités et la révélation hôt
     if (!result.ok) {
       throw new Error("passer la manche doit être accepté");
     }
+  }
+
+  const locked = manager.lockAccusation({
+    roomCode,
+    playerId: "player-1",
+    suspectId: investigation.culpritId,
+    mobileId: investigation.mobileId,
+  });
+  if (!locked.ok) {
+    throw new Error("le verrou exact doit être accepté");
   }
 
   const room = manager.getRoom(roomCode);
@@ -226,7 +227,7 @@ test("le chemin de chaque joueur suit les lieux visités et la révélation hôt
     },
   ];
   expect(reveal.accusations).toEqual(expectedAccusations);
-  expect(reveal).toMatchObject({ resolved: true, turnsRemaining: 0, totalTurns: TOTAL_TURNS });
+  expect(reveal).toMatchObject({ resolved: true, turnsRemaining: 1, totalTurns: TOTAL_TURNS });
   expect(reveal.timeline).toHaveLength(investigation.suspects.length);
   expect(reveal.decisiveEvidence.length).toBeGreaterThan(0);
 

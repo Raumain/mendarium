@@ -251,12 +251,17 @@ export function createApp(options: CreateAppOptions = {}) {
             broadcastState(stateMessage.state.roomCode, ws.id);
           } else if (message.type === "submit" || message.type === "publish_reading") {
             broadcastRoomUpdate(stateMessage.state.roomCode, ws.id);
+          } else if (message.type === "lock_accusation") {
+            if (stateMessage.state.phase === "reveal") {
+              broadcastRoomUpdate(stateMessage.state.roomCode, ws.id);
+            } else {
+              broadcastState(stateMessage.state.roomCode, ws.id);
+            }
           } else if (
             message.type === "take_role_card" ||
             message.type === "drop_role_card" ||
             message.type === "propose_convocation" ||
-            message.type === "respond_convocation" ||
-            message.type === "lock_accusation"
+            message.type === "respond_convocation"
           ) {
             broadcastState(stateMessage.state.roomCode, ws.id);
           }

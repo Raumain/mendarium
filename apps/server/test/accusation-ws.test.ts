@@ -1,10 +1,25 @@
 import { afterAll, expect, test } from "bun:test";
+import { getTheme } from "@enquete/content";
+import { generateInvestigation } from "@enquete/engine";
 import type { ClientMessage, ServerMessage } from "@enquete/protocol";
 import { createApp } from "../src/ws";
 
 const WAIT_TIMEOUT_MS = 2000;
 const THEME_ID = "mendarium-manoir";
 const SEED = "mendarium-confidentialite";
+
+const investigation = structuredClone(generateInvestigation(SEED, getTheme(THEME_ID)));
+const EXACT_SUSPECT_ID = investigation.culpritId;
+const EXACT_MOBILE_ID = investigation.mobileId;
+const WRONG_SUSPECT_ID = investigation.suspects.find(
+  (suspect) => suspect.id !== investigation.culpritId,
+)?.id;
+const WRONG_MOBILE_ID = investigation.mobiles.find(
+  (mobile) => mobile.id !== investigation.mobileId,
+)?.id;
+if (WRONG_SUSPECT_ID === undefined || WRONG_MOBILE_ID === undefined) {
+  throw new Error("l'enquête de test doit fournir un suspect et un mobile erronés");
+}
 
 const app = createApp();
 app.listen(0);
@@ -130,10 +145,13 @@ test("verrouiller son accusation envoie un feedback privé et diffuse l'état sa
     "player2 voit investigation",
   );
 
-  const suspectId = started.suspects[0]?.id;
-  const mobileId = started.mobiles[0]?.id;
-  if (suspectId === undefined || mobileId === undefined) {
-    throw new Error("l'état public doit exposer au moins un suspect et un mobile");
+  const suspectId = WRONG_SUSPECT_ID;
+  const mobileId = WRONG_MOBILE_ID;
+  if (
+    !started.suspects.some((suspect) => suspect.id === suspectId) ||
+    !started.mobiles.some((mobile) => mobile.id === mobileId)
+  ) {
+    throw new Error("l'état public doit exposer le suspect et le mobile erronés");
   }
 
   player1.send({ type: "lock_accusation", suspectId, mobileId });
@@ -171,6 +189,7 @@ test("verrouiller son accusation envoie un feedback privé et diffuse l'état sa
   for (const client of [host, player2]) {
     const received = client.all();
     expect(received.some((message) => message.type === "accusation_locked")).toBe(false);
+    expect(received.some((message) => message.type === "reveal")).toBe(false);
     expect(JSON.stringify(received)).not.toContain("accusation_locked");
     for (const message of received) {
       if (message.type === "state") {
@@ -203,6 +222,134 @@ test("verrouiller son accusation envoie un feedback privé et diffuse l'état sa
   }
   expect(conflict.code).toBe("ACCUSATION_ALREADY_LOCKED");
   expect(conflict.message).toBe("Votre accusation est déjà verrouillée.");
+
+  player1.close();
+  player2.close();
+  host.close();
+});
+
+test("verrouiller le couple exact diffuse reveal à l'hôte et l'état aux joueurs", async () => {
+  const host = await connect();
+  const player1 = await connect();
+  const player2 = await connect();
+
+  host.send({ type: "create_room", themeId: THEME_ID, seed: SEED });
+  const created = await host.waitFor((message) => message.type === "room_created", "room_created");
+  if (created.type !== "room_created") {
+    throw new Error("room_created attendu");
+  }
+  await host.waitFor(
+    (message) =>
+      message.type === "state" &&
+      message.state.phase === "lobby" &&
+      message.state.connectedPlayers === 0,
+    "état lobby initial",
+  );
+
+  player1.send({ type: "join_room", roomCode: created.roomCode });
+  await player1.waitFor((message) => message.type === "player_joined", "player1 join");
+  player2.send({ type: "join_room", roomCode: created.roomCode });
+  await player2.waitFor((message) => message.type === "player_joined", "player2 join");
+  await host.waitFor(
+    (message) => message.type === "state" && message.state.connectedPlayers === 2,
+    "hôte voit 2 joueurs",
+  );
+
+  host.send({
+    type: "start_game",
+    roomCode: created.roomCode,
+    hostToken: created.hostToken,
+  });
+  await host.waitFor(
+    (message) => message.type === "state" && message.state.phase === "investigation",
+    "hôte voit investigation",
+  );
+  await player1.waitFor(
+    (message) => message.type === "state" && message.state.phase === "investigation",
+    "player1 voit investigation",
+  );
+  await player2.waitFor(
+    (message) => message.type === "state" && message.state.phase === "investigation",
+    "player2 voit investigation",
+  );
+
+  player1.send({
+    type: "lock_accusation",
+    suspectId: EXACT_SUSPECT_ID,
+    mobileId: EXACT_MOBILE_ID,
+  });
+
+  const playerState = expectState(
+    await player1.waitFor(
+      (message) => message.type === "state" && message.state.phase === "reveal",
+      "player1 reçoit l'état reveal",
+    ),
+  );
+  const player1Locked = await player1.waitFor(
+    (message) => message.type === "accusation_locked",
+    "player1 reçoit accusation_locked",
+  );
+  expect(player1Locked).toEqual({
+    type: "accusation_locked",
+    suspectId: EXACT_SUSPECT_ID,
+    mobileId: EXACT_MOBILE_ID,
+  });
+  const player1Reveal = await player1.waitFor(
+    (message) => message.type === "reveal",
+    "player1 reçoit reveal",
+  );
+  if (player1Reveal.type !== "reveal") {
+    throw new Error("message reveal attendu");
+  }
+  expect(player1Reveal.reveal.resolved).toBe(true);
+  expect(player1Reveal.reveal.accusations).toEqual([
+    {
+      playerId: "player-1",
+      status: "locked",
+      suspectId: EXACT_SUSPECT_ID,
+      mobileId: EXACT_MOBILE_ID,
+    },
+    { playerId: "player-2", status: "abstention" },
+  ]);
+
+  const hostState = expectState(
+    await host.waitFor(
+      (message) => message.type === "state" && message.state.phase === "reveal",
+      "hôte reçoit l'état reveal",
+    ),
+  );
+  const hostReveal = await host.waitFor(
+    (message) => message.type === "reveal",
+    "hôte reçoit reveal",
+  );
+  if (hostReveal.type !== "reveal") {
+    throw new Error("message reveal attendu");
+  }
+  expect(hostReveal.reveal.resolved).toBe(true);
+  expect(hostReveal.reveal.accusations).toEqual(player1Reveal.reveal.accusations);
+
+  const player2State = expectState(
+    await player2.waitFor(
+      (message) => message.type === "state" && message.state.phase === "reveal",
+      "player2 reçoit l'état reveal",
+    ),
+  );
+  const player2Reveal = await player2.waitFor(
+    (message) => message.type === "reveal",
+    "player2 reçoit reveal",
+  );
+  if (player2Reveal.type !== "reveal") {
+    throw new Error("message reveal attendu");
+  }
+  expect(player2Reveal.reveal.resolved).toBe(true);
+  expect(player2Reveal.reveal.accusations).toEqual(player1Reveal.reveal.accusations);
+
+  for (const state of [playerState, hostState, player2State]) {
+    expect(state.phase).toBe("reveal");
+    expect(Object.keys(state)).not.toContain("locks");
+    expect(Object.keys(state)).not.toContain("accusations");
+  }
+  expect(player2.all().some((message) => message.type === "accusation_locked")).toBe(false);
 
   player1.close();
   player2.close();
