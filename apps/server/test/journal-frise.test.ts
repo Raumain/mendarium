@@ -188,7 +188,11 @@ test("une soumission en lobby est refusée PHASE_CLOSED sans toucher journal, fr
     {
       type: "submit",
       actionId: "move-lobby",
-      turn: { kind: "move", publicText: "Le joueur 1 tente de se déplacer." },
+      turn: {
+        kind: "move",
+        destinationId: "bibliotheque",
+        publicText: "Le joueur 1 tente de se déplacer.",
+      },
     },
     { roomCode, viewer: { role: "player", playerId: joined.player.playerId } },
   );
@@ -412,11 +416,11 @@ afterAll(async () => {
 test("un submit WebSocket diffuse le journal et la frise à l'hôte et aux autres joueurs", async () => {
   const { host, player1, player2 } = await openInvestigationRoom();
 
-  const publicText = "Le joueur 1 se rend au salon.";
+  const publicText = "Le joueur 1 se rend à la bibliothèque.";
   player1.send({
     type: "submit",
     actionId: "move-1",
-    turn: { kind: "move", publicText },
+    turn: { kind: "move", destinationId: "bibliotheque", publicText },
   });
 
   const expectedJournal = [{ id: "fact-1", round: 1, text: publicText }];
@@ -433,6 +437,12 @@ test("un submit WebSocket diffuse le journal et la frise à l'hôte et aux autre
   expect(hostState.state.journal).toEqual(expectedJournal);
   expect(hostState.state.frise).toEqual(expectedFrise);
   expect(hostState.state.turns.remaining).toBe(19);
+  expect(hostState.state.players.find((player) => player.id === "player-1")?.locationId).toBe(
+    "bibliotheque",
+  );
+  expect(hostState.state.players.find((player) => player.id === "player-2")?.locationId).toBe(
+    "salon",
+  );
 
   const player2State = expectType(
     await player2.waitFor(
@@ -444,6 +454,12 @@ test("un submit WebSocket diffuse le journal et la frise à l'hôte et aux autre
   );
   expect(player2State.state.journal).toEqual(expectedJournal);
   expect(player2State.state.frise).toEqual(expectedFrise);
+  expect(player2State.state.players.find((player) => player.id === "player-1")?.locationId).toBe(
+    "bibliotheque",
+  );
+  expect(player2State.state.players.find((player) => player.id === "player-2")?.locationId).toBe(
+    "salon",
+  );
 
   const player1State = expectType(
     await player1.waitFor(
@@ -454,11 +470,20 @@ test("un submit WebSocket diffuse le journal et la frise à l'hôte et aux autre
     "state",
   );
   expect(player1State.state.frise).toEqual(expectedFrise);
+  expect(player1State.state.players.find((player) => player.id === "player-1")?.locationId).toBe(
+    "bibliotheque",
+  );
+  expect(player1.messages.some((message) => message.type === "private_reading")).toBe(false);
+  expect(host.messages.some((message) => message.type === "private_reading")).toBe(false);
 
   host.send({
     type: "submit",
     actionId: "host-move",
-    turn: { kind: "move", publicText: "L'hôte tente d'agir." },
+    turn: {
+      kind: "move",
+      destinationId: "bibliotheque",
+      publicText: "L'hôte tente d'agir.",
+    },
   });
   const notPlayer = expectType(
     await host.waitFor((message) => message.type === "error", "hôte NOT_PLAYER"),

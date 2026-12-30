@@ -341,6 +341,10 @@ export class RoomManager {
         message: { type: "error", code: "ROOM_NOT_FOUND", message: ROOM_NOT_FOUND_MESSAGE },
       };
     }
+    const positions: Record<string, string> = {};
+    for (const player of room.players) {
+      positions[player.playerId] = player.locationId;
+    }
     const round: RoundState = {
       phase: room.phase,
       budget: {
@@ -350,6 +354,7 @@ export class RoomManager {
       },
       cardHolders: room.roleCardHolders,
       players: room.players.map((player) => player.playerId),
+      positions,
       locks: room.locks,
       journal: room.journal,
       frise: room.frise,
@@ -365,9 +370,19 @@ export class RoomManager {
         : { ok: false, code: result.code, message: result.message };
     }
     const next = result.state;
+    const nextPosition = next.positions[input.turn.actorId];
+    const players: readonly PlayerSeat[] =
+      input.turn.kind === "move" && nextPosition !== undefined
+        ? room.players.map((player) =>
+            player.playerId === input.turn.actorId
+              ? { ...player, locationId: nextPosition }
+              : player,
+          )
+        : room.players;
     const updated: Room = {
       ...room,
       phase: next.phase,
+      players,
       turnsRemaining: next.budget.turnsRemaining,
       movesUsed: next.budget.movesUsed,
       creditsRemaining: next.budget.creditsRemaining,

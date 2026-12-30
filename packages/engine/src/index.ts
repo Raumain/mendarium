@@ -7,6 +7,7 @@ export {
   NO_VALID_INVESTIGATION_MESSAGE,
   NoValidInvestigationError,
 } from "./generator";
+export { areAdjacent } from "./graph";
 export { Prng } from "./prng";
 export { sha256Hex } from "./sha256";
 export {

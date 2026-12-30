@@ -1,4 +1,4 @@
-import { type ActionFamily, type Investigation, TOTAL_TURNS } from "@enquete/engine";
+import { type ActionFamily, areAdjacent, type Investigation, TOTAL_TURNS } from "@enquete/engine";
 import {
   ERROR_MESSAGES,
   type NotebookAnnotation,
@@ -41,6 +41,7 @@ export interface RoundState {
   readonly budget: TurnBudget;
   readonly cardHolders: RoleCardHolders;
   readonly players: readonly string[];
+  readonly positions: Readonly<Record<string, string>>;
   readonly locks: Readonly<Record<string, AccusationLock>>;
   readonly journal: readonly PublicFact[];
   readonly frise: readonly PublicFriseEntry[];
@@ -62,10 +63,12 @@ export type RoundTurn =
   | {
       readonly kind: "move";
       readonly actorId: string;
-      readonly publicText: string;
+      readonly destinationId: string;
+      readonly publicText?: string;
     };
 
-export type RoundErrorCode = "PHASE_CLOSED" | "EVIDENCE_UNVERIFIABLE" | TurnBudgetErrorCode;
+export type RoundErrorCode =
+  "PHASE_CLOSED" | "EVIDENCE_UNVERIFIABLE" | "NOT_ADJACENT" | TurnBudgetErrorCode;
 
 export type RoundResult = SubmissionOutcome<RoundState, RoundErrorCode>;
 
@@ -91,6 +94,21 @@ export function resolveRoundTurn(
     return { ok: false, code: "EVIDENCE_UNVERIFIABLE", state };
   }
 
+  let generatedMoveText: string | null = null;
+  if (turn.kind === "move") {
+    if (investigation === undefined) {
+      return { ok: false, code: "NOT_ADJACENT", state };
+    }
+    const from = state.positions[turn.actorId] ?? investigation.startLocationId;
+    if (!areAdjacent(investigation.edges, from, turn.destinationId)) {
+      return { ok: false, code: "NOT_ADJACENT", state };
+    }
+    if (turn.publicText === undefined) {
+      const destination = investigation.locations.find((item) => item.id === turn.destinationId);
+      generatedMoveText = `Déplacement vers ${destination?.name ?? turn.destinationId}`;
+    }
+  }
+
   const round = TOTAL_TURNS - state.budget.turnsRemaining + 1;
   const budgetResult =
     turn.kind === "action"
@@ -105,11 +123,14 @@ export function resolveRoundTurn(
     turn.kind === "action" && turn.evidenceId !== undefined && investigation !== undefined
       ? investigation.evidence.find((item) => item.id === turn.evidenceId)
       : undefined;
+  const pendingMoveText = turn.publicText ?? generatedMoveText;
+  const factText =
+    turn.kind === "action" ? turn.publicText : (pendingMoveText ?? turn.destinationId);
   const factId = `fact-${state.journal.length + 1}`;
   const fact: PublicFact = {
     id: factId,
     round,
-    text: turn.publicText,
+    text: factText,
     ...(evidence?.role === "contradiction" ? { kind: "contradiction" as const } : {}),
   };
   const friseEntry: PublicFriseEntry = {
@@ -179,12 +200,18 @@ export function resolveRoundTurn(
       })
     : state.accusations;
 
+  const positions: Readonly<Record<string, string>> =
+    turn.kind === "move"
+      ? { ...state.positions, [turn.actorId]: turn.destinationId }
+      : state.positions;
+
   return {
     ok: true,
     state: {
       ...state,
       phase: revealForced ? "reveal" : state.phase,
       budget: nextBudget,
+      positions,
       journal,
       frise,
       notebook,

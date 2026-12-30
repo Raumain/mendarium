@@ -3,10 +3,13 @@ import { ERROR_MESSAGES, type PrivateReading, type PublicState } from "@enquete/
 import { errorText } from "../src/new-game";
 import {
   addPrivateReading,
+  adjacentDestinations,
   buildJoinRoomMessage,
+  buildMoveMessage,
   buildPhoneResourcesView,
   buildResumePlayerMessage,
   canSubmitJoinCode,
+  currentPlayerLocation,
 } from "../src/play";
 import {
   clearPlayerSession,
@@ -106,6 +109,153 @@ test("addPrivateReading ajoute les lectures dans l'ordre sans muter le tableau r
   expect(afterSecond).toEqual([first, second]);
   expect(afterFirst).toEqual([first]);
   expect(afterSecond).not.toBe(afterFirst);
+});
+
+function makeInvestigationState(overrides: Partial<PublicState> = {}): PublicState {
+  return {
+    roomCode: "ABCDE",
+    phase: "investigation",
+    seed: "seed-test",
+    themeId: "mendarium",
+    startLocationId: "hall",
+    suspects: [],
+    locations: [
+      { id: "hall", name: "Hall", description: "Grand hall" },
+      { id: "salon", name: "Salon", description: "Salon" },
+      { id: "cuisine", name: "Cuisine", description: "Cuisine" },
+      { id: "jardin", name: "Jardin", description: "Jardin" },
+    ],
+    edges: [
+      ["hall", "salon"],
+      ["salon", "hall"],
+      ["hall", "cuisine"],
+      ["hall", "hall"],
+    ],
+    players: [
+      { id: "player-1", label: "Joueur 1", connected: true, locationId: "hall" },
+      { id: "player-2", label: "Joueur 2", connected: true, locationId: "salon" },
+    ],
+    discoveredPois: [],
+    roleCards: [],
+    turns: { total: 20, remaining: 20 },
+    narration: {
+      briefing: "Briefing",
+      intro: "Intro",
+      outroSucces: "Gagné",
+      outroEchec: "Perdu",
+    },
+    journal: [],
+    frise: [],
+    notebook: [],
+    connectedPlayers: 2,
+    ...overrides,
+  };
+}
+
+test("currentPlayerLocation expose le lieu du joueur en investigation et null sinon", () => {
+  const state = makeInvestigationState();
+  expect(currentPlayerLocation(state, "player-1")).toEqual({ id: "hall", name: "Hall" });
+  expect(currentPlayerLocation(state, "player-2")).toEqual({ id: "salon", name: "Salon" });
+
+  expect(currentPlayerLocation(state, undefined)).toBeNull();
+  expect(currentPlayerLocation(state, "inconnu")).toBeNull();
+  expect(currentPlayerLocation(makeInvestigationState({ phase: "lobby" }), "player-1")).toBeNull();
+  expect(
+    currentPlayerLocation(
+      makeInvestigationState({
+        players: [{ id: "player-1", label: "Joueur 1", connected: true, locationId: "nulle-part" }],
+      }),
+      "player-1",
+    ),
+  ).toBeNull();
+});
+
+test("adjacentDestinations suit le graphe non orienté, déduplique et exclut le lieu courant", () => {
+  const state = makeInvestigationState();
+
+  expect(adjacentDestinations(state, "player-1")).toEqual([
+    { id: "salon", name: "Salon" },
+    { id: "cuisine", name: "Cuisine" },
+  ]);
+  expect(adjacentDestinations(state, "player-2")).toEqual([{ id: "hall", name: "Hall" }]);
+
+  const reverseOnly = makeInvestigationState({
+    edges: [["salon", "hall"]],
+  });
+  expect(adjacentDestinations(reverseOnly, "player-1")).toEqual([{ id: "salon", name: "Salon" }]);
+
+  const orderState = makeInvestigationState({
+    locations: [
+      { id: "cuisine", name: "Cuisine", description: "Cuisine" },
+      { id: "hall", name: "Hall", description: "Grand hall" },
+      { id: "salon", name: "Salon", description: "Salon" },
+    ],
+  });
+  expect(adjacentDestinations(orderState, "player-1")).toEqual([
+    { id: "cuisine", name: "Cuisine" },
+    { id: "salon", name: "Salon" },
+  ]);
+});
+
+test("adjacentDestinations est vide pour un joueur inconnu ou hors investigation", () => {
+  const state = makeInvestigationState();
+  expect(adjacentDestinations(state, undefined)).toEqual([]);
+  expect(adjacentDestinations(state, "inconnu")).toEqual([]);
+  expect(adjacentDestinations(makeInvestigationState({ phase: "lobby" }), "player-1")).toEqual([]);
+  expect(adjacentDestinations(makeInvestigationState({ phase: "reveal" }), "player-1")).toEqual([]);
+});
+
+test("buildMoveMessage construit un submit move avec publicText optionnel", () => {
+  expect(buildMoveMessage("action-1", "salon")).toEqual({
+    type: "submit",
+    actionId: "action-1",
+    turn: { kind: "move", destinationId: "salon" },
+  });
+  expect(buildMoveMessage("action-2", "cuisine", "Je vais en cuisine.")).toEqual({
+    type: "submit",
+    actionId: "action-2",
+    turn: { kind: "move", destinationId: "cuisine", publicText: "Je vais en cuisine." },
+  });
+  expect("publicText" in buildMoveMessage("action-1", "salon").turn).toBe(false);
+});
+
+test("errorText fournit le texte français de NOT_ADJACENT", () => {
+  expect(errorText("NOT_ADJACENT")).toBe(ERROR_MESSAGES.NOT_ADJACENT);
+  expect(errorText("NOT_ADJACENT", "Message serveur")).toBe("Message serveur");
+});
+
+test("la session joueur gère playerId optionnel : ancienne session, persistance et effacement", () => {
+  const storage = new MemoryStorage();
+  storage.setItem("enquete.playerRoomCode", "ABCDE");
+  storage.setItem("enquete.playerToken", "jeton-joueur");
+  const legacy = loadPlayerSession(storage);
+  expect(legacy).toEqual({ roomCode: "ABCDE", playerToken: "jeton-joueur" });
+  expect(legacy?.playerId).toBeUndefined();
+
+  savePlayerSession(storage, {
+    roomCode: "ABCDE",
+    playerToken: "jeton-joueur",
+    playerId: "player-1",
+  });
+  expect(storage.getItem("enquete.playerId")).toBe("player-1");
+  expect(loadPlayerSession(storage)).toEqual({
+    roomCode: "ABCDE",
+    playerToken: "jeton-joueur",
+    playerId: "player-1",
+  });
+
+  savePlayerSession(storage, { roomCode: "ABCDE", playerToken: "jeton-joueur" });
+  expect(storage.getItem("enquete.playerId")).toBeNull();
+  expect(loadPlayerSession(storage)).toEqual({ roomCode: "ABCDE", playerToken: "jeton-joueur" });
+
+  savePlayerSession(storage, {
+    roomCode: "ABCDE",
+    playerToken: "jeton-joueur",
+    playerId: "player-1",
+  });
+  clearPlayerSession(storage);
+  expect(storage.getItem("enquete.playerId")).toBeNull();
+  expect(loadPlayerSession(storage)).toBeNull();
 });
 
 test("buildPhoneResourcesView expose les manches et les crédits par rôle dans l'ordre des cartes", () => {

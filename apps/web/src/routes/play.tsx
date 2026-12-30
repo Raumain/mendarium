@@ -3,10 +3,13 @@ import { type FormEvent, useEffect, useRef, useState } from "react";
 import { errorText } from "../new-game";
 import {
   addPrivateReading,
+  adjacentDestinations,
   buildJoinRoomMessage,
+  buildMoveMessage,
   buildPhoneResourcesView,
   buildResumePlayerMessage,
   canSubmitJoinCode,
+  currentPlayerLocation,
 } from "../play";
 import {
   clearPlayerSession,
@@ -64,6 +67,7 @@ export function PlayPage() {
           const next: PlayerSession = {
             roomCode: message.roomCode,
             playerToken: message.playerToken,
+            playerId: message.playerId,
           };
           savePlayerSession(browserStorage(), next);
           setSession(next);
@@ -71,6 +75,16 @@ export function PlayPage() {
           setError(null);
           setJoining(false);
         } else if (message.type === "player_resumed") {
+          const stored = loadPlayerSession(browserStorage());
+          if (stored !== null) {
+            const next: PlayerSession = {
+              roomCode: message.roomCode,
+              playerToken: stored.playerToken,
+              playerId: message.playerId,
+            };
+            savePlayerSession(browserStorage(), next);
+            setSession(next);
+          }
           setError(null);
           setJoining(false);
         } else if (message.type === "error") {
@@ -120,7 +134,19 @@ export function PlayPage() {
     connection.send(buildJoinRoomMessage(codeInput));
   };
 
+  const moveTo = (destinationId: string) => {
+    const connection = connectionRef.current;
+    if (connection === null) {
+      return;
+    }
+    setError(null);
+    connection.send(buildMoveMessage(crypto.randomUUID(), destinationId));
+  };
+
   const resources = state !== null ? buildPhoneResourcesView(state) : null;
+  const playerId = session?.playerId;
+  const currentLocation = state !== null ? currentPlayerLocation(state, playerId) : null;
+  const destinations = state !== null ? adjacentDestinations(state, playerId) : [];
 
   return (
     <main className="page">
@@ -153,6 +179,31 @@ export function PlayPage() {
                 </ul>
               )}
             </section>
+            {state.phase === "investigation" ? (
+              <section className="phone-section">
+                <h2>Déplacement</h2>
+                {playerId === undefined ? (
+                  <p>Identification du joueur…</p>
+                ) : (
+                  <>
+                    {currentLocation !== null ? <p>Lieu actuel : {currentLocation.name}</p> : null}
+                    {destinations.length === 0 ? (
+                      <p>Aucun lieu adjacent disponible.</p>
+                    ) : (
+                      <ul className="evidence-list">
+                        {destinations.map((destination) => (
+                          <li key={destination.id}>
+                            <button type="button" onClick={() => moveTo(destination.id)}>
+                              Aller à {destination.name}
+                            </button>
+                          </li>
+                        ))}
+                      </ul>
+                    )}
+                  </>
+                )}
+              </section>
+            ) : null}
             {state.phase === "lobby" ? (
               <p>En attente du lancement de l'enquête…</p>
             ) : (
