@@ -4,6 +4,10 @@ export interface PhaseState {
   readonly phase: Phase;
 }
 
+export interface SubmissionState extends PhaseState {
+  readonly processedActionIds: readonly string[];
+}
+
 export type SubmissionOutcome<S> =
   | { readonly ok: true; readonly state: S }
   | {
@@ -17,7 +21,7 @@ export function isSubmissionClosed(phase: Phase): boolean {
   return phase === "reveal";
 }
 
-export function applySubmission<S extends PhaseState>(
+export function applySubmission<S extends SubmissionState>(
   state: S,
   submission: SubmitMessage,
   apply: (state: S, submission: SubmitMessage) => S,
@@ -31,5 +35,16 @@ export function applySubmission<S extends PhaseState>(
     };
   }
 
-  return { ok: true, state: apply(state, submission) };
+  if (state.processedActionIds.includes(submission.actionId)) {
+    return { ok: true, state };
+  }
+
+  const applied = apply(state, submission);
+  return {
+    ok: true,
+    state: {
+      ...applied,
+      processedActionIds: [...state.processedActionIds, submission.actionId],
+    },
+  };
 }
