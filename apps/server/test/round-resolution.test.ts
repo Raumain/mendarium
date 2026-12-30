@@ -44,6 +44,7 @@ function makeState(overrides: Partial<RoundState> = {}): RoundState {
     accusations: [],
     processedActionIds: [],
     heldEvidenceIds: {},
+    questionsBySuspect: {},
   };
   return { ...base, ...overrides };
 }
@@ -576,7 +577,7 @@ test("deux acteurs différents avec le même actionId exercent chacun leur actio
     kind: "action",
     actorId: "bob",
     family: "Interrogatoire",
-    target: { type: "suspect", suspectId: interrogated.id },
+    target: { type: "suspect", suspectId: interrogated.id, question: "ou_etiez_vous" },
     publicText: "Bob interroge le majordome.",
     privateText: "Indice privé de Bob.",
   };

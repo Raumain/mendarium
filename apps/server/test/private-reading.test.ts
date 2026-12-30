@@ -177,8 +177,7 @@ test("chaque action envoie une lecture privée à son seul acteur et la rejoue �
 
   const player1Public = "Le joueur 1 fouille le bureau.";
   const player1Private = "Lecture privée du joueur 1.";
-  const player2Public = "Le joueur 2 interroge un suspect.";
-  const player2Private = "Lecture privée du joueur 2.";
+  const interrogationClientText = "Texte client ignoré pour l'interrogation.";
 
   player1.send({
     type: "submit",
@@ -221,38 +220,50 @@ test("chaque action envoie une lecture privée à son seul acteur et la rejoue �
     turn: {
       kind: "action",
       family: "Interrogatoire",
-      target: { type: "suspect", suspectId: interrogated.id },
-      publicText: player2Public,
-      privateText: player2Private,
+      target: { type: "suspect", suspectId: interrogated.id, question: "ou_etiez_vous" },
+      publicText: interrogationClientText,
+      privateText: interrogationClientText,
     },
   });
 
-  await host.waitFor(
+  const hostInterrogationState = await host.waitFor(
     (message) =>
-      message.type === "state" && message.state.journal.some((fact) => fact.text === player2Public),
-    "hôte reçoit l'action du joueur 2",
+      message.type === "state" &&
+      message.state.journal.length >= 2 &&
+      message.state.journal.some((fact) => fact.id === "fact-2"),
+    "hôte reçoit le fait d'interrogation",
   );
+  if (hostInterrogationState.type !== "state") {
+    throw new Error("l'hôte doit recevoir l'état public");
+  }
+  const interrogationFact = hostInterrogationState.state.journal.find(
+    (fact) => fact.id === "fact-2",
+  );
+  expect(interrogationFact?.text).toMatch(
+    /^(Contradiction : l'alibi déclaré de |L'alibi déclaré de )/,
+  );
+  expect(JSON.stringify(hostInterrogationState)).not.toContain(interrogationClientText);
+
   await player1.waitFor(
     (message) =>
-      message.type === "state" && message.state.journal.some((fact) => fact.text === player2Public),
-    "player1 reçoit l'action du joueur 2",
+      message.type === "state" && message.state.journal.some((fact) => fact.id === "fact-2"),
+    "player1 reçoit le fait d'interrogation",
   );
   const player2Reading = expectType(
     await player2.waitFor(
-      (message) => message.type === "private_reading",
+      (message) => message.type === "private_reading" && message.reading.id === "reading-2",
       "player2 private_reading",
     ),
     "private_reading",
   );
-  expect(player2Reading.reading).toEqual({
-    id: "reading-2",
-    actorId: "player-2",
-    text: player2Private,
-  });
+  expect(player2Reading.reading.id).toBe("reading-2");
+  expect(player2Reading.reading.actorId).toBe("player-2");
+  expect(player2Reading.reading.text.length).toBeGreaterThan(0);
+  expect(player2Reading.reading.text).not.toBe(interrogationClientText);
 
   const player1Readings = player1.messages.filter((message) => message.type === "private_reading");
   expect(player1Readings).toEqual([player1Reading]);
-  expect(JSON.stringify(player1.messages)).not.toContain(player2Private);
+  expect(JSON.stringify(player1.messages)).not.toContain(player2Reading.reading.text);
 
   const player2Readings = player2.messages.filter((message) => message.type === "private_reading");
   expect(player2Readings).toEqual([player2Reading]);
@@ -260,7 +271,7 @@ test("chaque action envoie une lecture privée à son seul acteur et la rejoue �
 
   expect(host.messages.some((message) => message.type === "private_reading")).toBe(false);
   expect(JSON.stringify(host.messages)).not.toContain(player1Private);
-  expect(JSON.stringify(host.messages)).not.toContain(player2Private);
+  expect(JSON.stringify(host.messages)).not.toContain(player2Reading.reading.text);
 
   player1.close();
   await host.waitFor(
@@ -296,7 +307,7 @@ test("chaque action envoie une lecture privée à son seul acteur et la rejoue �
   expect(reconnected.messages.filter((message) => message.type === "private_reading")).toHaveLength(
     1,
   );
-  expect(JSON.stringify(reconnected.messages)).not.toContain(player2Private);
+  expect(JSON.stringify(reconnected.messages)).not.toContain(player2Reading.reading.text);
 
   await host.waitFor(
     (message) => message.type === "state" && message.state.connectedPlayers === 2,
@@ -304,5 +315,5 @@ test("chaque action envoie une lecture privée à son seul acteur et la rejoue �
   );
   expect(host.messages.some((message) => message.type === "private_reading")).toBe(false);
   expect(JSON.stringify(host.messages)).not.toContain(player1Private);
-  expect(JSON.stringify(host.messages)).not.toContain(player2Private);
+  expect(JSON.stringify(host.messages)).not.toContain(player2Reading.reading.text);
 });

@@ -40,6 +40,7 @@ function makeState(overrides: Partial<RoundState> = {}): RoundState {
     accusations: [],
     processedActionIds: [],
     heldEvidenceIds: {},
+    questionsBySuspect: {},
   };
   return {
     ...base,
@@ -174,7 +175,7 @@ test("un suspect hors du lieu de l'avatar est introuvable et demeure à sa posit
   const state = makeState({ positions: { alice: away, bob: start } });
   const turn = actionTurn({
     family: "Interrogatoire",
-    target: { type: "suspect", suspectId: culprit.id },
+    target: { type: "suspect", suspectId: culprit.id, question: "ou_etiez_vous" },
   });
 
   const refused = resolveRoundTurn(state, turn, investigation);
@@ -223,7 +224,11 @@ test("une confrontation ne vise un suspect que dans son lieu", () => {
   const locationId = confrontation.action.locationId;
   const turn = actionTurn({
     family: "Interrogatoire",
-    target: { type: "suspect", suspectId: confrontation.action.target.suspectId },
+    target: {
+      type: "suspect",
+      suspectId: confrontation.action.target.suspectId,
+      question: "confronte_a_piece",
+    },
     evidenceId: confrontation.id,
   });
   const held = { alice: confrontation.requires };
@@ -387,7 +392,11 @@ test("les verrous s'appliquent aussi aux analyses et aux confrontations", () => 
   }
   const confrontationTurn = actionTurn({
     family: "Interrogatoire",
-    target: { type: "suspect", suspectId: confrontation.action.target.suspectId },
+    target: {
+      type: "suspect",
+      suspectId: confrontation.action.target.suspectId,
+      question: "confronte_a_piece",
+    },
     evidenceId: confrontation.id,
   });
   const confrontationState = makeState({
@@ -415,7 +424,9 @@ test("une cible inconnue est refusée UNKNOWN_TARGET sans mutation", () => {
   const snapshot = structuredClone(state);
   const invalidTurns: readonly RoundTurn[] = [
     actionTurn({ target: { type: "poi", poiId: "poi-inconnu" } }),
-    actionTurn({ target: { type: "suspect", suspectId: "suspect-inconnu" } }),
+    actionTurn({
+      target: { type: "suspect", suspectId: "suspect-inconnu", question: "ou_etiez_vous" },
+    }),
     actionTurn({ target: { type: "analysis", itemId: "preuve-inconnue" } }),
     actionTurn({ evidenceId: "preuve-inconnue" }),
     {

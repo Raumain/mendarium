@@ -37,6 +37,7 @@ function makeState(overrides: Partial<RoundState> = {}): RoundState {
     accusations: [],
     processedActionIds: [],
     heldEvidenceIds: { alice: REQUIRED_PIECES },
+    questionsBySuspect: {},
   };
   return { ...base, ...overrides };
 }
@@ -96,6 +97,14 @@ test("une preuve secret_proof révèle le secret d'un innocent par un fait publi
     investigation.suspects.find((suspect) => suspect.id === secretProof.secretOf),
     "le suspect visé par la preuve doit exister",
   );
+  const secretProofTarget = secretProof.action.target;
+  if (secretProofTarget.type !== "suspect") {
+    throw new Error("la preuve secret_proof doit viser un suspect");
+  }
+  const confronted = requireFind(
+    investigation.suspects.find((suspect) => suspect.id === secretProofTarget.suspectId),
+    "le suspect confronté doit exister",
+  );
   const state = makeState();
   const snapshot = structuredClone(state);
 
@@ -108,7 +117,11 @@ test("une preuve secret_proof révèle le secret d'un innocent par un fait publi
   const next = result.state;
 
   expect(next.journal).toEqual([
-    { id: "fact-1", round: 1, text: "Alice tente une action (Interrogatoire)." },
+    {
+      id: "fact-1",
+      round: 1,
+      text: `Confrontation avec ${confronted.name} : une pièce contredit sa version.`,
+    },
     { id: "fact-2", round: 1, text: innocent.secret.revealText, kind: "secret" },
   ]);
   expect(next.frise).toEqual([
