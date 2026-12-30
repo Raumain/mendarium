@@ -54,6 +54,7 @@ function makeRoom(phase: Phase): RoomPrivacyState {
     journal: [],
     frise: [],
     notebook: [],
+    connectedPlayers: 0,
   };
 }
 

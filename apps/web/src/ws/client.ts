@@ -8,6 +8,9 @@ const ERROR_CODES = new Set<string>([
   "INVALID_HOST_TOKEN",
   "ROOM_CODE_EXHAUSTED",
   "INVALID_MESSAGE",
+  "ROOM_FULL",
+  "NOT_HOST",
+  "NOT_ENOUGH_PLAYERS",
 ]);
 
 function isRecord(value: unknown): value is Record<string, unknown> {
@@ -54,6 +57,12 @@ function isServerMessage(value: unknown): value is ServerMessage {
       );
     case "room_created":
       return typeof value.roomCode === "string" && typeof value.hostToken === "string";
+    case "player_joined":
+      return (
+        typeof value.roomCode === "string" &&
+        typeof value.playerId === "string" &&
+        typeof value.playerToken === "string"
+      );
     default:
       return false;
   }

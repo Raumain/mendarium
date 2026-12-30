@@ -1,10 +1,13 @@
 import type {
   ClientMessage,
   CreateRoomMessage,
+  JoinRoomMessage,
   ListThemesMessage,
+  PlayerJoinedMessage,
   ResumeHostMessage,
   RoomCreatedMessage,
   ServerMessage,
+  StartGameMessage,
   SubmitMessage,
   ThemesMessage,
 } from "@enquete/protocol";
@@ -57,6 +60,24 @@ export function parseClientMessage(raw: unknown): ClientMessage | null {
       };
       return message;
     }
+    case "join_room": {
+      if (!isString(raw.roomCode)) {
+        return null;
+      }
+      const message: JoinRoomMessage = { type: "join_room", roomCode: raw.roomCode };
+      return message;
+    }
+    case "start_game": {
+      if (!isString(raw.roomCode) || !isString(raw.hostToken)) {
+        return null;
+      }
+      const message: StartGameMessage = {
+        type: "start_game",
+        roomCode: raw.roomCode,
+        hostToken: raw.hostToken,
+      };
+      return message;
+    }
     case "submit": {
       if (!isString(raw.actionId)) {
         return null;
@@ -96,6 +117,35 @@ export function handleClientMessage(manager: RoomManager, message: ClientMessage
     }
     case "resume_host": {
       const result = manager.resumeHost({
+        roomCode: message.roomCode,
+        hostToken: message.hostToken,
+      });
+      if (!result.ok) {
+        return [{ type: "error", code: result.code, message: result.message }];
+      }
+      return filterOutboundMessages(result.room, { role: "host" });
+    }
+    case "join_room": {
+      const result = manager.joinRoom({ roomCode: message.roomCode });
+      if (!result.ok) {
+        return [{ type: "error", code: result.code, message: result.message }];
+      }
+      const joined: PlayerJoinedMessage = {
+        type: "player_joined",
+        roomCode: result.room.roomCode,
+        playerId: result.player.playerId,
+        playerToken: result.player.playerToken,
+      };
+      return [
+        joined,
+        ...filterOutboundMessages(result.room, {
+          role: "player",
+          playerId: result.player.playerId,
+        }),
+      ];
+    }
+    case "start_game": {
+      const result = manager.startGame({
         roomCode: message.roomCode,
         hostToken: message.hostToken,
       });

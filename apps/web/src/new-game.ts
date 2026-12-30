@@ -16,6 +16,9 @@ const ERROR_TEXT_BY_CODE: Record<ErrorCode, string> = {
   INVALID_HOST_TOKEN: "Session hôte invalide, reprends la partie depuis « Nouvelle partie ».",
   ROOM_CODE_EXHAUSTED: "Impossible de générer un code de partie unique, réessayez",
   INVALID_MESSAGE: "Message invalide.",
+  ROOM_FULL: "La partie est complète (4 joueurs maximum).",
+  NOT_HOST: "Seul l'hôte peut lancer l'enquête.",
+  NOT_ENOUGH_PLAYERS: "Il faut au moins 2 joueurs connectés pour lancer l'enquête.",
 };
 
 export function errorText(code: ErrorCode, message?: string | undefined): string {

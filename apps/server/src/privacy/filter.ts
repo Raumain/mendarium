@@ -27,6 +27,7 @@ export interface RoomPrivacyState {
   readonly journal: readonly PublicFact[];
   readonly frise: readonly PublicFriseEntry[];
   readonly notebook: readonly NotebookAnnotation[];
+  readonly connectedPlayers: number;
 }
 
 export function publicStateFor(room: RoomPrivacyState): PublicState {
@@ -52,6 +53,7 @@ export function publicStateFor(room: RoomPrivacyState): PublicState {
     journal: [...room.journal],
     frise: [...room.frise],
     notebook: [...room.notebook],
+    connectedPlayers: room.connectedPlayers,
   };
 }
 

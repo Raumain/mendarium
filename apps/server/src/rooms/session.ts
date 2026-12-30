@@ -2,6 +2,7 @@ export const ROOM_CODE_LENGTH = 5;
 // 32 caractères non ambigus (sans I, O, 0 ni 1) : 5 caractères = 32^5 ≈ 33 millions de codes.
 export const ROOM_CODE_ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
 export const HOST_TOKEN_BYTES = 32;
+export const PLAYER_TOKEN_BYTES = 32;
 export const GENERATED_SEED_LENGTH = 8;
 
 export type RandomInt = (maxExclusive: number) => number;
@@ -50,6 +51,15 @@ export function generateRoomCode(randomInt: RandomInt = secureRandomInt): string
 
 export function generateHostToken(randomBytes: RandomBytes = secureRandomBytes): string {
   const bytes = randomBytes(HOST_TOKEN_BYTES);
+  let token = "";
+  for (const byte of bytes) {
+    token += byte.toString(16).padStart(2, "0");
+  }
+  return token;
+}
+
+export function generatePlayerToken(randomBytes: RandomBytes = secureRandomBytes): string {
+  const bytes = randomBytes(PLAYER_TOKEN_BYTES);
   let token = "";
   for (const byte of bytes) {
     token += byte.toString(16).padStart(2, "0");
