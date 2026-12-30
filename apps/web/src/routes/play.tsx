@@ -5,6 +5,31 @@ import type {
   PublicState,
 } from "@enquete/protocol";
 import { type FormEvent, useEffect, useRef, useState } from "react";
+import {
+  EMBLEM_IMAGE,
+  initials,
+  JOIN_TABLE_BANNER,
+  locationImage,
+  playerColorClass,
+  portraitFor,
+  TAGLINE,
+} from "../art";
+import {
+  FamilyIcon,
+  IconArrowRight,
+  IconBook,
+  IconClock,
+  IconFile,
+  IconLock,
+  IconMask,
+  IconNotebook,
+  IconPin,
+  IconScales,
+  IconSparkles,
+  IconUsers,
+  MobileIcon,
+  PhaseIcon,
+} from "../icons";
 import { errorText } from "../new-game";
 import {
   addPrivateReading,
@@ -63,6 +88,36 @@ export interface PhoneSectionsProps {
 
 function NarrativeText({ children }: { readonly children: string }) {
   return <span className="phone-narrative">{singleLineText(children)}</span>;
+}
+
+function PhoneAvatar({
+  name,
+  image,
+  small = false,
+}: {
+  readonly name: string;
+  readonly image: string | null;
+  readonly small?: boolean | undefined;
+}) {
+  const className = `phone-avatar${small ? " phone-avatar--sm" : ""}`;
+  if (image === null) {
+    return (
+      <span className={`${className} monogram ${playerColorClass(name)}`} aria-hidden="true">
+        {initials(name)}
+      </span>
+    );
+  }
+  return (
+    <img
+      className={className}
+      src={image}
+      alt=""
+      width={512}
+      height={512}
+      loading="lazy"
+      decoding="async"
+    />
+  );
 }
 
 function AccusationLockForm({
@@ -140,21 +195,29 @@ export function PhoneSections({
   const accusationView = buildPhoneAccusationView(state);
   const convocationView = buildPhoneConvocationView(state, playerId);
   const currentLocation = currentPlayerLocation(state, playerId);
+  const currentLocationImage = currentLocation === null ? null : locationImage(currentLocation.id);
   const destinations = adjacentDestinations(state, playerId);
 
   return (
     <>
       <section className="phone-section">
-        <h2>Carte de rôle</h2>
-        <p>
+        <h2>
+          <IconBook className="section-icon" />
+          Carte de rôle
+        </h2>
+        <p className="phone-turn-count">
+          <IconClock className="icon" />
           Manches restantes : {resources.turns.remaining} / {resources.turns.total}
         </p>
         {roleCards.length === 0 ? (
-          <p>Aucune carte de rôle.</p>
+          <p className="phone-muted">Aucune carte de rôle.</p>
         ) : (
           <ul className="phone-list">
             {roleCards.map((card) => (
               <li key={card.family} className="phone-list-line phone-list-row">
+                <span className="phone-row-icon" aria-hidden="true">
+                  <FamilyIcon family={card.family} className="icon" />
+                </span>
                 <span className="phone-list-text">
                   {card.family} — {card.creditsRemaining}{" "}
                   {card.creditsRemaining === 1 ? "crédit" : "crédits"} — {card.holderLabel}
@@ -177,26 +240,50 @@ export function PhoneSections({
       </section>
       {state.phase === "investigation" ? (
         <section className="phone-section">
-          <h2>Action contextuelle</h2>
+          <h2>
+            <IconPin className="section-icon" />
+            Action contextuelle
+          </h2>
           {playerId === undefined ? (
-            <p>Identification du joueur…</p>
+            <p className="phone-muted">Identification du joueur…</p>
           ) : (
             <>
-              {currentLocation !== null ? <p>Lieu actuel : {currentLocation.name}</p> : null}
+              {currentLocation !== null ? (
+                <div
+                  className={`current-location${currentLocationImage === null ? " current-location--fallback" : ""}`}
+                >
+                  {currentLocationImage === null ? null : (
+                    <img
+                      className="current-location-image"
+                      src={currentLocationImage}
+                      alt=""
+                      width={800}
+                      height={600}
+                      loading="lazy"
+                      decoding="async"
+                    />
+                  )}
+                  <p className="current-location-label">
+                    <IconPin className="icon" />
+                    Lieu actuel : {currentLocation.name}
+                  </p>
+                </div>
+              ) : null}
               {destinations.length === 0 ? (
-                <p>Aucun lieu adjacent disponible.</p>
+                <p className="phone-muted">Aucun lieu adjacent disponible.</p>
               ) : (
-                <ul className="phone-list">
+                <ul className="phone-list phone-list--destinations">
                   {destinations.map((destination) => (
                     <li key={destination.id} className="phone-list-line phone-list-row">
                       <button type="button" onClick={() => onMove(destination.id)}>
+                        <IconArrowRight className="icon" />
                         Aller à {destination.name}
                       </button>
                     </li>
                   ))}
                 </ul>
               )}
-              <button type="button" onClick={onPassTurn}>
+              <button type="button" className="secondary phone-pass" onClick={onPassTurn}>
                 Passer la manche
               </button>
             </>
@@ -204,17 +291,27 @@ export function PhoneSections({
         </section>
       ) : null}
       {state.phase === "lobby" ? (
-        <p>En attente du lancement de l'enquête…</p>
+        <p className="phone-waiting">
+          <IconClock className="icon" />
+          En attente du lancement de l'enquête…
+        </p>
       ) : (
         <div className="phone-sections">
           <section className="phone-section">
-            <h2>Suspects</h2>
+            <h2>
+              <IconMask className="section-icon" />
+              Suspects
+            </h2>
             {suspectViews.length === 0 ? (
-              <p>Aucun suspect.</p>
+              <p className="phone-muted">Aucun suspect.</p>
             ) : (
               <ul className="phone-list">
                 {suspectViews.map((suspect) => (
                   <li key={suspect.id} className="phone-list-narrative">
+                    <PhoneAvatar
+                      name={suspect.name}
+                      image={portraitFor(suspect.id) ?? portraitFor(suspect.name)}
+                    />
                     <NarrativeText>{formatPhoneSuspectRow(suspect)}</NarrativeText>
                   </li>
                 ))}
@@ -222,15 +319,34 @@ export function PhoneSections({
             )}
           </section>
           <section className="phone-section">
-            <h2>Lieux connus</h2>
+            <h2>
+              <IconPin className="section-icon" />
+              Lieux connus
+            </h2>
             {locationViews.length === 0 ? (
-              <p>Aucun lieu connu.</p>
+              <p className="phone-muted">Aucun lieu connu.</p>
             ) : (
               <ul className="phone-list">
                 {locationViews.map((location) => {
                   const row = formatPhoneLocationRow(location);
+                  const image = locationImage(location.id);
                   return (
                     <li key={location.id} className="phone-list-line" title={row}>
+                      {image === null ? (
+                        <span className="phone-place-icon" aria-hidden="true">
+                          <IconPin className="icon" />
+                        </span>
+                      ) : (
+                        <img
+                          className="phone-place-thumb"
+                          src={image}
+                          alt=""
+                          width={800}
+                          height={600}
+                          loading="lazy"
+                          decoding="async"
+                        />
+                      )}
                       {row}
                     </li>
                   );
@@ -239,13 +355,19 @@ export function PhoneSections({
             )}
           </section>
           <section className="phone-section">
-            <h2>Dossier de preuves</h2>
+            <h2>
+              <IconFile className="section-icon" />
+              Dossier de preuves
+            </h2>
             {readings.length === 0 ? (
-              <p>Aucune lecture privée pour l'instant.</p>
+              <p className="phone-muted">Aucune lecture privée pour l'instant.</p>
             ) : (
               <ul className="phone-list">
                 {readings.map((reading) => (
                   <li key={reading.id} className="phone-list-narrative">
+                    <span className="phone-row-icon phone-row-icon--narrative" aria-hidden="true">
+                      <IconFile className="icon" />
+                    </span>
                     <NarrativeText>{reading.text}</NarrativeText>
                     {state.phase === "investigation" ? (
                       isReadingPublished(state, reading.id) ? (
@@ -262,9 +384,12 @@ export function PhoneSections({
             )}
           </section>
           <section className="phone-section">
-            <h2>Carnet</h2>
+            <h2>
+              <IconNotebook className="section-icon" />
+              Carnet
+            </h2>
             {notebookEntries.length === 0 ? (
-              <p>Aucune entrée dans le carnet pour l'instant.</p>
+              <p className="phone-muted">Aucune entrée dans le carnet pour l'instant.</p>
             ) : (
               <ol className="phone-list">
                 {notebookEntries.map((entry) => {
@@ -279,6 +404,9 @@ export function PhoneSections({
                   );
                   return (
                     <li key={entry.id} className="phone-list-narrative">
+                      <span className="phone-row-icon phone-row-icon--narrative" aria-hidden="true">
+                        <IconNotebook className="icon" />
+                      </span>
                       <NarrativeText>{row}</NarrativeText>
                     </li>
                   );
@@ -287,15 +415,21 @@ export function PhoneSections({
             )}
           </section>
           <section className="phone-section">
-            <h2>Frise</h2>
+            <h2>
+              <IconClock className="section-icon" />
+              Frise
+            </h2>
             {friseEntries.length === 0 ? (
-              <p>Aucun événement dans la frise pour l'instant.</p>
+              <p className="phone-muted">Aucun événement dans la frise pour l'instant.</p>
             ) : (
               <ol className="phone-list">
                 {friseEntries.map((entry) => {
                   const row = singleLineText(`Manche ${entry.round} — ${entry.text}`);
                   return (
                     <li key={entry.factId} className="phone-list-narrative">
+                      <span className="phone-row-icon phone-row-icon--narrative" aria-hidden="true">
+                        <IconClock className="icon" />
+                      </span>
                       <NarrativeText>{row}</NarrativeText>
                     </li>
                   );
@@ -304,9 +438,15 @@ export function PhoneSections({
             )}
           </section>
           {accusationView !== null ? (
-            <section className="phone-section">
-              <h2>Accusation</h2>
-              <p>Verrouillage individuel : un suspect et un mobile, sans correction.</p>
+            <section className="phone-section phone-section--accusation">
+              <h2>
+                <IconScales className="section-icon" />
+                Accusation
+              </h2>
+              <p className="accusation-note">
+                <IconLock className="icon" />
+                Verrouillage individuel : un suspect et un mobile, sans correction.
+              </p>
               {state.phase === "investigation" ? (
                 <div className="phone-convocation">
                   {convocationView === null ? (
@@ -334,31 +474,44 @@ export function PhoneSections({
               ) : null}
               {state.phase === "investigation" ? (
                 lockedAccusation !== undefined && lockedAccusation !== null ? (
-                  <p>Accusation verrouillée.</p>
+                  <p className="phone-locked-accusation">
+                    <IconLock className="icon" />
+                    Accusation verrouillée.
+                  </p>
                 ) : onLockAccusation === undefined ? null : (
                   <AccusationLockForm accusationView={accusationView} onLock={onLockAccusation} />
                 )
               ) : null}
               <h3>Suspects</h3>
               {accusationView.suspects.length === 0 ? (
-                <p>Aucun suspect.</p>
+                <p className="phone-muted">Aucun suspect.</p>
               ) : (
                 <ul className="phone-list">
                   {accusationView.suspects.map((suspect) => (
-                    <li key={suspect.id} className="phone-list-line">
-                      {suspect.name} — {suspect.role}
+                    <li key={suspect.id} className="phone-list-line phone-list-row">
+                      <PhoneAvatar
+                        name={suspect.name}
+                        image={portraitFor(suspect.id) ?? portraitFor(suspect.name)}
+                        small
+                      />
+                      <span className="phone-list-text">
+                        {suspect.name} — {suspect.role}
+                      </span>
                     </li>
                   ))}
                 </ul>
               )}
               <h3>Mobiles</h3>
               {accusationView.mobiles.length === 0 ? (
-                <p>Aucun mobile.</p>
+                <p className="phone-muted">Aucun mobile.</p>
               ) : (
                 <ul className="phone-list">
                   {accusationView.mobiles.map((mobile) => (
-                    <li key={mobile.id} className="phone-list-line">
-                      {mobile.label}
+                    <li key={mobile.id} className="phone-list-line phone-list-row">
+                      <span className="phone-row-icon" aria-hidden="true">
+                        <MobileIcon mobileId={mobile.id} label={mobile.label} className="icon" />
+                      </span>
+                      <span className="phone-list-text">{mobile.label}</span>
                     </li>
                   ))}
                 </ul>
@@ -644,37 +797,82 @@ export function PlayPage() {
   const playerId = session?.playerId;
 
   return (
-    <main className="page">
-      <section className="card">
-        <h1>Mendarium</h1>
-        {state !== null ? (
-          <>
-            <p className="room-code">{state.roomCode}</p>
-            <dl className="details">
-              <dt>Phase</dt>
-              <dd>{PHASE_LABELS[state.phase]}</dd>
-              <dt>Joueurs connectés</dt>
-              <dd>{state.connectedPlayers}</dd>
-            </dl>
-            <PhoneSections
-              state={state}
-              readings={readings}
-              playerId={playerId}
-              onMove={moveTo}
-              onPassTurn={passTurn}
-              onTakeCard={takeCard}
-              onDropCard={dropCard}
-              onPublishReading={publishReading}
-              onProposeConvocation={proposeConvocation}
-              onRespondConvocation={respondConvocation}
-              lockedAccusation={lockedAccusation}
-              onLockAccusation={lockAccusation}
+    <main className="page page--phone">
+      <section className="card phone-card">
+        <header className="phone-header">
+          <div className="phone-brand">
+            <img
+              className="phone-emblem"
+              src={EMBLEM_IMAGE}
+              alt=""
+              width={256}
+              height={256}
+              decoding="async"
             />
-          </>
+            <h1>Mendarium</h1>
+          </div>
+          {state !== null ? (
+            <>
+              <p className="room-code room-code--pill">{state.roomCode}</p>
+              <dl className="details details--phone">
+                <div className="detail-chip">
+                  <dt>Phase</dt>
+                  <dd>
+                    <span className="phase-pill">
+                      <PhaseIcon phase={state.phase} className="icon" />
+                      {PHASE_LABELS[state.phase]}
+                    </span>
+                  </dd>
+                </div>
+                <div className="detail-chip">
+                  <dt>
+                    <IconUsers className="icon" />
+                    Joueurs connectés
+                  </dt>
+                  <dd>{state.connectedPlayers}</dd>
+                </div>
+              </dl>
+            </>
+          ) : null}
+        </header>
+        {state !== null ? (
+          <PhoneSections
+            state={state}
+            readings={readings}
+            playerId={playerId}
+            onMove={moveTo}
+            onPassTurn={passTurn}
+            onTakeCard={takeCard}
+            onDropCard={dropCard}
+            onPublishReading={publishReading}
+            onProposeConvocation={proposeConvocation}
+            onRespondConvocation={respondConvocation}
+            lockedAccusation={lockedAccusation}
+            onLockAccusation={lockAccusation}
+          />
         ) : session !== null ? (
-          <p>Connexion à la partie {session.roomCode}…</p>
+          <p className="loading-note">
+            <IconClock className="icon" />
+            Connexion à la partie {session.roomCode}…
+          </p>
         ) : (
-          <p>Rejoins une partie avec le code affiché sur l'écran hôte.</p>
+          <>
+            <div className="join-hero">
+              <img
+                className="join-hero-image"
+                src={JOIN_TABLE_BANNER}
+                alt=""
+                width={1200}
+                height={500}
+                decoding="async"
+              />
+              <div className="join-hero-overlay">
+                <IconSparkles className="icon icon--large" />
+                <p className="join-tagline">{TAGLINE}</p>
+              </div>
+            </div>
+            <p className="join-intro">Rejoins une partie avec le code affiché sur l'écran hôte.</p>
+          </>
         )}
         {error !== null ? (
           <p role="alert" className="error">
