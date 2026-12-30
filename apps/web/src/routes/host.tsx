@@ -1,6 +1,7 @@
 import type { PublicState, ThemeSummary } from "@enquete/protocol";
 import { useNavigate } from "@tanstack/react-router";
 import { type FormEvent, useEffect, useRef, useState } from "react";
+import { buildFriseEntries, buildHostLocationViews, buildRoleCardViews } from "../host-view";
 import { buildStartGameMessage, canStartGame, MIN_CONNECTED_PLAYERS } from "../lobby";
 import { buildCreateRoomMessage, errorText } from "../new-game";
 import {
@@ -179,6 +180,7 @@ function RoomScreen({ roomCode }: { readonly roomCode: string }) {
   const [state, setState] = useState<PublicState | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [copied, setCopied] = useState(false);
+  const [seedCopied, setSeedCopied] = useState(false);
   const [codeInput, setCodeInput] = useState(roomCode);
   const [starting, setStarting] = useState(false);
   const [hostToken] = useState(() => hostTokenFor(roomCode));
@@ -249,6 +251,18 @@ function RoomScreen({ roomCode }: { readonly roomCode: string }) {
     }
   };
 
+  const copySeed = async () => {
+    if (state === null || typeof navigator === "undefined" || navigator.clipboard === undefined) {
+      return;
+    }
+    try {
+      await navigator.clipboard.writeText(state.seed);
+      setSeedCopied(true);
+    } catch {
+      setSeedCopied(false);
+    }
+  };
+
   const goToCode = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     const next = normalizeRoomCode(codeInput);
@@ -258,9 +272,17 @@ function RoomScreen({ roomCode }: { readonly roomCode: string }) {
     void navigate({ to: "/host", search: { code: next } });
   };
 
+  const locationViews = state === null ? [] : buildHostLocationViews(state);
+  const roleCardViews = state === null ? [] : buildRoleCardViews(state);
+  const friseEntries = state === null ? [] : buildFriseEntries(state);
+  const locationNames =
+    state === null
+      ? new Map<string, string>()
+      : new Map(state.locations.map((l) => [l.id, l.name]));
+
   return (
-    <main className="page">
-      <section className="card">
+    <main className="page host-page">
+      <section className="card card--wide">
         <h1>Partie</h1>
         <p className="room-code">{roomCode}</p>
         <button
@@ -276,11 +298,26 @@ function RoomScreen({ roomCode }: { readonly roomCode: string }) {
             <dt>Thème</dt>
             <dd>{state.themeId}</dd>
             <dt>Seed</dt>
-            <dd>{state.seed}</dd>
+            <dd>
+              <span className="seed-value">{state.seed}</span>{" "}
+              <button
+                type="button"
+                className="secondary"
+                onClick={() => {
+                  void copySeed();
+                }}
+              >
+                {seedCopied ? "Seed copiée" : "Copier la seed"}
+              </button>
+            </dd>
             <dt>Phase</dt>
             <dd>{PHASE_LABELS[state.phase]}</dd>
             <dt>Joueurs connectés</dt>
             <dd>{state.connectedPlayers}</dd>
+            <dt>Manches restantes</dt>
+            <dd>
+              {state.turns.remaining} / {state.turns.total}
+            </dd>
           </dl>
         ) : error === null ? (
           <p>Connexion à la partie…</p>
@@ -293,6 +330,105 @@ function RoomScreen({ roomCode }: { readonly roomCode: string }) {
             <button type="button" disabled={!canStartGame(state) || starting} onClick={startGame}>
               Lancer l'enquête
             </button>
+          </div>
+        ) : null}
+        {state !== null ? (
+          <div className="host-sections">
+            <section aria-labelledby="role-cards-heading" className="host-section">
+              <h2 id="role-cards-heading">Réserve des cartes de rôle</h2>
+              <ul className="role-cards">
+                {roleCardViews.map((card) => (
+                  <li key={card.family}>
+                    <strong>{card.family}</strong> — {card.creditsRemaining} crédits —{" "}
+                    {card.holderLabel}
+                  </li>
+                ))}
+              </ul>
+            </section>
+            <section aria-labelledby="narration-heading" className="host-section">
+              <h2 id="narration-heading">Narration</h2>
+              <p>{state.narration.briefing}</p>
+              <p>{state.narration.intro}</p>
+            </section>
+            <section aria-labelledby="map-heading" className="host-section">
+              <h2 id="map-heading">Carte des 6 lieux</h2>
+              <div className="location-grid">
+                {locationViews.map((location) => (
+                  <article key={location.id} className="location-card">
+                    <h3>{location.name}</h3>
+                    <p className="location-description">{location.description}</p>
+                    <p className="location-neighbors">
+                      Voisins :{" "}
+                      {location.neighbors.length === 0
+                        ? "aucun"
+                        : location.neighbors.map((neighbor) => neighbor.name).join(", ")}
+                    </p>
+                    {location.players.length > 0 ? (
+                      <p className="location-players">
+                        Avatars :{" "}
+                        {location.players
+                          .map((player) => `${player.label}${player.connected ? "" : " (absent)"}`)
+                          .join(", ")}
+                      </p>
+                    ) : null}
+                    {location.suspects.length > 0 ? (
+                      <p className="location-suspects">
+                        Jetons suspects :{" "}
+                        {location.suspects.map((suspect) => suspect.name).join(", ")}
+                      </p>
+                    ) : null}
+                    {location.discoveredPois.length > 0 ? (
+                      <p className="location-pois">
+                        Points d'intérêt :{" "}
+                        {location.discoveredPois.map((poi) => poi.name).join(", ")}
+                      </p>
+                    ) : null}
+                  </article>
+                ))}
+              </div>
+            </section>
+            <section aria-labelledby="pois-heading" className="host-section">
+              <h2 id="pois-heading">Points d'intérêt découverts</h2>
+              {state.discoveredPois.length === 0 ? (
+                <p>Aucun point d'intérêt découvert pour l'instant.</p>
+              ) : (
+                <ul className="discovered-pois">
+                  {state.discoveredPois.map((poi) => (
+                    <li key={poi.id}>
+                      {poi.name} — {locationNames.get(poi.locationId) ?? poi.locationId}
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </section>
+            <section aria-labelledby="journal-heading" className="host-section">
+              <h2 id="journal-heading">Journal public</h2>
+              {state.journal.length === 0 ? (
+                <p>Aucune entrée dans le journal public pour l'instant.</p>
+              ) : (
+                <ul className="journal-list">
+                  {state.journal.map((fact) => (
+                    <li key={fact.id}>
+                      Manche {fact.round} — {fact.text}
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </section>
+            <section aria-labelledby="frise-heading" className="host-section">
+              <h2 id="frise-heading">Frise chronologique</h2>
+              {friseEntries.length === 0 ? (
+                <p>Aucun événement dans la frise chronologique pour l'instant.</p>
+              ) : (
+                <ul className="frise-list">
+                  {friseEntries.map((entry) => (
+                    <li key={entry.factId}>
+                      Manche {entry.round} — {entry.text}
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </section>
           </div>
         ) : null}
         {error !== null ? (
