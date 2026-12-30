@@ -1,0 +1,15 @@
+name: gate
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  gate:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Construire la cible ci
+        run: docker compose build gate
+      - name: Exécuter le gate dans le conteneur
+        run: docker compose run --rm gate bun run gate
