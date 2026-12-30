@@ -566,11 +566,17 @@ test("deux acteurs différents avec le même actionId exercent chacun leur actio
   const state = makeState({
     cardHolders: { ...CARD_HOLDERS, Fouille: "alice", Interrogatoire: "bob" },
   });
+  const interrogated = MOVE_INVESTIGATION.suspects.find(
+    (suspect) => suspect.initialLocationId === MOVE_INVESTIGATION.startLocationId,
+  );
+  if (interrogated === undefined) {
+    throw new Error("un suspect doit être présent au lieu de départ");
+  }
   const bobTurn: RoundTurn = {
     kind: "action",
     actorId: "bob",
     family: "Interrogatoire",
-    target: { type: "poi", poiId: "salon-bougie" },
+    target: { type: "suspect", suspectId: interrogated.id },
     publicText: "Bob interroge le majordome.",
     privateText: "Indice privé de Bob.",
   };

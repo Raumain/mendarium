@@ -83,6 +83,7 @@ export type RoundErrorCode =
   | "UNKNOWN_TARGET"
   | "TARGET_NOT_HERE"
   | "TARGET_LOCKED"
+  | "WRONG_ACTION_FAMILY"
   | TurnBudgetErrorCode;
 
 export type RoundResult = SubmissionOutcome<RoundState, RoundErrorCode>;
@@ -227,11 +228,14 @@ export function resolveRoundTurn(
     if (!resolution.ok) {
       return { ok: false, code: resolution.code, state };
     }
+    actionEvidence = resolution.resolved.evidence;
+    if (actionEvidence !== undefined && actionEvidence.action.family !== turn.family) {
+      return { ok: false, code: "WRONG_ACTION_FAMILY", state };
+    }
     const actorLocation = state.positions[turn.actorId] ?? investigation.startLocationId;
     if (actorLocation !== resolution.resolved.locationId) {
       return { ok: false, code: "TARGET_NOT_HERE", state };
     }
-    actionEvidence = resolution.resolved.evidence;
     if (actionEvidence !== undefined && actionEvidence.requires.length > 0) {
       // Les pièces et lectures privées restent au joueur qui les a obtenues : le verrou
       // ne se déverrouille que pour l'acteur qui détient tous les prérequis.

@@ -20,7 +20,8 @@ export type ErrorCode =
   | "NOT_ADJACENT"
   | "UNKNOWN_TARGET"
   | "TARGET_NOT_HERE"
-  | "TARGET_LOCKED";
+  | "TARGET_LOCKED"
+  | "WRONG_ACTION_FAMILY";
 
 export const ERROR_MESSAGES: Readonly<Record<ErrorCode, string>> = {
   PHASE_CLOSED: "Cette phase n'accepte pas cette action.",
@@ -43,6 +44,7 @@ export const ERROR_MESSAGES: Readonly<Record<ErrorCode, string>> = {
   UNKNOWN_TARGET: "Cette cible est inconnue.",
   TARGET_NOT_HERE: "Cette cible n'est pas dans le lieu de votre avatar.",
   TARGET_LOCKED: "Cette cible est verrouillée par une pièce que vous ne détenez pas.",
+  WRONG_ACTION_FAMILY: "Cette action ne correspond pas à la famille de rôle requise pour cette cible.",
 };
 
 export interface ThemeSummary {
