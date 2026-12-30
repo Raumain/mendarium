@@ -144,7 +144,6 @@ function createReading(
   investigation: Investigation,
   actorId: string,
   family: ActionFamily,
-  privateText: string,
 ): void {
   const evidence = investigation.evidence.find(
     (candidate) =>
@@ -168,8 +167,6 @@ function createReading(
       actorId,
       family,
       target: { type: "poi", poiId: target.poiId },
-      publicText: "Fait public issu de l'action.",
-      privateText,
       evidenceId: evidence.id,
     },
   });
@@ -215,19 +212,14 @@ test("parseClientMessage accepte publish_reading et refuse les identifiants inva
 
 test("verser une lecture la publie sur l'écran hôte, gratuitement et irréversiblement", () => {
   const { manager, roomCode, investigation } = startedRoom(2);
-  createReading(
-    manager,
-    roomCode,
-    investigation,
-    "player-1",
-    "Fouille",
-    "Lecture privée à verser au dossier.",
-  );
+  createReading(manager, roomCode, investigation, "player-1", "Fouille");
   const before = manager.getRoom(roomCode);
   if (before === undefined) {
     throw new Error("room introuvable");
   }
   expect(before.readings).toHaveLength(1);
+  const readingText = before.readings[0]?.text ?? "";
+  expect(readingText.length).toBeGreaterThan(0);
   const lastRound = before.journal[before.journal.length - 1]?.round ?? 1;
 
   const published = handleClientMessage(
@@ -243,7 +235,7 @@ test("verser une lecture la publie sur l'écran hôte, gratuitement et irrévers
   expect(fact).toEqual({
     id: `fact-${before.journal.length + 1}`,
     round: lastRound,
-    text: "Lecture privée à verser au dossier.",
+    text: readingText,
     readingId: "reading-1",
   });
   expect(state.frise).toContainEqual({ factId: fact?.id ?? "", round: lastRound });
@@ -311,14 +303,7 @@ test("verser une lecture la publie sur l'écran hôte, gratuitement et irrévers
 
 test("verser une lecture est refusé après le début de la révélation", () => {
   const { manager, roomCode, investigation } = startedRoom(2);
-  createReading(
-    manager,
-    roomCode,
-    investigation,
-    "player-1",
-    "Fouille",
-    "Lecture versée trop tard.",
-  );
+  createReading(manager, roomCode, investigation, "player-1", "Fouille");
   consumeRemainingTurns(manager, roomCode, investigation, "player-1");
   const room = manager.getRoom(roomCode);
   if (room === undefined) {

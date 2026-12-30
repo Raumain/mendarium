@@ -79,8 +79,6 @@ function actionTurn(overrides: Partial<Extract<RoundTurn, { kind: "action" }>> =
     actorId: "alice",
     family: "Fouille",
     target: { type: "poi", poiId: "salon-bougie" },
-    publicText: "Alice agit.",
-    privateText: "Lecture privée d'Alice.",
     ...overrides,
   };
 }
@@ -153,8 +151,6 @@ test("une action identifiée seulement par son evidenceId valide le lieu de sa c
     kind: "action",
     actorId: "alice",
     family: target.action.family,
-    publicText: "Alice consulte les archives.",
-    privateText: "Lecture privée d'Alice.",
     evidenceId: target.id,
   };
 
@@ -433,8 +429,6 @@ test("une cible inconnue est refusée UNKNOWN_TARGET sans mutation", () => {
       kind: "action",
       actorId: "alice",
       family: "Fouille",
-      publicText: "Alice agit sans cible.",
-      privateText: "Lecture privée d'Alice.",
     },
   ];
 

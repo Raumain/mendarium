@@ -1,4 +1,5 @@
 import { afterAll, expect, test } from "bun:test";
+import { getTheme } from "@enquete/content";
 import type { Investigation } from "@enquete/engine";
 import { type ClientMessage, ERROR_MESSAGES, type ServerMessage } from "@enquete/protocol";
 import {
@@ -92,12 +93,20 @@ function startRoom(
   return { manager, roomCode };
 }
 
+const PACK = getTheme(THEME_ID);
+const ACTION_POI_ID = "salon-bougie";
+const ACTION_POI_NAME =
+  PACK.locations.flatMap((location) => location.pois).find((poi) => poi.id === ACTION_POI_ID)
+    ?.name ?? ACTION_POI_ID;
+const ACTION_PUBLIC_TEXT = `Fouille — ${ACTION_POI_NAME} : aucun élément matériel relevé.`;
+const ACTION_PRIVATE_TEXT = PACK.narration.pois[ACTION_POI_ID]?.foundText ?? "";
+if (ACTION_PRIVATE_TEXT === "") {
+  throw new Error("le pack doit fournir foundText pour salon-bougie");
+}
 const ACTION_TURN = {
   kind: "action",
   family: "Fouille",
-  target: { type: "poi", poiId: "salon-bougie" },
-  publicText: "Le joueur 1 fouille le bureau.",
-  privateText: "Indice privé du joueur 1.",
+  target: { type: "poi", poiId: ACTION_POI_ID },
 } as const;
 
 test("une action acceptée ajoute un fait public et une entrée de frise visibles par l'hôte", () => {
@@ -113,7 +122,7 @@ test("une action acceptée ajoute un fait public et une entrée de frise visible
   if (!result.ok) {
     throw new Error(`l'action doit être acceptée : ${result.code}`);
   }
-  expect(result.room.journal).toEqual([{ id: "fact-1", round: 1, text: ACTION_TURN.publicText }]);
+  expect(result.room.journal).toEqual([{ id: "fact-1", round: 1, text: ACTION_PUBLIC_TEXT }]);
   expect(result.room.frise).toEqual([{ factId: "fact-1", round: 1 }]);
   expect(result.room.turnsRemaining).toBe(19);
   expect(result.room.creditsRemaining.Fouille).toBe(3);
@@ -126,11 +135,11 @@ test("une action acceptée ajoute un fait public et une entrée de frise visible
     throw new Error("l'hôte doit recevoir l'état public");
   }
   expect(stateMessage.state.journal).toEqual([
-    { id: "fact-1", round: 1, text: ACTION_TURN.publicText },
+    { id: "fact-1", round: 1, text: ACTION_PUBLIC_TEXT },
   ]);
   expect(stateMessage.state.frise).toEqual([{ factId: "fact-1", round: 1 }]);
   expect(stateMessage.state.turns.remaining).toBe(19);
-  expect(JSON.stringify(hostMessages)).not.toContain(ACTION_TURN.privateText);
+  expect(JSON.stringify(hostMessages)).not.toContain(ACTION_PRIVATE_TEXT);
 });
 
 test("le rejeu de la même soumission ne duplique ni le journal ni la frise", () => {
@@ -161,9 +170,7 @@ test("une action refusée laisse le journal, la frise et le budget intacts", () 
       turn: {
         kind: "action",
         family: "Fouille",
-        target: { type: "poi", poiId: "salon-bougie" },
-        publicText: "Le joueur 2 tente une fouille.",
-        privateText: "Lecture privée.",
+        target: { type: "poi", poiId: ACTION_POI_ID },
       },
     },
     { roomCode, viewer: { role: "player", playerId: "player-2" } },
@@ -267,8 +274,6 @@ test("une preuve révélant un secret ajoute un fait secret et une entrée de fr
         kind: "action",
         actorId: "player-1",
         family: prereq.action.family,
-        publicText: `Prérequis ${index + 1}.`,
-        privateText: `Lecture privée ${index + 1}.`,
         evidenceId: prereq.id,
       },
     });
@@ -278,14 +283,10 @@ test("une preuve révélant un secret ajoute un fait secret et une entrée de fr
     }
     current = prereqResult.room;
   }
-  const publicText = "Une preuve est examinée.";
-  const privateText = "Lecture privée de la preuve.";
   const turn = {
     kind: "action",
     actorId: "player-1",
     family: candidate.action.family,
-    publicText,
-    privateText,
     evidenceId: candidate.id,
   } as const;
   const target = candidate.action.target;
@@ -293,10 +294,15 @@ test("une preuve révélant un secret ajoute un fait secret et une entrée de fr
     target.type === "suspect"
       ? room.investigation.suspects.find((suspect) => suspect.id === target.suspectId)
       : undefined;
+  const analysisLocationName = PACK.locations.find(
+    (location) => location.id === candidate.action.locationId,
+  )?.name;
   const expectedPublicFact =
-    confronted === undefined
-      ? turn.publicText
-      : `Confrontation avec ${confronted.name} : une pièce contredit sa version.`;
+    confronted !== undefined
+      ? `Confrontation avec ${confronted.name} : une pièce contredit sa version.`
+      : candidate.action.family === "Analyse"
+        ? `Analyse — ${analysisLocationName ?? candidate.action.locationId} : une pièce est examinée au créneau ${candidate.slot}.`
+        : candidate.text;
 
   const result = manager.submitTurn({ roomCode, actionId: "action-secret", turn });
 
@@ -575,8 +581,6 @@ test("un submit WebSocket avec preuve secrète diffuse état, frise et secret_re
       turn: {
         kind: "action",
         family: prereq.action.family,
-        publicText: `Prérequis ${index + 1}.`,
-        privateText: `Lecture privée ${index + 1}.`,
         evidenceId: prereq.id,
       },
     });
@@ -586,25 +590,26 @@ test("un submit WebSocket avec preuve secrète diffuse état, frise et secret_re
     );
   }
 
-  const publicText = "Le joueur 1 examine une preuve secrète.";
-  const privateText = "Lecture privée secrète du joueur 1.";
   const target = candidate.action.target;
   const confronted =
     target.type === "suspect"
       ? room.investigation.suspects.find((suspect) => suspect.id === target.suspectId)
       : undefined;
+  const analysisLocationName = PACK.locations.find(
+    (location) => location.id === candidate.action.locationId,
+  )?.name;
   const expectedPublicFact =
-    confronted === undefined
-      ? publicText
-      : `Confrontation avec ${confronted.name} : une pièce contredit sa version.`;
+    confronted !== undefined
+      ? `Confrontation avec ${confronted.name} : une pièce contredit sa version.`
+      : candidate.action.family === "Analyse"
+        ? `Analyse — ${analysisLocationName ?? candidate.action.locationId} : une pièce est examinée au créneau ${candidate.slot}.`
+        : candidate.text;
   player1.send({
     type: "submit",
     actionId: "action-secret-ws",
     turn: {
       kind: "action",
       family: candidate.action.family,
-      publicText,
-      privateText,
       evidenceId: candidate.id,
     },
   });
@@ -633,7 +638,6 @@ test("un submit WebSocket avec preuve secrète diffuse état, frise et secret_re
   );
   expect(hostSecret.factId).toBe(secretFact.id);
   expect(host.messages.some((message) => message.type === "private_reading")).toBe(false);
-  expect(JSON.stringify(host.messages)).not.toContain(privateText);
 
   const player2State = expectType(
     await player2.waitFor(
@@ -654,7 +658,6 @@ test("un submit WebSocket avec preuve secrète diffuse état, frise et secret_re
     "secret_revealed",
   );
   expect(player2.messages.some((message) => message.type === "private_reading")).toBe(false);
-  expect(JSON.stringify(player2.messages)).not.toContain(privateText);
 
   const player1State = expectType(
     await player1.waitFor(
@@ -684,8 +687,8 @@ test("un submit WebSocket avec preuve secrète diffuse état, frise et secret_re
   expect(privateReading.reading.actorId).toBe("player-1");
   expect(privateReading.reading.text.length).toBeGreaterThan(0);
   if (confronted === undefined) {
-    expect(privateReading.reading.text).toBe(privateText);
-  } else {
-    expect(privateReading.reading.text).not.toBe(privateText);
+    expect(privateReading.reading.text).toBe(candidate.text);
   }
+  expect(JSON.stringify(host.messages)).not.toContain(privateReading.reading.text);
+  expect(JSON.stringify(player2.messages)).not.toContain(privateReading.reading.text);
 });

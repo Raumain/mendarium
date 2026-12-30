@@ -26,7 +26,6 @@ import { RoomManager } from "../src/rooms/manager";
 const SEED = "mendarium-confidentialite";
 const THEME_ID = "mendarium-manoir";
 const HOST_TOKEN = "host-token";
-const PRIVATE_SENTINEL = "SECRET-PRIVE-JOUEUR-1";
 const HOST: Viewer = { role: "host" };
 const PLAYER_ONE: Viewer = { role: "player", playerId: "player-1" };
 const PLAYER_TWO: Viewer = { role: "player", playerId: "player-2" };
@@ -189,8 +188,6 @@ function confrontationTurn(actorId: string, suspectId: string, evidenceId?: stri
     actorId,
     family: "Interrogatoire",
     target: { type: "suspect", suspectId, question: "confronte_a_piece" },
-    publicText: "Texte public client.",
-    privateText: "Texte privé client.",
     ...(evidenceId === undefined ? {} : { evidenceId }),
   };
 }
@@ -248,8 +245,6 @@ test("confronter un suspect innocent à une pièce détenue révèle son secret 
       actorId: "player-1",
       family: required.action.family,
       evidenceId: required.id,
-      publicText: "Fouille de la pièce.",
-      privateText: PRIVATE_SENTINEL,
     },
   });
   if (!obtain.ok) {
@@ -274,8 +269,6 @@ test("confronter un suspect innocent à une pièce détenue révèle son secret 
       family: "Interrogatoire",
       target: { type: "suspect", suspectId: innocent.id, question: "confronte_a_piece" },
       evidenceId: required.id,
-      publicText: "Texte public client.",
-      privateText: "Texte privé client.",
     },
   });
   if (!confront.ok) {
@@ -334,9 +327,15 @@ test("confronter un suspect innocent à une pièce détenue révèle son secret 
   ]);
   expect(publicPayload).not.toMatch(/innocent|blanchi|coupable|verdict/i);
 
-  expect(JSON.stringify(playerOneMessages)).toContain(PRIVATE_SENTINEL);
-  expect(JSON.stringify(hostMessages)).not.toContain(PRIVATE_SENTINEL);
-  expect(JSON.stringify(playerTwoMessages)).not.toContain(PRIVATE_SENTINEL);
+  const playerOneReadings = playerOneMessages.filter(
+    (message) => message.type === "private_reading",
+  );
+  expect(playerOneReadings).toHaveLength(2);
+  for (const privateReading of playerOneReadings) {
+    expect(privateReading.reading.text.length).toBeGreaterThan(0);
+    expect(JSON.stringify(hostMessages)).not.toContain(privateReading.reading.text);
+    expect(JSON.stringify(playerTwoMessages)).not.toContain(privateReading.reading.text);
+  }
   expect(hostMessages.some((message) => message.type === "private_reading")).toBe(false);
   expect(playerTwoMessages.some((message) => message.type === "private_reading")).toBe(false);
 });

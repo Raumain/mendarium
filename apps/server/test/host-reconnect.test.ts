@@ -1,4 +1,5 @@
 import { afterAll, expect, test } from "bun:test";
+import { getTheme } from "@enquete/content";
 import type { ClientMessage, ServerMessage } from "@enquete/protocol";
 import { RoomManager } from "../src/index";
 import { createApp } from "../src/ws";
@@ -184,8 +185,12 @@ test("l'hôte se reconnecte par le code et le jeton, rattrape l'état complet et
     "player1 détient la carte de rôle",
   );
 
-  const publicFact = "Le joueur 1 explore le point d'intérêt du salon.";
-  const privateReading = "Lecture privée que l'hôte ne doit jamais recevoir.";
+  const publicFact = evidence.text;
+  const privateReading =
+    getTheme(THEME_ID).narration.pois[evidence.action.target.poiId]?.foundText ?? "";
+  if (privateReading === "") {
+    throw new Error("le pack doit fournir foundText pour le point d'intérêt");
+  }
   player1.send({
     type: "submit",
     actionId: "host-reconnect-action-1",
@@ -193,8 +198,6 @@ test("l'hôte se reconnecte par le code et le jeton, rattrape l'état complet et
       kind: "action",
       family,
       target: { type: "poi", poiId: evidence.action.target.poiId },
-      publicText: publicFact,
-      privateText: privateReading,
     },
   });
   await player1.waitFor(

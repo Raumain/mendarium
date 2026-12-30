@@ -17,6 +17,7 @@ import {
   type SubmittedActionTarget,
 } from "@enquete/protocol";
 import { resolveInterrogation } from "./interrogation";
+import { resolveRoleAction } from "./role-action";
 import { findSecretDiscovery } from "./secret-discovery";
 import { applySubmission, type SubmissionOutcome } from "./state-machine";
 import {
@@ -99,8 +100,6 @@ export type RoundTurn =
       readonly actorId: string;
       readonly family: ActionFamily;
       readonly target?: SubmittedActionTarget;
-      readonly publicText: string;
-      readonly privateText: string;
       readonly evidenceId?: string;
     }
   | {
@@ -408,10 +407,20 @@ export function resolveRoundTurn(
           ...(actionEvidence === undefined ? {} : { evidence: actionEvidence }),
         })
       : null;
+  const actionTexts =
+    turn.kind === "action" && investigation !== undefined
+      ? (interrogationOutcome ??
+        resolveRoleAction({
+          investigation,
+          family: turn.family,
+          ...(turn.target === undefined ? {} : { target: turn.target }),
+          ...(actionEvidence === undefined ? {} : { evidence: actionEvidence }),
+        }))
+      : null;
   const pendingMoveText = turn.kind === "move" ? (turn.publicText ?? generatedMoveText) : null;
   const factText =
     turn.kind === "action"
-      ? (interrogationOutcome?.publicFactText ?? turn.publicText)
+      ? (actionTexts?.publicFactText ?? "Action effectuée.")
       : turn.kind === "move"
         ? (pendingMoveText ?? turn.destinationId)
         : "Manche passée.";
@@ -477,7 +486,7 @@ export function resolveRoundTurn(
             id: `reading-${state.readings.length + 1}`,
             actorId: turn.actorId,
             round,
-            text: interrogationOutcome?.privateReadingText ?? turn.privateText,
+            text: actionTexts?.privateReadingText ?? "Action effectuée.",
           },
         ]
       : [...state.readings];

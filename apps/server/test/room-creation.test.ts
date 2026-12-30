@@ -408,8 +408,6 @@ test("parseClientMessage valide strictement les messages et ne lève jamais", ()
       kind: "action",
       family: "Fouille",
       target: { type: "poi", poiId: "salone" },
-      publicText: "Fouille du bureau.",
-      privateText: "Indice privé.",
     },
   });
   expect(
@@ -430,8 +428,6 @@ test("parseClientMessage valide strictement les messages et ne lève jamais", ()
     turn: {
       kind: "action",
       family: "Analyse",
-      publicText: "Analyse de la preuve.",
-      privateText: "Lecture privée.",
       evidenceId: "evidence-1",
     },
   });
@@ -497,17 +493,11 @@ test("parseClientMessage valide strictement les messages et ne lève jamais", ()
     {
       type: "submit",
       actionId: "a1",
-      turn: { kind: "action", family: "Inconnue", publicText: "x", privateText: "y" },
-    },
-    {
-      type: "submit",
-      actionId: "a1",
-      turn: { kind: "action", family: "Fouille", publicText: " ", privateText: "y" },
-    },
-    {
-      type: "submit",
-      actionId: "a1",
-      turn: { kind: "action", family: "Fouille", publicText: "x", privateText: "" },
+      turn: {
+        kind: "action",
+        family: "Inconnue",
+        target: { type: "poi", poiId: "salon" },
+      },
     },
     {
       type: "submit",
@@ -515,8 +505,16 @@ test("parseClientMessage valide strictement les messages et ne lève jamais", ()
       turn: {
         kind: "action",
         family: "Fouille",
-        publicText: "x",
-        privateText: "y",
+        target: { type: "poi", poiId: " " },
+      },
+    },
+    {
+      type: "submit",
+      actionId: "a1",
+      turn: {
+        kind: "action",
+        family: "Fouille",
+        target: { type: "poi", poiId: "salon" },
         evidenceId: 3,
       },
     },

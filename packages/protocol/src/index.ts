@@ -331,16 +331,15 @@ export type SubmittedActionTarget =
   | { readonly type: "analysis"; readonly itemId: string };
 
 /**
- * Tour rédigé par le client. Le serveur valide et borne le texte reçu (longueur, caractères de
- * contrôle) et reste seul autoritaire sur la phase, le budget, la carte de rôle et l'idempotence.
+ * Tour soumis par le client. Pour une action, le serveur dérive lui-même le fait public et la
+ * lecture privée depuis l'investigation et le pack ; seul un déplacement peut porter un texte
+ * public optionnel, borné et normalisé par le serveur.
  */
 export type SubmittedTurn =
   | {
       readonly kind: "action";
       readonly family: ActionFamily;
       readonly target?: SubmittedActionTarget;
-      readonly publicText: string;
-      readonly privateText: string;
       readonly evidenceId?: string;
     }
   | {

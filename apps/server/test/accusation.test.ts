@@ -524,8 +524,6 @@ test("l'épuisement des crédits ne force pas la révélation et le verrou reste
     actorId: "alice",
     family: "Fouille",
     target: { type: "poi", poiId: "salon-bougie" },
-    publicText: "Alice fouille le bureau.",
-    privateText: "Indice privé d'Alice.",
   };
   const refused = resolveRoundTurn(state, actionTurn, investigation);
   expect(refused.ok).toBe(false);

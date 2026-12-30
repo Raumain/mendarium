@@ -53,13 +53,23 @@ function lastRoundBudget(turnsRemaining = 1) {
   return { ...initialTurnBudget(), turnsRemaining };
 }
 
+const ACTION_POI_ID = "salon-bougie";
+const ACTION_POI_NAME =
+  MOVE_INVESTIGATION.locations
+    .flatMap((location) => location.pois)
+    .find((poi) => poi.id === ACTION_POI_ID)?.name ?? ACTION_POI_ID;
+const ACTION_PUBLIC_TEXT = `Fouille — ${ACTION_POI_NAME} : aucun élément matériel relevé.`;
+const ACTION_PRIVATE_TEXT =
+  getTheme("mendarium-manoir").narration.pois[ACTION_POI_ID]?.foundText ?? "";
+if (ACTION_PRIVATE_TEXT === "") {
+  throw new Error("le pack doit fournir foundText pour salon-bougie");
+}
+
 const ACTION_TURN: RoundTurn = {
   kind: "action",
   actorId: "alice",
   family: "Fouille",
-  target: { type: "poi", poiId: "salon-bougie" },
-  publicText: "Alice fouille le bureau.",
-  privateText: "Indice privé d'Alice.",
+  target: { type: "poi", poiId: ACTION_POI_ID },
 };
 
 test("la 20e manche résout entièrement l'action puis force l'accusation avec abstention", () => {
@@ -79,10 +89,10 @@ test("la 20e manche résout entièrement l'action puis force l'accusation avec a
   expect(next.phase).toBe("reveal");
   expect(next.budget.turnsRemaining).toBe(0);
   expect(next.budget.creditsRemaining.Fouille).toBe(3);
-  expect(next.journal).toEqual([{ id: "fact-1", round: 20, text: "Alice fouille le bureau." }]);
+  expect(next.journal).toEqual([{ id: "fact-1", round: 20, text: ACTION_PUBLIC_TEXT }]);
   expect(next.frise).toEqual([{ factId: "fact-1", round: 20 }]);
   expect(next.readings).toEqual([
-    { id: "reading-1", actorId: "alice", round: 20, text: "Indice privé d'Alice." },
+    { id: "reading-1", actorId: "alice", round: 20, text: ACTION_PRIVATE_TEXT },
   ]);
   expect(next.accusations).toEqual([
     {
@@ -108,7 +118,7 @@ test("la 19e manche laisse la phase en investigation sans fait d'abstention", ()
 
   expect(next.phase).toBe("investigation");
   expect(next.budget.turnsRemaining).toBe(1);
-  expect(next.journal).toEqual([{ id: "fact-1", round: 19, text: "Alice fouille le bureau." }]);
+  expect(next.journal).toEqual([{ id: "fact-1", round: 19, text: ACTION_PUBLIC_TEXT }]);
   expect(next.frise).toHaveLength(1);
   expect(next.readings).toHaveLength(1);
   expect(next.accusations).toEqual([]);
@@ -420,11 +430,9 @@ test("le filtre expose journal et frise sans fuite de lecture privée ni d'accus
   if (hostState?.type !== "state") {
     throw new Error("l'hôte doit recevoir l'état public");
   }
-  expect(hostState.state.journal).toEqual([
-    { id: "fact-1", round: 20, text: "Alice fouille le bureau." },
-  ]);
+  expect(hostState.state.journal).toEqual([{ id: "fact-1", round: 20, text: ACTION_PUBLIC_TEXT }]);
   expect(hostState.state.frise).toEqual([{ factId: "fact-1", round: 20 }]);
-  expect(JSON.stringify(hostMessages)).not.toContain("Indice privé d'Alice.");
+  expect(JSON.stringify(hostMessages)).not.toContain(ACTION_PRIVATE_TEXT);
   expect(JSON.stringify(hostState)).not.toContain("abstention");
   expect(JSON.stringify(hostState)).not.toContain("locks");
   expect(JSON.stringify(hostState)).not.toContain("accusations");
@@ -432,12 +440,12 @@ test("le filtre expose journal et frise sans fuite de lecture privée ni d'accus
   const aliceMessages = filterOutboundMessages(room, alice);
   expect(aliceMessages).toContainEqual({
     type: "private_reading",
-    reading: { id: "reading-1", actorId: "alice", round: 20, text: "Indice privé d'Alice." },
+    reading: { id: "reading-1", actorId: "alice", round: 20, text: ACTION_PRIVATE_TEXT },
   });
 
   const bobMessages = filterOutboundMessages(room, bob);
   expect(bobMessages.some((message) => message.type === "private_reading")).toBe(false);
-  expect(JSON.stringify(bobMessages)).not.toContain("Indice privé d'Alice.");
+  expect(JSON.stringify(bobMessages)).not.toContain(ACTION_PRIVATE_TEXT);
 });
 
 test("resolveRoundTurn ne mute jamais l'état d'entrée", () => {
@@ -471,7 +479,7 @@ test("resolveRoundTurn ne mute jamais l'état d'entrée", () => {
     id: "reading-1",
     actorId: "alice",
     round: 20,
-    text: "Indice privé d'Alice.",
+    text: ACTION_PRIVATE_TEXT,
   });
 });
 
@@ -493,7 +501,7 @@ test("submitRoundTurn engage l'action une seule fois et enregistre l'actionId sc
   expect(next.journal).toHaveLength(1);
   expect(next.frise).toHaveLength(1);
   expect(next.readings).toEqual([
-    { id: "reading-1", actorId: "alice", round: 1, text: "Indice privé d'Alice." },
+    { id: "reading-1", actorId: "alice", round: 1, text: ACTION_PRIVATE_TEXT },
   ]);
   expect(next.processedActionIds).toEqual([submissionKey("alice", "action-1")]);
   expect(state).toEqual(snapshot);
@@ -579,8 +587,6 @@ test("deux acteurs différents avec le même actionId exercent chacun leur actio
     actorId: "bob",
     family: "Interrogatoire",
     target: { type: "suspect", suspectId: interrogated.id, question: "ou_etiez_vous" },
-    publicText: "Bob interroge le majordome.",
-    privateText: "Indice privé de Bob.",
   };
 
   const aliceResult = submitRoundTurn(state, ACTION_1, ACTION_TURN, MOVE_INVESTIGATION);

@@ -170,12 +170,7 @@ function parseSubmittedTurn(raw: unknown): SubmittedTurn | null {
       return { kind: "pass" };
     }
     case "action": {
-      if (!isActionFamily(raw.family) || !isString(raw.publicText) || !isString(raw.privateText)) {
-        return null;
-      }
-      const publicText = normalizeTurnText(raw.publicText);
-      const privateText = normalizeTurnText(raw.privateText);
-      if (publicText === null || privateText === null) {
+      if (!isActionFamily(raw.family)) {
         return null;
       }
       let target: SubmittedActionTarget | undefined;
@@ -204,8 +199,6 @@ function parseSubmittedTurn(raw: unknown): SubmittedTurn | null {
         kind: "action",
         family: raw.family,
         ...(target === undefined ? {} : { target }),
-        publicText,
-        privateText,
         ...(evidenceId === undefined ? {} : { evidenceId }),
       };
     }
@@ -543,8 +536,6 @@ export function handleClientMessage(
               actorId: viewer.playerId,
               family: message.turn.family,
               ...(message.turn.target === undefined ? {} : { target: message.turn.target }),
-              publicText: message.turn.publicText,
-              privateText: message.turn.privateText,
               ...(message.turn.evidenceId === undefined
                 ? {}
                 : { evidenceId: message.turn.evidenceId }),
