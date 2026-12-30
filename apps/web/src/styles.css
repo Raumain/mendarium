@@ -281,25 +281,6 @@ select {
     box-shadow 140ms ease;
 }
 
-input:hover,
-select:hover {
-  border-color: var(--gold);
-}
-
-input:focus-visible,
-select:focus-visible,
-button:focus-visible,
-a:focus-visible {
-  outline: 2px solid var(--gold);
-  outline-offset: 2px;
-}
-
-input:focus,
-select:focus {
-  border-color: var(--gold);
-  box-shadow: 0 0 0 3px rgb(176 131 43 / 22%);
-}
-
 button {
   display: inline-flex;
   align-items: center;
@@ -325,6 +306,30 @@ button {
     color 140ms ease;
 }
 
+input:hover,
+select:hover {
+  border-color: var(--gold);
+}
+
+input:focus-visible,
+select:focus-visible,
+button:focus-visible,
+a:focus-visible {
+  outline: 2px solid var(--gold);
+  outline-offset: 2px;
+}
+
+input:focus,
+select:focus {
+  border-color: var(--gold);
+  box-shadow: 0 0 0 3px rgb(176 131 43 / 22%);
+}
+
+button:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
 button:hover:not(:disabled) {
   transform: translateY(-1px);
   box-shadow:
@@ -335,11 +340,6 @@ button:hover:not(:disabled) {
 button:active:not(:disabled) {
   transform: translateY(0);
   box-shadow: 0 1px 2px rgb(36 31 26 / 20%) inset;
-}
-
-button:disabled {
-  opacity: 0.55;
-  cursor: not-allowed;
 }
 
 button.secondary {
@@ -1219,6 +1219,13 @@ button.secondary:hover:not(:disabled) {
   font-size: 1rem;
   line-height: 1.15;
   text-shadow: 0 1px 4px rgb(0 0 0 / 45%);
+}
+
+.map-room-description {
+  margin: 0;
+  font-size: 0.7rem;
+  line-height: 1.25;
+  color: rgb(255 253 248 / 88%);
 }
 
 .map-room-tokens {
@@ -2333,7 +2340,7 @@ button.secondary:hover:not(:disabled) {
 
 /* Navigation mobile : onglets, sous-onglets, lobby, révélation ------------- */
 .phone-card [hidden] {
-  display: none !important;
+  display: none;
 }
 
 .phone-status {
@@ -2778,13 +2785,14 @@ button.secondary:hover:not(:disabled) {
 
 /* Mouvement réduit --------------------------------------------------------- */
 @media (prefers-reduced-motion: reduce) {
-  *,
-  *::before,
-  *::after {
-    animation-duration: 0.01ms !important;
-    animation-iteration-count: 1 !important;
-    transition-duration: 0.01ms !important;
-    scroll-behavior: auto !important;
+  :root,
+  :root *,
+  :root *::before,
+  :root *::after {
+    animation-duration: 0.01ms;
+    animation-iteration-count: 1;
+    transition-duration: 0.01ms;
+    scroll-behavior: auto;
   }
 
   button:hover:not(:disabled) {

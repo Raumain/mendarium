@@ -153,6 +153,8 @@ describe("HostMap", () => {
     expect(html).toContain("Suspects");
 
     const salon = roomHtml(html, "salon");
+    expect(salon).toContain("Un feu crépite doucement.");
+    expect(salon).toContain("map-room-description");
     expect(salon).toContain("Joueur 1");
     expect(salon).toContain("map-token--player");
     expect(salon).toContain("Joueur 1, joueur");
@@ -162,6 +164,7 @@ describe("HostMap", () => {
     expect(salon).toContain("Table basse");
 
     const bibliotheque = roomHtml(html, "bibliotheque");
+    expect(bibliotheque).toContain("Des étagères du sol au plafond.");
     expect(bibliotheque).toContain("Amélie");
     expect(bibliotheque).toContain("Amélie, suspect");
     expect(bibliotheque).toContain("map-token--suspect");
