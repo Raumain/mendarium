@@ -29,6 +29,7 @@ function makeState(overrides: Partial<RoundState> = {}): RoundState {
     locks: {},
     journal: [],
     frise: [],
+    notebook: [],
     readings: [],
     accusations: [],
     processedActionIds: [],
@@ -238,6 +239,7 @@ test("le filtre expose journal et frise sans fuite de lecture privée ni d'accus
     readings: final.readings as readonly PrivateReading[],
     journal: final.journal,
     frise: final.frise,
+    notebook: final.notebook,
   };
   const host: Viewer = { role: "host" };
   const alice: Viewer = { role: "player", playerId: "alice" };
