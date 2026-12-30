@@ -3034,12 +3034,14 @@ button.secondary:hover:not(:disabled) {
   font-size: 1.06rem;
 }
 
-.page--phone .phone-list--destinations > li.phone-list-row {
+.page--phone .phone-list--destinations > li.phone-list-row,
+.page--phone .phone-list--actions > li.phone-list-row {
   gap: 0;
   padding: 0;
 }
 
-.page--phone .phone-list--destinations > li.phone-list-row > button {
+.page--phone .phone-list--destinations > li.phone-list-row > button,
+.page--phone .phone-list--actions > li.phone-list-row > button {
   width: 100%;
   min-height: 3.15rem;
   justify-content: flex-start;
@@ -3054,10 +3056,18 @@ button.secondary:hover:not(:disabled) {
 }
 
 .page--phone .phone-list--destinations > li.phone-list-row > button:hover:not(:disabled),
-.page--phone .phone-list--destinations > li.phone-list-row > button:active:not(:disabled) {
+.page--phone .phone-list--destinations > li.phone-list-row > button:active:not(:disabled),
+.page--phone .phone-list--actions > li.phone-list-row > button:hover:not(:disabled),
+.page--phone .phone-list--actions > li.phone-list-row > button:active:not(:disabled) {
   transform: none;
   background: var(--paper-sunk);
   box-shadow: none;
+}
+
+.phone-action-label {
+  margin: 0.55rem 0 0.2rem;
+  font-size: 0.9rem;
+  font-weight: 700;
 }
 
 .page--phone .accusation-note {

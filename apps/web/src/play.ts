@@ -9,6 +9,7 @@ import type {
   PublicState,
   PublicTurns,
   PublishReadingMessage,
+  QuestionFamily,
   RespondConvocationMessage,
   ResumePlayerMessage,
   SubmitMessage,
@@ -154,6 +155,113 @@ export function buildPassTurnMessage(actionId: string): SubmitMessage {
     actionId,
     turn: { kind: "pass" },
   };
+}
+
+export type PhoneActionCommand =
+  | { readonly kind: "fouille"; readonly poiId: string }
+  | { readonly kind: "archives"; readonly poiId: string }
+  | { readonly kind: "analyse"; readonly itemId: string }
+  | {
+      readonly kind: "question";
+      readonly suspectId: string;
+      readonly question: QuestionFamily;
+      readonly aboutSuspectId?: string;
+    }
+  | { readonly kind: "confrontation"; readonly suspectId: string; readonly evidenceId: string };
+
+export function buildFouilleMessage(actionId: string, poiId: string): SubmitMessage {
+  return {
+    type: "submit",
+    actionId,
+    turn: {
+      kind: "action",
+      family: "Fouille",
+      target: { type: "poi", poiId },
+    },
+  };
+}
+
+export function buildArchivesMessage(actionId: string, poiId: string): SubmitMessage {
+  return {
+    type: "submit",
+    actionId,
+    turn: {
+      kind: "action",
+      family: "Archives",
+      target: { type: "poi", poiId },
+    },
+  };
+}
+
+export function buildAnalyseMessage(actionId: string, itemId: string): SubmitMessage {
+  return {
+    type: "submit",
+    actionId,
+    turn: {
+      kind: "action",
+      family: "Analyse",
+      target: { type: "analysis", itemId },
+    },
+  };
+}
+
+export function buildInterrogationMessage(
+  actionId: string,
+  suspectId: string,
+  question: QuestionFamily,
+  aboutSuspectId?: string,
+): SubmitMessage {
+  return {
+    type: "submit",
+    actionId,
+    turn: {
+      kind: "action",
+      family: "Interrogatoire",
+      target: {
+        type: "suspect",
+        suspectId,
+        question,
+        ...(aboutSuspectId === undefined ? {} : { aboutSuspectId }),
+      },
+    },
+  };
+}
+
+export function buildConfrontationMessage(
+  actionId: string,
+  suspectId: string,
+  evidenceId: string,
+): SubmitMessage {
+  return {
+    type: "submit",
+    actionId,
+    turn: {
+      kind: "action",
+      family: "Interrogatoire",
+      target: { type: "suspect", suspectId, question: "confronte_a_piece" },
+      evidenceId,
+    },
+  };
+}
+
+export function buildActionMessage(actionId: string, action: PhoneActionCommand): SubmitMessage {
+  switch (action.kind) {
+    case "fouille":
+      return buildFouilleMessage(actionId, action.poiId);
+    case "archives":
+      return buildArchivesMessage(actionId, action.poiId);
+    case "analyse":
+      return buildAnalyseMessage(actionId, action.itemId);
+    case "question":
+      return buildInterrogationMessage(
+        actionId,
+        action.suspectId,
+        action.question,
+        action.aboutSuspectId,
+      );
+    case "confrontation":
+      return buildConfrontationMessage(actionId, action.suspectId, action.evidenceId);
+  }
 }
 
 export function buildPhoneResourcesView(state: PublicState): PhoneResourcesView {
@@ -475,4 +583,85 @@ export function buildPhoneAccusationView(state: PublicState): PhoneAccusationVie
     })),
     mobiles: state.mobiles.map((mobile) => ({ id: mobile.id, label: mobile.label })),
   };
+}
+
+interface PhonePoiActionView {
+  readonly id: string;
+  readonly name: string;
+  readonly locked: boolean;
+}
+
+interface PhoneAnalysisActionView {
+  readonly itemId: string;
+  readonly name: string;
+}
+
+interface PhoneConfrontationActionView {
+  readonly pieceId: string;
+  readonly pieceLabel: string;
+}
+
+interface PhoneSuspectActionView {
+  readonly id: string;
+  readonly name: string;
+  readonly questionsRemaining: number;
+  readonly otherSuspects: readonly { readonly id: string; readonly name: string }[];
+  readonly confrontations: readonly PhoneConfrontationActionView[];
+}
+
+export interface PhoneActionContextView {
+  readonly canUseFamily: Readonly<Record<ActionFamily, boolean>>;
+  readonly pois: readonly PhonePoiActionView[];
+  readonly analyses: readonly PhoneAnalysisActionView[];
+  readonly suspects: readonly PhoneSuspectActionView[];
+}
+
+export function buildPhoneActionContext(
+  state: PublicState,
+  playerId: string | undefined,
+): PhoneActionContextView {
+  const canUseFamily: Record<ActionFamily, boolean> = {
+    Fouille: false,
+    Interrogatoire: false,
+    Analyse: false,
+    Archives: false,
+  };
+  const location = currentPlayerLocation(state, playerId);
+  if (location === null || playerId === undefined || state.turns.remaining <= 0) {
+    return { canUseFamily, pois: [], analyses: [], suspects: [] };
+  }
+  for (const card of state.roleCards) {
+    if (card.holderId === playerId && card.creditsRemaining > 0) {
+      canUseFamily[card.family] = true;
+    }
+  }
+  const lockedIds = new Set(state.lockedPois.map((poi) => poi.id));
+  const allPois =
+    state.pois ??
+    Array.from(
+      new Map([...state.discoveredPois, ...state.lockedPois].map((poi) => [poi.id, poi])).values(),
+    );
+  const pois = allPois
+    .filter((poi) => poi.locationId === location.id)
+    .map((poi) => ({ id: poi.id, name: poi.name, locked: lockedIds.has(poi.id) }));
+  const analyses = (state.analysisTargets ?? [])
+    .filter((target) => target.locationId === location.id && target.available)
+    .map((target) => ({ itemId: target.itemId, name: target.name }));
+  const suspects = state.suspects
+    .filter((suspect) => suspect.locationId === location.id)
+    .map((suspect) => ({
+      id: suspect.id,
+      name: suspect.name,
+      questionsRemaining: suspect.questionsRemaining,
+      otherSuspects: state.suspects
+        .filter((candidate) => candidate.id !== suspect.id)
+        .map((candidate) => ({ id: candidate.id, name: candidate.name })),
+      confrontations: (state.confrontations ?? [])
+        .filter((confrontation) => confrontation.suspectId === suspect.id)
+        .map((confrontation) => ({
+          pieceId: confrontation.pieceId,
+          pieceLabel: confrontation.pieceLabel,
+        })),
+    }));
+  return { canUseFamily, pois, analyses, suspects };
 }
