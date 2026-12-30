@@ -2728,15 +2728,18 @@ button.secondary:hover:not(:disabled) {
   }
 
   .page--phone .phone-status {
-    align-items: center;
-    gap: 0.5rem;
-    margin-top: 0.05rem;
+    flex-wrap: wrap;
+    align-items: flex-start;
+    gap: 0.2rem 0.75rem;
+    margin-top: 0.1rem;
   }
 
   .page--phone .phone-status .detail-chip {
-    flex-direction: row;
-    align-items: baseline;
-    gap: 0.32rem;
+    flex: 1 1 auto;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 0.05rem;
+    min-width: max-content;
     padding: 0;
     border: 0;
     border-radius: 0;
@@ -2744,22 +2747,29 @@ button.secondary:hover:not(:disabled) {
     box-shadow: none;
   }
 
-  .page--phone .phone-status .detail-chip + .detail-chip {
-    padding-left: 0.5rem;
-    border-left: 1px solid var(--line);
-  }
-
   .page--phone .phone-status dt {
+    display: flex;
+    align-items: center;
+    gap: 0.25rem;
     font-size: 0.55rem;
-    letter-spacing: 0.05em;
+    letter-spacing: 0.07em;
+    line-height: 1.2;
   }
 
   .page--phone .phone-status dd {
-    font-size: 0.8rem;
+    font-size: 0.82rem;
+    line-height: 1.25;
+    white-space: nowrap;
+    overflow: visible;
+    text-overflow: clip;
   }
 
   .page--phone .phone-status .phase-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.28rem;
     font-size: 0.8rem;
+    white-space: nowrap;
   }
 
   .page--phone .phone-tabpanels {
