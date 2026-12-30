@@ -1,14 +1,14 @@
 import { type ActionFamily, type Investigation, TOTAL_TURNS } from "@enquete/engine";
-import type {
-  NotebookAnnotation,
-  Phase,
-  PrivateReading,
-  PublicFact,
-  PublicFriseEntry,
-  SubmitMessage,
+import {
+  ERROR_MESSAGES,
+  type NotebookAnnotation,
+  type Phase,
+  type PrivateReading,
+  type PublicFact,
+  type PublicFriseEntry,
 } from "@enquete/protocol";
 import { findSecretDiscovery } from "./secret-discovery";
-import { applySubmission, isSubmissionClosed, type SubmissionOutcome } from "./state-machine";
+import { applySubmission, type SubmissionOutcome } from "./state-machine";
 import {
   confirmAction,
   confirmMove,
@@ -78,11 +78,11 @@ export function resolveRoundTurn(
   turn: RoundTurn,
   investigation?: Investigation,
 ): RoundResult {
-  if (isSubmissionClosed(state.phase)) {
+  if (state.phase !== "investigation") {
     return {
       ok: false,
       code: "PHASE_CLOSED",
-      message: { type: "error", code: "PHASE_CLOSED" },
+      message: { type: "error", code: "PHASE_CLOSED", message: ERROR_MESSAGES.PHASE_CLOSED },
       state,
     };
   }
@@ -199,11 +199,11 @@ export function resolveRoundTurn(
  */
 export function submitRoundTurn(
   state: RoundState,
-  submission: SubmitMessage,
+  actionId: string,
   turn: RoundTurn,
   investigation?: Investigation,
 ): RoundResult {
-  return applySubmission(state, submission, turn.actorId, (current) =>
+  return applySubmission(state, actionId, turn.actorId, (current) =>
     resolveRoundTurn(current, turn, investigation),
   );
 }

@@ -1,5 +1,6 @@
 import { afterAll, expect, test } from "bun:test";
-import type { ClientMessage, ServerMessage } from "@enquete/protocol";
+import type { Investigation } from "@enquete/engine";
+import { type ClientMessage, ERROR_MESSAGES, type ServerMessage } from "@enquete/protocol";
 import {
   filterOutboundMessages,
   handleClientMessage,
@@ -20,6 +21,26 @@ function holdersFor(playerId: string): NonNullable<RoomManagerOptions["initialRo
     Analyse: playerId,
     Archives: playerId,
   };
+}
+
+function findSecretEvidence(investigation: Investigation) {
+  return investigation.evidence.find((evidence) => {
+    if (evidence.secretOf === null) {
+      return false;
+    }
+    const suspect = investigation.suspects.find((item) => item.id === evidence.secretOf);
+    if (suspect === undefined || suspect.secret.isCrime) {
+      return false;
+    }
+    if (
+      evidence.role === "secret_proof" &&
+      evidence.action.target.type === "suspect" &&
+      evidence.action.target.question === "confront"
+    ) {
+      return true;
+    }
+    return evidence.role === "analysis" && evidence.action.family === "Analyse";
+  });
 }
 
 function startRoom(
@@ -53,11 +74,10 @@ const ACTION_TURN = {
 
 test("une action acceptée ajoute un fait public et une entrée de frise visibles par l'hôte", () => {
   const { manager, roomCode } = startRoom(holdersFor("player-1"));
-  const submission = { type: "submit", actionId: "action-1", turn: ACTION_TURN } as const;
 
   const result = manager.submitTurn({
     roomCode,
-    submission,
+    actionId: "action-1",
     turn: { ...ACTION_TURN, actorId: "player-1" },
   });
 
@@ -87,12 +107,11 @@ test("une action acceptée ajoute un fait public et une entrée de frise visible
 
 test("le rejeu de la même soumission ne duplique ni le journal ni la frise", () => {
   const { manager, roomCode } = startRoom(holdersFor("player-1"));
-  const submission = { type: "submit", actionId: "action-1", turn: ACTION_TURN } as const;
   const turn = { ...ACTION_TURN, actorId: "player-1" } as const;
 
-  const first = manager.submitTurn({ roomCode, submission, turn });
+  const first = manager.submitTurn({ roomCode, actionId: "action-1", turn });
   expect(first.ok).toBe(true);
-  const replay = manager.submitTurn({ roomCode, submission, turn });
+  const replay = manager.submitTurn({ roomCode, actionId: "action-1", turn });
   expect(replay.ok).toBe(true);
   if (!replay.ok) {
     throw new Error("le rejeu doit être accepté sans effet");
@@ -125,7 +144,7 @@ test("une action refusée laisse le journal, la frise et le budget intacts", () 
     {
       type: "error",
       code: "ROLE_CARD_NOT_HELD",
-      message: "La carte de rôle correspondante n'est pas détenue.",
+      message: ERROR_MESSAGES.ROLE_CARD_NOT_HELD,
     },
   ]);
   const room = manager.getRoom(roomCode);
@@ -144,29 +163,64 @@ test("une action refusée laisse le journal, la frise et le budget intacts", () 
   expect(room.readings).toEqual([]);
 });
 
+test("une soumission en lobby est refusée PHASE_CLOSED sans toucher journal, frise ni budget", () => {
+  const manager = new RoomManager({
+    codeGenerator: () => "LOBBY",
+    hostTokenGenerator: () => TOKEN,
+  });
+  const created = manager.createRoom({ themeId: THEME_ID, seed: VALID_SEED });
+  if (!created.ok) {
+    throw new Error(`création refusée : ${created.code} (${created.message})`);
+  }
+  const roomCode = created.room.roomCode;
+  const joined = manager.joinRoom({ roomCode });
+  if (!joined.ok) {
+    throw new Error(`jonction refusée : ${joined.code} (${joined.message})`);
+  }
+  const before = manager.getRoom(roomCode);
+  if (before === undefined) {
+    throw new Error("la partie doit exister");
+  }
+  const snapshot = structuredClone(before);
+
+  const messages = handleClientMessage(
+    manager,
+    {
+      type: "submit",
+      actionId: "move-lobby",
+      turn: { kind: "move", publicText: "Le joueur 1 tente de se déplacer." },
+    },
+    { roomCode, viewer: { role: "player", playerId: joined.player.playerId } },
+  );
+
+  expect(messages).toEqual([
+    {
+      type: "error",
+      code: "PHASE_CLOSED",
+      message: ERROR_MESSAGES.PHASE_CLOSED,
+    },
+  ]);
+  const room = manager.getRoom(roomCode);
+  if (room === undefined) {
+    throw new Error("la partie doit exister");
+  }
+  expect(room.phase).toBe("lobby");
+  expect(room.journal).toEqual([]);
+  expect(room.frise).toEqual([]);
+  expect(room.turnsRemaining).toBe(snapshot.turnsRemaining);
+  expect(room.creditsRemaining).toEqual(snapshot.creditsRemaining);
+  expect(room.readings).toEqual([]);
+  expect(room.processedActionIds).toEqual([]);
+  expect(room).toEqual(snapshot);
+});
+
 test("une preuve révélant un secret ajoute un fait secret et une entrée de frise", () => {
   const { manager, roomCode } = startRoom(holdersFor("player-1"));
   const room = manager.getRoom(roomCode);
   if (room === undefined) {
     throw new Error("la partie doit exister");
   }
-  const candidate = room.investigation.evidence.find((evidence) => {
-    if (evidence.secretOf === null) {
-      return false;
-    }
-    const suspect = room.investigation.suspects.find((item) => item.id === evidence.secretOf);
-    if (suspect === undefined || suspect.secret.isCrime) {
-      return false;
-    }
-    if (
-      evidence.role === "secret_proof" &&
-      evidence.action.target.type === "suspect" &&
-      evidence.action.target.question === "confront"
-    ) {
-      return true;
-    }
-    return evidence.role === "analysis" && evidence.action.family === "Analyse";
-  });
+  const candidate = findSecretEvidence(room.investigation);
   if (candidate === undefined) {
     throw new Error("l'enquête de test doit contenir une preuve de secret");
   }
@@ -178,19 +232,8 @@ test("une preuve révélant un secret ajoute un fait secret et une entrée de fr
     privateText: "Lecture privée de la preuve.",
     evidenceId: candidate.id,
   } as const;
-  const submission = {
-    type: "submit",
-    actionId: "action-secret",
-    turn: {
-      kind: "action",
-      family: candidate.action.family,
-      publicText: turn.publicText,
-      privateText: turn.privateText,
-      evidenceId: candidate.id,
-    },
-  } as const;
 
-  const result = manager.submitTurn({ roomCode, submission, turn });
+  const result = manager.submitTurn({ roomCode, actionId: "action-secret", turn });
 
   expect(result.ok).toBe(true);
   if (!result.ok) {
@@ -216,7 +259,8 @@ test("une preuve révélant un secret ajoute un fait secret et une entrée de fr
   expect(hostState.state.frise).toHaveLength(2);
 });
 
-const app = createApp();
+const wsManager = new RoomManager({ initialRoleCardHolders: holdersFor("player-1") });
+const app = createApp({ manager: wsManager });
 app.listen(0);
 const port = app.server?.port;
 if (port === undefined) {
@@ -287,16 +331,12 @@ function expectType<T extends ServerMessage["type"]>(
   return message as Extract<ServerMessage, { type: T }>;
 }
 
-afterAll(async () => {
-  for (const socket of openSockets) {
-    if (socket.readyState === WebSocket.OPEN || socket.readyState === WebSocket.CONNECTING) {
-      socket.close();
-    }
-  }
-  await app.stop();
-});
-
-test("un submit WebSocket diffuse le journal et la frise à l'hôte et aux autres joueurs", async () => {
+async function openInvestigationRoom(): Promise<{
+  host: WsClient;
+  player1: WsClient;
+  player2: WsClient;
+  roomCode: string;
+}> {
   const host = await connect();
   const player1 = await connect();
   const player2 = await connect();
@@ -306,7 +346,7 @@ test("un submit WebSocket diffuse le journal et la frise à l'hôte et aux autre
     await host.waitFor((message) => message.type === "room_created", "room_created"),
     "room_created",
   );
-  const { roomCode, hostToken } = created;
+  const { roomCode } = created;
   await host.waitFor(
     (message) =>
       message.type === "state" &&
@@ -343,7 +383,7 @@ test("un submit WebSocket diffuse le journal et la frise à l'hôte et aux autre
     "hôte voit 2 joueurs",
   );
 
-  host.send({ type: "start_game", roomCode, hostToken });
+  host.send({ type: "start_game", roomCode, hostToken: created.hostToken });
   await host.waitFor(
     (message) => message.type === "state" && message.state.phase === "investigation",
     "hôte état investigation",
@@ -356,6 +396,21 @@ test("un submit WebSocket diffuse le journal et la frise à l'hôte et aux autre
     (message) => message.type === "state" && message.state.phase === "investigation",
     "player2 état investigation",
   );
+
+  return { host, player1, player2, roomCode };
+}
+
+afterAll(async () => {
+  for (const socket of openSockets) {
+    if (socket.readyState === WebSocket.OPEN || socket.readyState === WebSocket.CONNECTING) {
+      socket.close();
+    }
+  }
+  await app.stop();
+});
+
+test("un submit WebSocket diffuse le journal et la frise à l'hôte et aux autres joueurs", async () => {
+  const { host, player1, player2 } = await openInvestigationRoom();
 
   const publicText = "Le joueur 1 se rend au salon.";
   player1.send({
@@ -410,4 +465,100 @@ test("un submit WebSocket diffuse le journal et la frise à l'hôte et aux autre
     "error",
   );
   expect(notPlayer.code).toBe("NOT_PLAYER");
+});
+
+test("un submit WebSocket avec preuve secrète diffuse état, frise et secret_revealed sans fuite privée", async () => {
+  const { host, player1, player2, roomCode } = await openInvestigationRoom();
+  const room = wsManager.getRoom(roomCode);
+  if (room === undefined) {
+    throw new Error("la partie doit exister");
+  }
+  const candidate = findSecretEvidence(room.investigation);
+  if (candidate === undefined) {
+    throw new Error("l'enquête de test doit contenir une preuve de secret");
+  }
+
+  const publicText = "Le joueur 1 examine une preuve secrète.";
+  const privateText = "Lecture privée secrète du joueur 1.";
+  player1.send({
+    type: "submit",
+    actionId: "action-secret-ws",
+    turn: {
+      kind: "action",
+      family: candidate.action.family,
+      publicText,
+      privateText,
+      evidenceId: candidate.id,
+    },
+  });
+
+  const hostState = expectType(
+    await host.waitFor(
+      (message) => message.type === "state" && message.state.journal.length === 2,
+      "hôte reçoit l'état avec fait secret",
+    ),
+    "state",
+  );
+  expect(hostState.state.journal).toHaveLength(2);
+  expect(hostState.state.journal[0]?.text).toBe(publicText);
+  const secretFact = hostState.state.journal[1];
+  if (secretFact === undefined) {
+    throw new Error("l'hôte doit recevoir le fait secret");
+  }
+  expect(secretFact.kind).toBe("secret");
+  expect(hostState.state.frise).toHaveLength(2);
+  const hostSecret = expectType(
+    await host.waitFor((message) => message.type === "secret_revealed", "hôte secret_revealed"),
+    "secret_revealed",
+  );
+  expect(hostSecret.factId).toBe(secretFact.id);
+  expect(host.messages.some((message) => message.type === "private_reading")).toBe(false);
+  expect(JSON.stringify(host.messages)).not.toContain(privateText);
+
+  const player2State = expectType(
+    await player2.waitFor(
+      (message) => message.type === "state" && message.state.journal.length === 2,
+      "player2 reçoit l'état avec fait secret",
+    ),
+    "state",
+  );
+  expect(player2State.state.journal).toHaveLength(2);
+  expect(player2State.state.journal[0]?.text).toBe(publicText);
+  expect(player2State.state.journal[1]?.kind).toBe("secret");
+  expect(player2State.state.frise).toHaveLength(2);
+  expectType(
+    await player2.waitFor(
+      (message) => message.type === "secret_revealed",
+      "player2 secret_revealed",
+    ),
+    "secret_revealed",
+  );
+  expect(player2.messages.some((message) => message.type === "private_reading")).toBe(false);
+  expect(JSON.stringify(player2.messages)).not.toContain(privateText);
+
+  const player1State = expectType(
+    await player1.waitFor(
+      (message) => message.type === "state" && message.state.journal.length === 2,
+      "player1 reçoit son propre état",
+    ),
+    "state",
+  );
+  expect(player1State.state.journal).toHaveLength(2);
+  expect(player1State.state.frise).toHaveLength(2);
+  expectType(
+    await player1.waitFor(
+      (message) => message.type === "secret_revealed",
+      "player1 secret_revealed",
+    ),
+    "secret_revealed",
+  );
+  const privateReading = expectType(
+    await player1.waitFor(
+      (message) => message.type === "private_reading",
+      "player1 private_reading",
+    ),
+    "private_reading",
+  );
+  expect(privateReading.reading.actorId).toBe("player-1");
+  expect(privateReading.reading.text).toBe(privateText);
 });

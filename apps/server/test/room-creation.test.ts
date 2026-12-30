@@ -402,6 +402,22 @@ test("parseClientMessage valide strictement les messages et ne lève jamais", ()
     { type: "submit", actionId: "a1", turn: { kind: "move" } },
     { type: "submit", actionId: "a1", turn: { kind: "move", publicText: 12 } },
     { type: "submit", actionId: "a1", turn: { kind: "move", publicText: "   " } },
+    { type: "submit", actionId: "a1", turn: { kind: "move", publicText: "a".repeat(241) } },
+    {
+      type: "submit",
+      actionId: "a1",
+      turn: { kind: "move", publicText: "Ligne 1\nLigne 2" },
+    },
+    {
+      type: "submit",
+      actionId: "a1",
+      turn: {
+        kind: "action",
+        family: "Fouille",
+        publicText: "x",
+        privateText: "a".repeat(241),
+      },
+    },
     {
       type: "submit",
       actionId: "a1",

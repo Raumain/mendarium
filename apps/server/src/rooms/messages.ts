@@ -3,6 +3,9 @@ import {
   type ActionFamily,
   type ClientMessage,
   type CreateRoomMessage,
+  ERROR_MESSAGES,
+  type ErrorCode,
+  type ErrorMessage,
   type JoinRoomMessage,
   type ListThemesMessage,
   type PlayerJoinedMessage,
@@ -17,7 +20,7 @@ import {
   type ThemesMessage,
   type Viewer,
 } from "@enquete/protocol";
-import type { RoundErrorCode, RoundTurn } from "../machine/round-resolution";
+import type { RoundTurn } from "../machine/round-resolution";
 import { filterOutboundMessages } from "../privacy/filter";
 import type { RoomManager } from "./manager";
 
@@ -26,14 +29,36 @@ export interface ClientContext {
   readonly viewer: Viewer;
 }
 
-const SUBMIT_ERROR_MESSAGES: Readonly<Record<"ROOM_NOT_FOUND" | RoundErrorCode, string>> = {
-  ROOM_NOT_FOUND: "Partie introuvable — vérifie le code",
-  PHASE_CLOSED: "La partie est close.",
-  NO_TURNS_REMAINING: "Plus aucune manche disponible.",
-  OUT_OF_CREDITS: "Plus aucun crédit disponible pour ce rôle.",
-  ROLE_CARD_NOT_HELD: "La carte de rôle correspondante n'est pas détenue.",
-  EVIDENCE_UNVERIFIABLE: "La preuve liée à cette action est invérifiable.",
-};
+const MAX_TURN_TEXT_LENGTH = 240;
+
+function hasControlCharacter(value: string): boolean {
+  for (let index = 0; index < value.length; index += 1) {
+    const code = value.charCodeAt(index);
+    if (code <= 0x1f || code === 0x7f) {
+      return true;
+    }
+  }
+  return false;
+}
+
+function normalizeTurnText(value: string): string | null {
+  if (hasControlCharacter(value)) {
+    return null;
+  }
+  const trimmed = value.trim();
+  if (trimmed === "" || trimmed.length > MAX_TURN_TEXT_LENGTH) {
+    return null;
+  }
+  return trimmed;
+}
+
+function errorWithText(code: ErrorCode, message?: string): ErrorMessage {
+  return {
+    type: "error",
+    code,
+    message: message !== undefined && message !== "" ? message : ERROR_MESSAGES[code],
+  };
+}
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
@@ -56,8 +81,8 @@ function parseSubmittedTurn(raw: unknown): SubmittedTurn | null {
       if (!isString(raw.publicText)) {
         return null;
       }
-      const publicText = raw.publicText.trim();
-      if (publicText === "") {
+      const publicText = normalizeTurnText(raw.publicText);
+      if (publicText === null) {
         return null;
       }
       return { kind: "move", publicText };
@@ -66,9 +91,9 @@ function parseSubmittedTurn(raw: unknown): SubmittedTurn | null {
       if (!isActionFamily(raw.family) || !isString(raw.publicText) || !isString(raw.privateText)) {
         return null;
       }
-      const publicText = raw.publicText.trim();
-      const privateText = raw.privateText.trim();
-      if (publicText === "" || privateText === "") {
+      const publicText = normalizeTurnText(raw.publicText);
+      const privateText = normalizeTurnText(raw.privateText);
+      if (publicText === null || privateText === null) {
         return null;
       }
       if (raw.evidenceId === undefined) {
@@ -193,7 +218,7 @@ export function handleClientMessage(
           : { themeId: message.themeId, seed: message.seed };
       const result = manager.createRoom(input);
       if (!result.ok) {
-        return [{ type: "error", code: result.code, message: result.message }];
+        return [errorWithText(result.code, result.message)];
       }
       const created: RoomCreatedMessage = {
         type: "room_created",
@@ -208,14 +233,14 @@ export function handleClientMessage(
         hostToken: message.hostToken,
       });
       if (!result.ok) {
-        return [{ type: "error", code: result.code, message: result.message }];
+        return [errorWithText(result.code, result.message)];
       }
       return filterOutboundMessages(result.room, { role: "host" });
     }
     case "join_room": {
       const result = manager.joinRoom({ roomCode: message.roomCode });
       if (!result.ok) {
-        return [{ type: "error", code: result.code, message: result.message }];
+        return [errorWithText(result.code, result.message)];
       }
       const joined: PlayerJoinedMessage = {
         type: "player_joined",
@@ -237,7 +262,7 @@ export function handleClientMessage(
         playerToken: message.playerToken,
       });
       if (!result.ok) {
-        return [{ type: "error", code: result.code, message: result.message }];
+        return [errorWithText(result.code, result.message)];
       }
       const resumed: PlayerResumedMessage = {
         type: "player_resumed",
@@ -258,13 +283,13 @@ export function handleClientMessage(
         hostToken: message.hostToken,
       });
       if (!result.ok) {
-        return [{ type: "error", code: result.code, message: result.message }];
+        return [errorWithText(result.code, result.message)];
       }
       return filterOutboundMessages(result.room, { role: "host" });
     }
     case "submit": {
       if (context === undefined || context.viewer.role !== "player") {
-        return [{ type: "error", code: "NOT_PLAYER", message: "Seul un joueur peut agir." }];
+        return [errorWithText("NOT_PLAYER")];
       }
       const viewer = context.viewer;
       const turn: RoundTurn =
@@ -286,20 +311,11 @@ export function handleClientMessage(
             };
       const result = manager.submitTurn({
         roomCode: context.roomCode,
-        submission: message,
+        actionId: message.actionId,
         turn,
       });
       if (!result.ok) {
-        if (result.message !== undefined) {
-          return [result.message];
-        }
-        return [
-          {
-            type: "error",
-            code: result.code,
-            message: SUBMIT_ERROR_MESSAGES[result.code],
-          },
-        ];
+        return [errorWithText(result.code, result.message?.message)];
       }
       return filterOutboundMessages(result.room, viewer);
     }

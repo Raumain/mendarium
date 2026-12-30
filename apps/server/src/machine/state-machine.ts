@@ -1,4 +1,4 @@
-import type { ErrorCode, ErrorMessage, Phase, SubmitMessage } from "@enquete/protocol";
+import { ERROR_MESSAGES, type ErrorCode, type ErrorMessage, type Phase } from "@enquete/protocol";
 
 export interface PhaseState {
   readonly phase: Phase;
@@ -21,31 +21,31 @@ export function submissionKey(actorId: string, actionId: string): string {
   return `${actorId}\u0000${actionId}`;
 }
 
-export function isSubmissionClosed(phase: Phase): boolean {
+function isSubmissionClosed(phase: Phase): boolean {
   return phase === "reveal";
 }
 
 export function applySubmission<S extends SubmissionState, C extends string = ErrorCode>(
   state: S,
-  submission: SubmitMessage,
+  actionId: string,
   actorId: string,
-  apply: (state: S, submission: SubmitMessage) => SubmissionOutcome<S, C>,
+  apply: (state: S, actionId: string) => SubmissionOutcome<S, C>,
 ): SubmissionOutcome<S, C | "PHASE_CLOSED"> {
   if (isSubmissionClosed(state.phase)) {
     return {
       ok: false,
       code: "PHASE_CLOSED",
-      message: { type: "error", code: "PHASE_CLOSED" },
+      message: { type: "error", code: "PHASE_CLOSED", message: ERROR_MESSAGES.PHASE_CLOSED },
       state,
     };
   }
 
-  const key = submissionKey(actorId, submission.actionId);
+  const key = submissionKey(actorId, actionId);
   if (state.processedActionIds.includes(key)) {
     return { ok: true, state };
   }
 
-  const outcome = apply(state, submission);
+  const outcome = apply(state, actionId);
   if (!outcome.ok) {
     return outcome;
   }

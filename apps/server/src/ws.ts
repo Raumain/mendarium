@@ -1,8 +1,13 @@
 import { resolve, sep } from "node:path";
 import { fileURLToPath } from "node:url";
-import type { ClientMessage, ErrorMessage, Viewer } from "@enquete/protocol";
+import {
+  type ClientMessage,
+  ERROR_MESSAGES,
+  type ErrorMessage,
+  type Viewer,
+} from "@enquete/protocol";
 import { Elysia } from "elysia";
-import { publicStateFor } from "./privacy/filter";
+import { filterOutboundMessages, publicStateFor } from "./privacy/filter";
 import { RoomManager } from "./rooms/manager";
 import { handleClientMessage, parseClientMessage } from "./rooms/messages";
 
@@ -24,7 +29,7 @@ export function parseRawMessage(raw: unknown): ClientMessage | null {
 const INVALID_MESSAGE: ErrorMessage = {
   type: "error",
   code: "INVALID_MESSAGE",
-  message: "Message invalide",
+  message: ERROR_MESSAGES.INVALID_MESSAGE,
 };
 
 const TEXT_HEADERS = { "content-type": "text/plain; charset=utf-8" } as const;
@@ -114,6 +119,24 @@ export function createApp(options: CreateAppOptions = {}) {
         continue;
       }
       binding.ws.send(payload);
+    }
+  };
+
+  const broadcastRoomUpdate = (roomCode: string, exceptSocketId?: string): void => {
+    const room = manager.getRoom(roomCode);
+    if (room === undefined) {
+      return;
+    }
+    for (const [socketId, binding] of bindings) {
+      if (binding.roomCode !== roomCode || socketId === exceptSocketId) {
+        continue;
+      }
+      for (const message of filterOutboundMessages(room, binding.viewer)) {
+        if (message.type === "private_reading") {
+          continue;
+        }
+        binding.ws.send(JSON.stringify(message));
+      }
     }
   };
 
@@ -220,7 +243,7 @@ export function createApp(options: CreateAppOptions = {}) {
           } else if (message.type === "start_game") {
             broadcastState(stateMessage.state.roomCode, ws.id);
           } else if (message.type === "submit") {
-            broadcastState(stateMessage.state.roomCode, ws.id);
+            broadcastRoomUpdate(stateMessage.state.roomCode, ws.id);
           }
         }
       },

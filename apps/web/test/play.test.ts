@@ -1,4 +1,5 @@
 import { expect, test } from "bun:test";
+import { ERROR_MESSAGES } from "@enquete/protocol";
 import { errorText } from "../src/new-game";
 import { buildJoinRoomMessage, buildResumePlayerMessage, canSubmitJoinCode } from "../src/play";
 import {
@@ -79,7 +80,5 @@ test("la session joueur se sauvegarde, se recharge et s'efface ; une session inc
 test("errorText fournit les textes français de code inconnu et de jeton joueur invalide", () => {
   expect(errorText("ROOM_NOT_FOUND")).toBe("Partie introuvable — vérifie le code");
   expect(errorText("ROOM_NOT_FOUND", "Message serveur")).toBe("Message serveur");
-  expect(errorText("INVALID_PLAYER_TOKEN")).toBe(
-    "Session joueur invalide, rejoins la partie avec son code.",
-  );
+  expect(errorText("INVALID_PLAYER_TOKEN")).toBe(ERROR_MESSAGES.INVALID_PLAYER_TOKEN);
 });

@@ -2,11 +2,15 @@ import { getTheme, themes } from "@enquete/content";
 import {
   generateInvestigation,
   type Investigation,
-  NO_VALID_INVESTIGATION_MESSAGE,
   NoValidInvestigationError,
   type ThemePack,
 } from "@enquete/engine";
-import type { ActionFamily, ErrorMessage, SubmitMessage, ThemeSummary } from "@enquete/protocol";
+import {
+  type ActionFamily,
+  ERROR_MESSAGES,
+  type ErrorMessage,
+  type ThemeSummary,
+} from "@enquete/protocol";
 import {
   type AccusationLock,
   type AccusationRecord,
@@ -21,14 +25,13 @@ import { generateHostToken, generatePlayerToken, generateRoomCode, generateSeed 
 
 export const ROOM_CODE_MAX_ATTEMPTS = 100;
 export const MAX_PLAYERS = 4;
-export const ROOM_NOT_FOUND_MESSAGE = "Partie introuvable — vérifie le code";
-export const INVALID_HOST_TOKEN_MESSAGE = "Jeton de session hôte invalide";
-export const INVALID_PLAYER_TOKEN_MESSAGE = "Jeton de session joueur invalide";
-export const NOT_HOST_MESSAGE = "Seul l'hôte peut lancer l'enquête.";
-export const NOT_ENOUGH_PLAYERS_MESSAGE =
-  "Il faut au moins 2 joueurs connectés pour lancer l'enquête.";
-export const ROOM_FULL_MESSAGE = "La partie est complète (4 joueurs maximum).";
-export const PHASE_CLOSED_MESSAGE = "La partie a déjà démarré.";
+export const ROOM_NOT_FOUND_MESSAGE = ERROR_MESSAGES.ROOM_NOT_FOUND;
+export const INVALID_HOST_TOKEN_MESSAGE = ERROR_MESSAGES.INVALID_HOST_TOKEN;
+export const INVALID_PLAYER_TOKEN_MESSAGE = ERROR_MESSAGES.INVALID_PLAYER_TOKEN;
+export const NOT_HOST_MESSAGE = ERROR_MESSAGES.NOT_HOST;
+export const NOT_ENOUGH_PLAYERS_MESSAGE = ERROR_MESSAGES.NOT_ENOUGH_PLAYERS;
+export const ROOM_FULL_MESSAGE = ERROR_MESSAGES.ROOM_FULL;
+export const PHASE_CLOSED_MESSAGE = ERROR_MESSAGES.PHASE_CLOSED;
 
 export interface PlayerSeat {
   readonly playerId: string;
@@ -164,7 +167,7 @@ export class RoomManager {
         return {
           ok: false,
           code: "NO_VALID_INVESTIGATION",
-          message: NO_VALID_INVESTIGATION_MESSAGE,
+          message: ERROR_MESSAGES.NO_VALID_INVESTIGATION,
         };
       }
       throw error;
@@ -182,7 +185,7 @@ export class RoomManager {
       return {
         ok: false,
         code: "ROOM_CODE_EXHAUSTED",
-        message: "Impossible de générer un code de partie unique, réessayez",
+        message: ERROR_MESSAGES.ROOM_CODE_EXHAUSTED,
       };
     }
 
@@ -327,7 +330,7 @@ export class RoomManager {
 
   submitTurn(input: {
     readonly roomCode: string;
-    readonly submission: SubmitMessage;
+    readonly actionId: string;
     readonly turn: RoundTurn;
   }): SubmitTurnResult {
     const room = this.getRoom(input.roomCode);
@@ -355,7 +358,7 @@ export class RoomManager {
       accusations: room.accusations,
       processedActionIds: room.processedActionIds,
     };
-    const result = submitRoundTurn(round, input.submission, input.turn, room.investigation);
+    const result = submitRoundTurn(round, input.actionId, input.turn, room.investigation);
     if (!result.ok) {
       return result.message === undefined
         ? { ok: false, code: result.code }
