@@ -117,11 +117,21 @@ export function createApp(options: CreateAppOptions = {}) {
     }
   };
 
-  const bindSocket = (ws: SocketLike, roomCode: string, viewer: Viewer): void => {
+  const sendState = (ws: SocketLike, roomCode: string): void => {
+    const room = manager.getRoom(roomCode);
+    if (room === undefined) {
+      return;
+    }
+    ws.send(JSON.stringify({ type: "state", state: publicStateFor(room) }));
+  };
+
+  const bindSocket = (ws: SocketLike, roomCode: string, viewer: Viewer): boolean => {
+    let cleanedPreviousPlayer = false;
     const previous = bindings.get(ws.id);
     if (previous !== undefined) {
       bindings.delete(ws.id);
       if (previous.viewer.role === "player") {
+        cleanedPreviousPlayer = true;
         manager.disconnectPlayer({
           roomCode: previous.roomCode,
           playerId: previous.viewer.playerId,
@@ -130,6 +140,7 @@ export function createApp(options: CreateAppOptions = {}) {
       }
     }
     bindings.set(ws.id, { roomCode, viewer, ws });
+    return cleanedPreviousPlayer;
   };
 
   return new Elysia()
@@ -154,8 +165,14 @@ export function createApp(options: CreateAppOptions = {}) {
 
         const joined = outbound.find((outgoing) => outgoing.type === "player_joined");
         if (joined?.type === "player_joined") {
-          bindSocket(ws, joined.roomCode, { role: "player", playerId: joined.playerId });
+          const cleanedPreviousPlayer = bindSocket(ws, joined.roomCode, {
+            role: "player",
+            playerId: joined.playerId,
+          });
           broadcastState(joined.roomCode, ws.id);
+          if (cleanedPreviousPlayer) {
+            sendState(ws, joined.roomCode);
+          }
           return;
         }
 
