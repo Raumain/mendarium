@@ -112,7 +112,7 @@ describe("état public de l'écran hôte", () => {
     const canary = "LECTURE-PRIVEE-CANARI";
     const roomWithReading: RoomPrivacyState = {
       ...room,
-      readings: [{ id: "reading-1", actorId: "player-1", text: canary }],
+      readings: [{ id: "reading-1", actorId: "player-1", round: 1, text: canary }],
     };
 
     const hostMessages = filterOutboundMessages(roomWithReading, { role: "host" });

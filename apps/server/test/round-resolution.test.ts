@@ -82,7 +82,7 @@ test("la 20e manche résout entièrement l'action puis force l'accusation avec a
   expect(next.journal).toEqual([{ id: "fact-1", round: 20, text: "Alice fouille le bureau." }]);
   expect(next.frise).toEqual([{ factId: "fact-1", round: 20 }]);
   expect(next.readings).toEqual([
-    { id: "reading-1", actorId: "alice", text: "Indice privé d'Alice." },
+    { id: "reading-1", actorId: "alice", round: 20, text: "Indice privé d'Alice." },
   ]);
   expect(next.accusations).toEqual([
     {
@@ -432,7 +432,7 @@ test("le filtre expose journal et frise sans fuite de lecture privée ni d'accus
   const aliceMessages = filterOutboundMessages(room, alice);
   expect(aliceMessages).toContainEqual({
     type: "private_reading",
-    reading: { id: "reading-1", actorId: "alice", text: "Indice privé d'Alice." },
+    reading: { id: "reading-1", actorId: "alice", round: 20, text: "Indice privé d'Alice." },
   });
 
   const bobMessages = filterOutboundMessages(room, bob);
@@ -470,6 +470,7 @@ test("resolveRoundTurn ne mute jamais l'état d'entrée", () => {
   expect(result.state.readings[0]).toEqual({
     id: "reading-1",
     actorId: "alice",
+    round: 20,
     text: "Indice privé d'Alice.",
   });
 });
@@ -492,7 +493,7 @@ test("submitRoundTurn engage l'action une seule fois et enregistre l'actionId sc
   expect(next.journal).toHaveLength(1);
   expect(next.frise).toHaveLength(1);
   expect(next.readings).toEqual([
-    { id: "reading-1", actorId: "alice", text: "Indice privé d'Alice." },
+    { id: "reading-1", actorId: "alice", round: 1, text: "Indice privé d'Alice." },
   ]);
   expect(next.processedActionIds).toEqual([submissionKey("alice", "action-1")]);
   expect(state).toEqual(snapshot);

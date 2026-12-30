@@ -376,18 +376,20 @@ export function resolveRoundTurn(
     turn.kind === "action"
       ? (interrogationOutcome?.publicFactText ?? turn.publicText)
       : (pendingMoveText ?? turn.destinationId);
+  const contradictionSuspectId =
+    interrogationOutcome?.contradiction === true && interrogation !== undefined
+      ? interrogation.suspectId
+      : evidence?.role === "contradiction"
+        ? evidence.subjectSuspectId
+        : undefined;
   const factId = `fact-${state.journal.length + 1}`;
   const fact: PublicFact = {
     id: factId,
     round,
     text: factText,
-    ...(interrogationOutcome !== null
-      ? interrogationOutcome.contradiction
-        ? { kind: "contradiction" as const }
-        : {}
-      : evidence?.role === "contradiction"
-        ? { kind: "contradiction" as const }
-        : {}),
+    ...(contradictionSuspectId === undefined
+      ? {}
+      : { kind: "contradiction" as const, suspectId: contradictionSuspectId }),
   };
   const friseEntry: PublicFriseEntry = {
     factId: fact.id,
@@ -411,6 +413,7 @@ export function resolveRoundTurn(
         round,
         text: discovery.factText,
         kind: "secret",
+        suspectId: discovery.suspectId,
       };
       journal = [...journal, secretFact];
       frise = [...frise, { factId: secretFactId, round }];
@@ -434,6 +437,7 @@ export function resolveRoundTurn(
           {
             id: `reading-${state.readings.length + 1}`,
             actorId: turn.actorId,
+            round,
             text: interrogationOutcome?.privateReadingText ?? turn.privateText,
           },
         ]

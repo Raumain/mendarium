@@ -82,10 +82,19 @@ export function publicStateFor(room: RoomPrivacyState): PublicState {
   }));
   const discoveredIds = new Set(room.discoveredPoiIds ?? []);
   const discoveredPois: PublicPoi[] = [];
+  const lockedPois: PublicPoi[] = [];
   for (const location of investigation.locations) {
     for (const poi of location.pois) {
       if (discoveredIds.has(poi.id)) {
         discoveredPois.push({ id: poi.id, name: poi.name, locationId: location.id });
+        continue;
+      }
+      const evidence = investigation.evidence.find(
+        (candidate) =>
+          candidate.action.target.type === "poi" && candidate.action.target.poiId === poi.id,
+      );
+      if (evidence !== undefined && evidence.requires.length > 0) {
+        lockedPois.push({ id: poi.id, name: poi.name, locationId: location.id });
       }
     }
   }
@@ -118,6 +127,8 @@ export function publicStateFor(room: RoomPrivacyState): PublicState {
     edges,
     players,
     discoveredPois,
+    lockedPois,
+    mobiles: investigation.mobiles.map((mobile) => ({ id: mobile.id, label: mobile.label })),
     roleCards,
     turns,
     narration,
@@ -166,7 +177,12 @@ export function filterOutboundMessages(room: RoomPrivacyState, viewer: Viewer): 
       if (reading.actorId === viewer.playerId) {
         const readingMessage: PrivateReadingMessage = {
           type: "private_reading",
-          reading: { id: reading.id, actorId: reading.actorId, text: reading.text },
+          reading: {
+            id: reading.id,
+            actorId: reading.actorId,
+            round: reading.round,
+            text: reading.text,
+          },
         };
         messages.push(readingMessage);
       }

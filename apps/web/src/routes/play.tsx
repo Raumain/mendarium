@@ -7,8 +7,13 @@ import {
   buildDropRoleCardMessage,
   buildJoinRoomMessage,
   buildMoveMessage,
+  buildPhoneAccusationView,
+  buildPhoneFriseEntries,
+  buildPhoneLocationViews,
+  buildPhoneNotebookEntries,
   buildPhoneResourcesView,
   buildPhoneRoleCardViews,
+  buildPhoneSuspectViews,
   buildPublishReadingMessage,
   buildResumePlayerMessage,
   buildTakeRoleCardMessage,
@@ -178,6 +183,11 @@ export function PlayPage() {
   const resources = state !== null ? buildPhoneResourcesView(state) : null;
   const playerId = session?.playerId;
   const roleCards = state !== null ? buildPhoneRoleCardViews(state, playerId) : [];
+  const suspectViews = state !== null ? buildPhoneSuspectViews(state) : [];
+  const locationViews = state !== null ? buildPhoneLocationViews(state, playerId) : [];
+  const friseEntries = state !== null ? buildPhoneFriseEntries(state) : [];
+  const notebookEntries = state !== null ? buildPhoneNotebookEntries(state, readings) : [];
+  const accusationView = state !== null ? buildPhoneAccusationView(state) : null;
   const currentLocation = state !== null ? currentPlayerLocation(state, playerId) : null;
   const destinations = state !== null ? adjacentDestinations(state, playerId) : [];
 
@@ -195,7 +205,7 @@ export function PlayPage() {
               <dd>{state.connectedPlayers}</dd>
             </dl>
             <section className="phone-section">
-              <h2>Manches et crédits</h2>
+              <h2>Carte de rôle</h2>
               <p>
                 Manches restantes : {resources.turns.remaining} / {resources.turns.total}
               </p>
@@ -225,7 +235,7 @@ export function PlayPage() {
             </section>
             {state.phase === "investigation" ? (
               <section className="phone-section">
-                <h2>Déplacement</h2>
+                <h2>Action contextuelle</h2>
                 {playerId === undefined ? (
                   <p>Identification du joueur…</p>
                 ) : (
@@ -253,6 +263,53 @@ export function PlayPage() {
             ) : (
               <div className="phone-sections">
                 <section className="phone-section">
+                  <h2>Suspects</h2>
+                  {suspectViews.length === 0 ? (
+                    <p>Aucun suspect.</p>
+                  ) : (
+                    <ul className="evidence-list">
+                      {suspectViews.map((suspect) => (
+                        <li key={suspect.id}>
+                          <strong>{suspect.name}</strong> — {suspect.role} — {suspect.locationName}
+                          <br />
+                          Alibi déclaré :{" "}
+                          {suspect.declaredAlibi.length === 0
+                            ? "aucun"
+                            : suspect.declaredAlibi
+                                .map((slot) => `créneau ${slot.slot} : ${slot.locationName}`)
+                                .join(" ; ")}
+                          <br />
+                          Faits objectifs :{" "}
+                          {suspect.objectiveFacts.length === 0
+                            ? "aucun"
+                            : suspect.objectiveFacts.join(" ; ")}
+                        </li>
+                      ))}
+                    </ul>
+                  )}
+                </section>
+                <section className="phone-section">
+                  <h2>Lieux connus</h2>
+                  {locationViews.length === 0 ? (
+                    <p>Aucun lieu connu.</p>
+                  ) : (
+                    <ul className="evidence-list">
+                      {locationViews.map((location) => (
+                        <li key={location.id}>
+                          {location.name}
+                          {location.isCurrent ? " (lieu actuel)" : ""}
+                          {location.lockedPois.length > 0
+                            ? ` — Verrous : ${location.lockedPois.join(", ")}`
+                            : ""}
+                          {location.discoveredPois.length > 0
+                            ? ` — POIs découverts : ${location.discoveredPois.join(", ")}`
+                            : ""}
+                        </li>
+                      ))}
+                    </ul>
+                  )}
+                </section>
+                <section className="phone-section">
                   <h2>Dossier de preuves</h2>
                   {readings.length === 0 ? (
                     <p>Aucune lecture privée pour l'instant.</p>
@@ -265,10 +322,7 @@ export function PlayPage() {
                             isReadingPublished(state, reading.id) ? (
                               <span> Versée au dossier</span>
                             ) : (
-                              <button
-                                type="button"
-                                onClick={() => publishReading(reading.id)}
-                              >
+                              <button type="button" onClick={() => publishReading(reading.id)}>
                                 Verser au dossier
                               </button>
                             )
@@ -280,16 +334,65 @@ export function PlayPage() {
                 </section>
                 <section className="phone-section">
                   <h2>Carnet</h2>
-                  {readings.length === 0 ? (
-                    <p>Aucune lecture privée pour l'instant.</p>
+                  {notebookEntries.length === 0 ? (
+                    <p>Aucune entrée dans le carnet pour l'instant.</p>
                   ) : (
                     <ol className="notebook-list">
-                      {readings.map((reading) => (
-                        <li key={reading.id}>{reading.text}</li>
+                      {notebookEntries.map((entry) => (
+                        <li key={entry.id}>
+                          {entry.kind === "private"
+                            ? "Lecture privée"
+                            : entry.kind === "annotation"
+                              ? "Annotation"
+                              : "Fait public"}{" "}
+                          — manche {entry.round} — {entry.text}
+                        </li>
                       ))}
                     </ol>
                   )}
                 </section>
+                <section className="phone-section">
+                  <h2>Frise</h2>
+                  {friseEntries.length === 0 ? (
+                    <p>Aucun événement dans la frise pour l'instant.</p>
+                  ) : (
+                    <ol className="frise-list">
+                      {friseEntries.map((entry) => (
+                        <li key={entry.factId}>
+                          Manche {entry.round} — {entry.text}
+                        </li>
+                      ))}
+                    </ol>
+                  )}
+                </section>
+                {accusationView !== null ? (
+                  <section className="phone-section">
+                    <h2>Accusation</h2>
+                    <p>Verrouillage individuel : un suspect et un mobile, sans correction.</p>
+                    <h3>Suspects</h3>
+                    {accusationView.suspects.length === 0 ? (
+                      <p>Aucun suspect.</p>
+                    ) : (
+                      <ul className="evidence-list">
+                        {accusationView.suspects.map((suspect) => (
+                          <li key={suspect.id}>
+                            {suspect.name} — {suspect.role}
+                          </li>
+                        ))}
+                      </ul>
+                    )}
+                    <h3>Mobiles</h3>
+                    {accusationView.mobiles.length === 0 ? (
+                      <p>Aucun mobile.</p>
+                    ) : (
+                      <ul className="evidence-list">
+                        {accusationView.mobiles.map((mobile) => (
+                          <li key={mobile.id}>{mobile.label}</li>
+                        ))}
+                      </ul>
+                    )}
+                  </section>
+                ) : null}
               </div>
             )}
           </>

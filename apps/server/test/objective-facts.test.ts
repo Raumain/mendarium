@@ -122,7 +122,13 @@ test("une preuve secret_proof révèle le secret d'un innocent par un fait publi
       round: 1,
       text: `Confrontation avec ${confronted.name} : une pièce contredit sa version.`,
     },
-    { id: "fact-2", round: 1, text: innocent.secret.revealText, kind: "secret" },
+    {
+      id: "fact-2",
+      round: 1,
+      text: innocent.secret.revealText,
+      kind: "secret",
+      suspectId: innocent.id,
+    },
   ]);
   expect(next.frise).toEqual([
     { factId: "fact-1", round: 1 },
@@ -184,6 +190,7 @@ test("une preuve d'analyse (action.family Analyse) révèle le secret de l'innoc
     round: 1,
     text: innocent.secret.revealText,
     kind: "secret",
+    suspectId: innocent.id,
   });
 });
 
@@ -219,6 +226,7 @@ test("une preuve de contradiction ne déclenche pas de découverte de secret", (
     round: 1,
     text: "Alice tente une action (Archives).",
     kind: "contradiction",
+    suspectId: contradiction.subjectSuspectId,
   });
   expect(result.state.frise).toHaveLength(1);
 });

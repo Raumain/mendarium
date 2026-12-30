@@ -211,6 +211,7 @@ test("chaque action envoie une lecture privée à son seul acteur et la rejoue �
   expect(player1Reading.reading).toEqual({
     id: "reading-1",
     actorId: "player-1",
+    round: 1,
     text: player1Private,
   });
 
@@ -302,6 +303,7 @@ test("chaque action envoie une lecture privée à son seul acteur et la rejoue �
   expect(replayedReading.reading).toEqual({
     id: "reading-1",
     actorId: "player-1",
+    round: 1,
     text: player1Private,
   });
   expect(reconnected.messages.filter((message) => message.type === "private_reading")).toHaveLength(

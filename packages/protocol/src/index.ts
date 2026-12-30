@@ -127,6 +127,8 @@ export interface PublicFact {
   readonly round: number;
   readonly text: string;
   readonly kind?: PublicFactKind;
+  /** Suspect concerné par un fait objectif (contradiction ou secret découvert). */
+  readonly suspectId?: string;
   /** Renseigné quand le fait provient d'une lecture privée versée au dossier public. */
   readonly readingId?: string;
 }
@@ -144,6 +146,11 @@ export interface PublicFriseEntry {
   readonly round: number;
 }
 
+export interface PublicMobile {
+  readonly id: string;
+  readonly label: string;
+}
+
 export interface PublicState {
   readonly roomCode: string;
   readonly phase: Phase;
@@ -155,6 +162,8 @@ export interface PublicState {
   readonly edges: readonly (readonly [string, string])[];
   readonly players: readonly PublicPlayer[];
   readonly discoveredPois: readonly PublicPoi[];
+  readonly lockedPois: readonly PublicPoi[];
+  readonly mobiles: readonly PublicMobile[];
   readonly roleCards: readonly PublicRoleCard[];
   readonly turns: PublicTurns;
   readonly narration: PublicNarration;
@@ -167,6 +176,7 @@ export interface PublicState {
 export interface PrivateReading {
   readonly id: string;
   readonly actorId: string;
+  readonly round: number;
   readonly text: string;
 }
 

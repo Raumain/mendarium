@@ -171,3 +171,178 @@ export function buildPublishReadingMessage(readingId: string): PublishReadingMes
 export function isReadingPublished(state: PublicState, readingId: string): boolean {
   return state.journal.some((fact) => fact.readingId === readingId);
 }
+
+interface PhoneAlibiSlot {
+  readonly slot: number;
+  readonly locationName: string;
+}
+
+export interface PhoneSuspectView {
+  readonly id: string;
+  readonly name: string;
+  readonly role: string;
+  readonly locationId: string;
+  readonly locationName: string;
+  readonly declaredAlibi: readonly PhoneAlibiSlot[];
+  readonly objectiveFacts: readonly string[];
+  readonly questionsRemaining: number;
+}
+
+export function buildPhoneSuspectViews(state: PublicState): PhoneSuspectView[] {
+  const locationNames = new Map(state.locations.map((location) => [location.id, location.name]));
+  const annotationsByFactId = new Map(
+    state.notebook.map((annotation) => [annotation.factId, annotation]),
+  );
+
+  return state.suspects.map((suspect) => {
+    const seenFactIds = new Set<string>();
+    const objectiveFacts: string[] = [];
+    for (const fact of state.journal) {
+      if (fact.suspectId !== suspect.id || fact.kind === undefined) {
+        continue;
+      }
+      const annotation = annotationsByFactId.get(fact.id);
+      objectiveFacts.push(
+        fact.kind === "secret" && annotation !== undefined ? annotation.text : fact.text,
+      );
+      seenFactIds.add(fact.id);
+    }
+    for (const annotation of state.notebook) {
+      if (annotation.suspectId !== suspect.id || seenFactIds.has(annotation.factId)) {
+        continue;
+      }
+      objectiveFacts.push(annotation.text);
+      seenFactIds.add(annotation.factId);
+    }
+    return {
+      id: suspect.id,
+      name: suspect.name,
+      role: suspect.role,
+      locationId: suspect.locationId,
+      locationName: locationNames.get(suspect.locationId) ?? suspect.locationId,
+      declaredAlibi: suspect.declaredAlibi.map((locationId, slot) => ({
+        slot,
+        locationName: locationNames.get(locationId) ?? locationId,
+      })),
+      objectiveFacts,
+      questionsRemaining: suspect.questionsRemaining,
+    };
+  });
+}
+
+export interface PhoneLocationView {
+  readonly id: string;
+  readonly name: string;
+  readonly isCurrent: boolean;
+  readonly discoveredPois: readonly string[];
+  readonly lockedPois: readonly string[];
+}
+
+export function buildPhoneLocationViews(
+  state: PublicState,
+  playerId: string | undefined,
+): PhoneLocationView[] {
+  const currentLocationId =
+    playerId === undefined
+      ? undefined
+      : state.players.find((player) => player.id === playerId)?.locationId;
+  return state.locations.map((location) => ({
+    id: location.id,
+    name: location.name,
+    isCurrent: location.id === currentLocationId,
+    discoveredPois: state.discoveredPois
+      .filter((poi) => poi.locationId === location.id)
+      .map((poi) => poi.name),
+    lockedPois: state.lockedPois
+      .filter((poi) => poi.locationId === location.id)
+      .map((poi) => poi.name),
+  }));
+}
+
+export interface PhoneFriseEntry {
+  readonly factId: string;
+  readonly round: number;
+  readonly text: string;
+}
+
+export function buildPhoneFriseEntries(state: PublicState): PhoneFriseEntry[] {
+  const textByFactId = new Map(state.journal.map((fact) => [fact.id, fact.text]));
+  return state.frise.map((entry) => ({
+    factId: entry.factId,
+    round: entry.round,
+    text: textByFactId.get(entry.factId) ?? entry.factId,
+  }));
+}
+
+type PhoneNotebookEntryKind = "public" | "private" | "annotation";
+
+export interface PhoneNotebookEntry {
+  readonly id: string;
+  readonly round: number;
+  readonly kind: PhoneNotebookEntryKind;
+  readonly text: string;
+}
+
+export function buildPhoneNotebookEntries(
+  state: PublicState,
+  readings: readonly PrivateReading[],
+): PhoneNotebookEntry[] {
+  const annotatedFactIds = new Set(state.notebook.map((annotation) => annotation.factId));
+  const ordered: { readonly entry: PhoneNotebookEntry; readonly order: number }[] = [];
+
+  state.journal.forEach((fact, index) => {
+    if (fact.kind === "secret" && annotatedFactIds.has(fact.id)) {
+      return;
+    }
+    ordered.push({
+      entry: { id: fact.id, round: fact.round, kind: "public", text: fact.text },
+      order: index,
+    });
+  });
+  state.notebook.forEach((annotation, index) => {
+    ordered.push({
+      entry: {
+        id: `annotation-${annotation.factId}`,
+        round: annotation.round,
+        kind: "annotation",
+        text: annotation.text,
+      },
+      order: 1000 + index,
+    });
+  });
+  readings.forEach((reading, index) => {
+    ordered.push({
+      entry: {
+        id: reading.id,
+        round: reading.round,
+        kind: "private",
+        text: reading.text,
+      },
+      order: 2000 + index,
+    });
+  });
+
+  return ordered
+    .sort((first, second) => first.entry.round - second.entry.round || first.order - second.order)
+    .map((item) => item.entry);
+}
+
+export interface PhoneAccusationView {
+  readonly suspects: readonly {
+    readonly id: string;
+    readonly name: string;
+    readonly role: string;
+  }[];
+  readonly mobiles: readonly { readonly id: string; readonly label: string }[];
+}
+
+export function buildPhoneAccusationView(state: PublicState): PhoneAccusationView {
+  return {
+    suspects: state.suspects.map((suspect) => ({
+      id: suspect.id,
+      name: suspect.name,
+      role: suspect.role,
+    })),
+    mobiles: state.mobiles.map((mobile) => ({ id: mobile.id, label: mobile.label })),
+  };
+}
