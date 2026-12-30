@@ -3,12 +3,15 @@ import {
   generateInvestigation,
   type Investigation,
   NoValidInvestigationError,
+  TOTAL_TURNS,
   type ThemePack,
 } from "@enquete/engine";
 import {
   type ActionFamily,
   ERROR_MESSAGES,
   type ErrorMessage,
+  type PublicFact,
+  type PublicFriseEntry,
   type ThemeSummary,
 } from "@enquete/protocol";
 import {
@@ -58,6 +61,7 @@ export interface Room extends RoomPrivacyState {
   readonly processedActionIds: readonly string[];
   readonly heldEvidenceIds: Readonly<Record<string, readonly string[]>>;
   readonly questionsBySuspect: Readonly<Record<string, number>>;
+  readonly publishedReadingIds: readonly string[];
 }
 
 export interface RoomManagerOptions {
@@ -115,6 +119,14 @@ export type SubmitTurnResult =
       readonly ok: false;
       readonly code: "ROOM_NOT_FOUND" | RoundErrorCode;
       readonly message?: ErrorMessage;
+    };
+
+export type PublishReadingResult =
+  | { readonly ok: true; readonly room: Room }
+  | {
+      readonly ok: false;
+      readonly code: "ROOM_NOT_FOUND" | "PHASE_CLOSED" | "READING_NOT_FOUND";
+      readonly message: string;
     };
 
 export type RoleCardUpdateResult =
@@ -225,6 +237,7 @@ export class RoomManager {
       processedActionIds: [],
       heldEvidenceIds: {},
       questionsBySuspect: {},
+      publishedReadingIds: [],
     };
     this.rooms.set(roomCode, room);
     return { ok: true, room };
@@ -394,6 +407,45 @@ export class RoomManager {
     );
   }
 
+  publishReading(input: {
+    readonly roomCode: string;
+    readonly playerId: string;
+    readonly readingId: string;
+  }): PublishReadingResult {
+    const room = this.getRoom(input.roomCode);
+    if (room === undefined) {
+      return { ok: false, code: "ROOM_NOT_FOUND", message: ROOM_NOT_FOUND_MESSAGE };
+    }
+    if (room.phase === "reveal") {
+      return { ok: false, code: "PHASE_CLOSED", message: PHASE_CLOSED_MESSAGE };
+    }
+    const reading = room.readings.find(
+      (candidate) => candidate.id === input.readingId && candidate.actorId === input.playerId,
+    );
+    if (reading === undefined) {
+      return { ok: false, code: "READING_NOT_FOUND", message: ERROR_MESSAGES.READING_NOT_FOUND };
+    }
+    if (room.publishedReadingIds.includes(reading.id)) {
+      return { ok: true, room };
+    }
+    const round = Math.max(1, TOTAL_TURNS - room.turnsRemaining);
+    const fact: PublicFact = {
+      id: `fact-${room.journal.length + 1}`,
+      round,
+      text: reading.text,
+      readingId: reading.id,
+    };
+    const friseEntry: PublicFriseEntry = { factId: fact.id, round };
+    const updated: Room = {
+      ...room,
+      journal: [...room.journal, fact],
+      frise: [...room.frise, friseEntry],
+      publishedReadingIds: [...room.publishedReadingIds, reading.id],
+    };
+    this.rooms.set(updated.roomCode, updated);
+    return { ok: true, room: updated };
+  }
+
   submitTurn(input: {
     readonly roomCode: string;
     readonly actionId: string;
@@ -464,6 +516,7 @@ export class RoomManager {
       processedActionIds: next.processedActionIds,
       heldEvidenceIds: next.heldEvidenceIds,
       questionsBySuspect: next.questionsBySuspect,
+      publishedReadingIds: room.publishedReadingIds,
     };
     this.rooms.set(updated.roomCode, updated);
     return { ok: true, room: updated, state: next };

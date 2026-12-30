@@ -242,7 +242,7 @@ export function createApp(options: CreateAppOptions = {}) {
             bindSocket(ws, stateMessage.state.roomCode, { role: "host" });
           } else if (message.type === "start_game") {
             broadcastState(stateMessage.state.roomCode, ws.id);
-          } else if (message.type === "submit") {
+          } else if (message.type === "submit" || message.type === "publish_reading") {
             broadcastRoomUpdate(stateMessage.state.roomCode, ws.id);
           } else if (message.type === "take_role_card" || message.type === "drop_role_card") {
             broadcastState(stateMessage.state.roomCode, ws.id);

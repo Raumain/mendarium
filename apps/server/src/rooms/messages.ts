@@ -11,6 +11,7 @@ import {
   type ListThemesMessage,
   type PlayerJoinedMessage,
   type PlayerResumedMessage,
+  type PublishReadingMessage,
   QUESTION_FAMILIES,
   type QuestionFamily,
   type ResumeHostMessage,
@@ -288,6 +289,17 @@ export function parseClientMessage(raw: unknown): ClientMessage | null {
       const message: DropRoleCardMessage = { type: "drop_role_card", family: raw.family };
       return message;
     }
+    case "publish_reading": {
+      if (!isString(raw.readingId)) {
+        return null;
+      }
+      const readingId = raw.readingId.trim();
+      if (readingId === "") {
+        return null;
+      }
+      const message: PublishReadingMessage = { type: "publish_reading", readingId };
+      return message;
+    }
     case "submit": {
       if (!isString(raw.actionId)) {
         return null;
@@ -417,6 +429,21 @@ export function handleClientMessage(
         roomCode: context.roomCode,
         playerId: viewer.playerId,
         family: message.family,
+      });
+      if (!result.ok) {
+        return [errorWithText(result.code, result.message)];
+      }
+      return filterOutboundMessages(result.room, viewer);
+    }
+    case "publish_reading": {
+      if (context === undefined || context.viewer.role !== "player") {
+        return [errorWithText("NOT_PLAYER")];
+      }
+      const viewer = context.viewer;
+      const result = manager.publishReading({
+        roomCode: context.roomCode,
+        playerId: viewer.playerId,
+        readingId: message.readingId,
       });
       if (!result.ok) {
         return [errorWithText(result.code, result.message)];

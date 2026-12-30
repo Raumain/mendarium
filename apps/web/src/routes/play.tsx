@@ -9,10 +9,12 @@ import {
   buildMoveMessage,
   buildPhoneResourcesView,
   buildPhoneRoleCardViews,
+  buildPublishReadingMessage,
   buildResumePlayerMessage,
   buildTakeRoleCardMessage,
   canSubmitJoinCode,
   currentPlayerLocation,
+  isReadingPublished,
 } from "../play";
 import {
   clearPlayerSession,
@@ -164,6 +166,15 @@ export function PlayPage() {
     connection.send(buildDropRoleCardMessage(family));
   };
 
+  const publishReading = (readingId: string) => {
+    const connection = connectionRef.current;
+    if (connection === null) {
+      return;
+    }
+    setError(null);
+    connection.send(buildPublishReadingMessage(readingId));
+  };
+
   const resources = state !== null ? buildPhoneResourcesView(state) : null;
   const playerId = session?.playerId;
   const roleCards = state !== null ? buildPhoneRoleCardViews(state, playerId) : [];
@@ -248,7 +259,21 @@ export function PlayPage() {
                   ) : (
                     <ul className="evidence-list">
                       {readings.map((reading) => (
-                        <li key={reading.id}>{reading.text}</li>
+                        <li key={reading.id}>
+                          {reading.text}
+                          {state.phase === "investigation" ? (
+                            isReadingPublished(state, reading.id) ? (
+                              <span> Versée au dossier</span>
+                            ) : (
+                              <button
+                                type="button"
+                                onClick={() => publishReading(reading.id)}
+                              >
+                                Verser au dossier
+                              </button>
+                            )
+                          ) : null}
+                        </li>
                       ))}
                     </ul>
                   )}
