@@ -4,6 +4,7 @@ import { errorText } from "../new-game";
 import {
   addPrivateReading,
   buildJoinRoomMessage,
+  buildPhoneResourcesView,
   buildResumePlayerMessage,
   canSubmitJoinCode,
 } from "../play";
@@ -119,11 +120,13 @@ export function PlayPage() {
     connection.send(buildJoinRoomMessage(codeInput));
   };
 
+  const resources = state !== null ? buildPhoneResourcesView(state) : null;
+
   return (
     <main className="page">
       <section className="card">
         <h1>Mendarium</h1>
-        {state !== null ? (
+        {state !== null && resources !== null ? (
           <>
             <p className="room-code">{state.roomCode}</p>
             <dl className="details">
@@ -132,6 +135,24 @@ export function PlayPage() {
               <dt>Joueurs connectés</dt>
               <dd>{state.connectedPlayers}</dd>
             </dl>
+            <section className="phone-section">
+              <h2>Manches et crédits</h2>
+              <p>
+                Manches restantes : {resources.turns.remaining} / {resources.turns.total}
+              </p>
+              {resources.credits.length === 0 ? (
+                <p>Aucune carte de rôle.</p>
+              ) : (
+                <ul className="evidence-list">
+                  {resources.credits.map((credit) => (
+                    <li key={credit.family}>
+                      {credit.family} — {credit.creditsRemaining}{" "}
+                      {credit.creditsRemaining === 1 ? "crédit" : "crédits"}
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </section>
             {state.phase === "lobby" ? (
               <p>En attente du lancement de l'enquête…</p>
             ) : (

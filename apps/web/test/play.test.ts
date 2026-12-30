@@ -1,9 +1,10 @@
 import { expect, test } from "bun:test";
-import { ERROR_MESSAGES, type PrivateReading } from "@enquete/protocol";
+import { ERROR_MESSAGES, type PrivateReading, type PublicState } from "@enquete/protocol";
 import { errorText } from "../src/new-game";
 import {
   addPrivateReading,
   buildJoinRoomMessage,
+  buildPhoneResourcesView,
   buildResumePlayerMessage,
   canSubmitJoinCode,
 } from "../src/play";
@@ -105,6 +106,46 @@ test("addPrivateReading ajoute les lectures dans l'ordre sans muter le tableau r
   expect(afterSecond).toEqual([first, second]);
   expect(afterFirst).toEqual([first]);
   expect(afterSecond).not.toBe(afterFirst);
+});
+
+test("buildPhoneResourcesView expose les manches et les crédits par rôle dans l'ordre des cartes", () => {
+  const state: PublicState = {
+    roomCode: "ABCDE",
+    phase: "lobby",
+    seed: "seed-test",
+    themeId: "mendarium",
+    startLocationId: "hall",
+    suspects: [],
+    locations: [{ id: "hall", name: "Hall", description: "Grand hall" }],
+    edges: [],
+    players: [{ id: "player-1", label: "Joueur 1", connected: true, locationId: "hall" }],
+    discoveredPois: [],
+    roleCards: [
+      { family: "Fouille", holderId: "player-1", creditsRemaining: 4 },
+      { family: "Interrogatoire", holderId: null, creditsRemaining: 5 },
+      { family: "Analyse", holderId: "player-2", creditsRemaining: 3 },
+    ],
+    turns: { total: 20, remaining: 17 },
+    narration: {
+      briefing: "Briefing",
+      intro: "Intro",
+      outroSucces: "Gagné",
+      outroEchec: "Perdu",
+    },
+    journal: [],
+    frise: [],
+    notebook: [],
+    connectedPlayers: 1,
+  };
+
+  expect(buildPhoneResourcesView(state)).toEqual({
+    turns: { total: 20, remaining: 17 },
+    credits: [
+      { family: "Fouille", creditsRemaining: 4 },
+      { family: "Interrogatoire", creditsRemaining: 5 },
+      { family: "Analyse", creditsRemaining: 3 },
+    ],
+  });
 });
 
 test("addPrivateReading déduplique par id lors du rejeu de reconnexion", () => {

@@ -339,8 +339,8 @@ function RoomScreen({ roomCode }: { readonly roomCode: string }) {
               <ul className="role-cards">
                 {roleCardViews.map((card) => (
                   <li key={card.family}>
-                    <strong>{card.family}</strong> — {card.creditsRemaining} crédits —{" "}
-                    {card.holderLabel}
+                    <strong>{card.family}</strong> — {card.creditsRemaining}{" "}
+                    {card.creditsRemaining === 1 ? "crédit" : "crédits"} — {card.holderLabel}
                   </li>
                 ))}
               </ul>
