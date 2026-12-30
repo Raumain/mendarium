@@ -23,7 +23,8 @@ export type ErrorCode =
   | "TARGET_LOCKED"
   | "WRONG_ACTION_FAMILY"
   | "SUSPECT_PATIENCE_EXHAUSTED"
-  | "READING_NOT_FOUND";
+  | "READING_NOT_FOUND"
+  | "NO_CONVOCATION";
 
 export const ERROR_MESSAGES: Readonly<Record<ErrorCode, string>> = {
   PHASE_CLOSED: "Cette phase n'accepte pas cette action.",
@@ -50,6 +51,7 @@ export const ERROR_MESSAGES: Readonly<Record<ErrorCode, string>> = {
     "Cette action ne correspond pas à la famille de rôle requise pour cette cible.",
   SUSPECT_PATIENCE_EXHAUSTED: "Ce suspect n'accepte plus de questions.",
   READING_NOT_FOUND: "Cette lecture privée n'est pas dans votre dossier.",
+  NO_CONVOCATION: "Aucune convocation n'est en cours.",
 };
 
 export interface ThemeSummary {
@@ -151,6 +153,14 @@ export interface PublicMobile {
   readonly label: string;
 }
 
+export interface PublicConvocation {
+  readonly proposerId: string;
+  readonly acceptedPlayerIds: readonly string[];
+  readonly unanimous: boolean;
+}
+
+export type ConvocationResponse = "accept" | "refuse";
+
 export interface PublicState {
   readonly roomCode: string;
   readonly phase: Phase;
@@ -171,6 +181,7 @@ export interface PublicState {
   readonly frise: readonly PublicFriseEntry[];
   readonly notebook: readonly NotebookAnnotation[];
   readonly connectedPlayers: number;
+  readonly convocation: PublicConvocation | null;
 }
 
 export interface PrivateReading {
@@ -348,6 +359,15 @@ export interface PublishReadingMessage {
   readonly readingId: string;
 }
 
+export interface ProposeConvocationMessage {
+  readonly type: "propose_convocation";
+}
+
+export interface RespondConvocationMessage {
+  readonly type: "respond_convocation";
+  readonly response: ConvocationResponse;
+}
+
 export type ClientMessage =
   | SubmitMessage
   | ListThemesMessage
@@ -358,4 +378,6 @@ export type ClientMessage =
   | StartGameMessage
   | TakeRoleCardMessage
   | DropRoleCardMessage
-  | PublishReadingMessage;
+  | PublishReadingMessage
+  | ProposeConvocationMessage
+  | RespondConvocationMessage;

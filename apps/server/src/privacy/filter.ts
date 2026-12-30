@@ -7,6 +7,7 @@ import {
   type Phase,
   type PrivateReading,
   type PrivateReadingMessage,
+  type PublicConvocation,
   type PublicFact,
   type PublicFriseEntry,
   type PublicLocation,
@@ -48,6 +49,7 @@ export interface RoomPrivacyState {
   readonly creditsRemaining?: Readonly<Record<ActionFamily, number>>;
   readonly turnsRemaining?: number;
   readonly questionsBySuspect?: Readonly<Record<string, number>>;
+  readonly convocation?: PublicConvocation | null;
 }
 
 export function publicStateFor(room: RoomPrivacyState): PublicState {
@@ -136,6 +138,7 @@ export function publicStateFor(room: RoomPrivacyState): PublicState {
     frise: [...room.frise],
     notebook: [...room.notebook],
     connectedPlayers: room.connectedPlayers,
+    convocation: room.convocation ?? null,
   };
 }
 

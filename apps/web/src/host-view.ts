@@ -77,3 +77,22 @@ export function buildFriseEntries(state: PublicState): HostFriseEntry[] {
     text: textByFactId.get(entry.factId) ?? entry.factId,
   }));
 }
+
+export function formatHostConvocation(state: PublicState): string {
+  if (state.phase !== "investigation") {
+    return "";
+  }
+  const convocation = state.convocation;
+  if (convocation === null) {
+    return "Aucune convocation en cours.";
+  }
+  if (convocation.unanimous) {
+    return "Tout le monde est convoqué.";
+  }
+  const labels = new Map(state.players.map((player) => [player.id, player.label]));
+  const proposer = labels.get(convocation.proposerId) ?? convocation.proposerId;
+  const accepted = convocation.acceptedPlayerIds
+    .map((playerId) => labels.get(playerId) ?? playerId)
+    .join(", ");
+  return `${proposer} convoque tout le monde — accepté par ${accepted}.`;
+}

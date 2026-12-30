@@ -1,11 +1,14 @@
 import type {
   ActionFamily,
+  ConvocationResponse,
   DropRoleCardMessage,
   JoinRoomMessage,
   PrivateReading,
+  ProposeConvocationMessage,
   PublicState,
   PublicTurns,
   PublishReadingMessage,
+  RespondConvocationMessage,
   ResumePlayerMessage,
   SubmitMessage,
   TakeRoleCardMessage,
@@ -166,6 +169,57 @@ export function buildDropRoleCardMessage(family: ActionFamily): DropRoleCardMess
 
 export function buildPublishReadingMessage(readingId: string): PublishReadingMessage {
   return { type: "publish_reading", readingId };
+}
+
+export function buildProposeConvocationMessage(): ProposeConvocationMessage {
+  return { type: "propose_convocation" };
+}
+
+export function buildRespondConvocationMessage(
+  response: ConvocationResponse,
+): RespondConvocationMessage {
+  return { type: "respond_convocation", response };
+}
+
+export interface PhoneConvocationView {
+  readonly unanimous: boolean;
+  readonly proposerLabel: string;
+  readonly acceptedLabels: readonly string[];
+  readonly waitingForLabels: readonly string[];
+  readonly canRespond: boolean;
+}
+
+export function buildPhoneConvocationView(
+  state: PublicState,
+  playerId: string | undefined,
+): PhoneConvocationView | null {
+  if (state.phase !== "investigation" || state.convocation === null) {
+    return null;
+  }
+  const convocation = state.convocation;
+  const labels = new Map(state.players.map((player) => [player.id, player.label]));
+  const acceptedIds = new Set(convocation.acceptedPlayerIds);
+  return {
+    unanimous: convocation.unanimous,
+    proposerLabel: labels.get(convocation.proposerId) ?? convocation.proposerId,
+    acceptedLabels: convocation.acceptedPlayerIds.map((id) => labels.get(id) ?? id),
+    waitingForLabels: state.players
+      .filter((player) => !acceptedIds.has(player.id))
+      .map((player) => player.label),
+    canRespond: playerId !== undefined && !convocation.unanimous && !acceptedIds.has(playerId),
+  };
+}
+
+export function formatPhoneConvocationStatus(view: PhoneConvocationView): string {
+  if (view.unanimous) {
+    return "Tout le monde est convoqué.";
+  }
+  const accepted = view.acceptedLabels.length === 0 ? "personne" : view.acceptedLabels.join(", ");
+  const waiting =
+    view.waitingForLabels.length === 0 ? "personne" : view.waitingForLabels.join(", ");
+  return singleLineText(
+    `${view.proposerLabel} convoque tout le monde — accepté par ${accepted} — en attente de ${waiting}`,
+  );
 }
 
 export function isReadingPublished(state: PublicState, readingId: string): boolean {

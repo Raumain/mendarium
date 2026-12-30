@@ -8,17 +8,21 @@ import {
   buildJoinRoomMessage,
   buildMoveMessage,
   buildPhoneAccusationView,
+  buildPhoneConvocationView,
   buildPhoneFriseEntries,
   buildPhoneLocationViews,
   buildPhoneNotebookEntries,
   buildPhoneResourcesView,
   buildPhoneRoleCardViews,
   buildPhoneSuspectViews,
+  buildProposeConvocationMessage,
   buildPublishReadingMessage,
+  buildRespondConvocationMessage,
   buildResumePlayerMessage,
   buildTakeRoleCardMessage,
   canSubmitJoinCode,
   currentPlayerLocation,
+  formatPhoneConvocationStatus,
   formatPhoneLocationRow,
   formatPhoneSuspectRow,
   isReadingPublished,
@@ -169,6 +173,7 @@ function makeInvestigationState(overrides: Partial<PublicState> = {}): PublicSta
     frise: [],
     notebook: [],
     connectedPlayers: 2,
+    convocation: null,
     ...overrides,
   };
 }
@@ -372,6 +377,7 @@ test("buildPhoneResourcesView expose les manches et les crédits par rôle dans 
     frise: [],
     notebook: [],
     connectedPlayers: 1,
+    convocation: null,
   };
 
   expect(buildPhoneResourcesView(state)).toEqual({
@@ -707,4 +713,66 @@ test("buildPhoneAccusationView expose suspects et mobiles disponibles", () => {
       { id: "mobile-2", label: "Jalousie" },
     ],
   });
+});
+
+test("les messages de convocation sont gratuits et typés", () => {
+  expect(buildProposeConvocationMessage()).toEqual({ type: "propose_convocation" });
+  expect(buildRespondConvocationMessage("accept")).toEqual({
+    type: "respond_convocation",
+    response: "accept",
+  });
+  expect(buildRespondConvocationMessage("refuse")).toEqual({
+    type: "respond_convocation",
+    response: "refuse",
+  });
+});
+
+test("buildPhoneConvocationView expose l'état d'attente puis l'unanimité", () => {
+  const pending = makeInvestigationState({
+    convocation: {
+      proposerId: "player-1",
+      acceptedPlayerIds: ["player-1"],
+      unanimous: false,
+    },
+  });
+
+  expect(buildPhoneConvocationView(pending, "player-1")).toEqual({
+    unanimous: false,
+    proposerLabel: "Joueur 1",
+    acceptedLabels: ["Joueur 1"],
+    waitingForLabels: ["Joueur 2"],
+    canRespond: false,
+  });
+  expect(buildPhoneConvocationView(pending, "player-2")).toEqual({
+    unanimous: false,
+    proposerLabel: "Joueur 1",
+    acceptedLabels: ["Joueur 1"],
+    waitingForLabels: ["Joueur 2"],
+    canRespond: true,
+  });
+  const pendingView = buildPhoneConvocationView(pending, "player-1");
+  if (pendingView === null) {
+    throw new Error("vue de convocation attendue");
+  }
+  expect(formatPhoneConvocationStatus(pendingView)).toBe(
+    "Joueur 1 convoque tout le monde — accepté par Joueur 1 — en attente de Joueur 2",
+  );
+
+  const unanimous = makeInvestigationState({
+    convocation: {
+      proposerId: "player-1",
+      acceptedPlayerIds: ["player-1", "player-2"],
+      unanimous: true,
+    },
+  });
+  const unanimousView = buildPhoneConvocationView(unanimous, "player-2");
+  if (unanimousView === null) {
+    throw new Error("vue de convocation attendue");
+  }
+  expect(unanimousView.canRespond).toBe(false);
+  expect(formatPhoneConvocationStatus(unanimousView)).toBe("Tout le monde est convoqué.");
+  expect(buildPhoneConvocationView(makeInvestigationState(), "player-1")).toBeNull();
+  expect(
+    buildPhoneConvocationView(makeInvestigationState({ phase: "lobby" }), "player-1"),
+  ).toBeNull();
 });

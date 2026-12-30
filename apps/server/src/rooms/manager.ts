@@ -8,12 +8,19 @@ import {
 } from "@enquete/engine";
 import {
   type ActionFamily,
+  type ConvocationResponse,
   ERROR_MESSAGES,
   type ErrorMessage,
+  type PublicConvocation,
   type PublicFact,
   type PublicFriseEntry,
   type ThemeSummary,
 } from "@enquete/protocol";
+import {
+  type ConvocationResult,
+  proposeConvocation,
+  respondConvocation,
+} from "../machine/convocation";
 import {
   type AccusationLock,
   type AccusationRecord,
@@ -63,6 +70,7 @@ export interface Room extends RoomPrivacyState {
   readonly questionsBySuspect: Readonly<Record<string, number>>;
   readonly publishedReadingIds: readonly string[];
   readonly discoveredPoiIds: readonly string[];
+  readonly convocation: PublicConvocation | null;
 }
 
 export interface RoomManagerOptions {
@@ -135,6 +143,14 @@ export type RoleCardUpdateResult =
   | {
       readonly ok: false;
       readonly code: "ROOM_NOT_FOUND" | "PHASE_CLOSED" | "NOT_PLAYER" | "ROLE_CARD_NOT_HELD";
+      readonly message: string;
+    };
+
+export type ConvocationUpdateResult =
+  | { readonly ok: true; readonly room: Room }
+  | {
+      readonly ok: false;
+      readonly code: "ROOM_NOT_FOUND" | "PHASE_CLOSED" | "NOT_PLAYER" | "NO_CONVOCATION";
       readonly message: string;
     };
 
@@ -256,6 +272,7 @@ export class RoomManager {
       questionsBySuspect: {},
       publishedReadingIds: [],
       discoveredPoiIds: [],
+      convocation: null,
     };
     this.rooms.set(roomCode, room);
     return { ok: true, room };
@@ -422,6 +439,50 @@ export class RoomManager {
   }): RoleCardUpdateResult {
     return this.updateRoleCard(input, (holders) =>
       dropRoleCardHolders(holders, input.family, input.playerId),
+    );
+  }
+
+  private updateConvocation(
+    input: { readonly roomCode: string; readonly playerId: string },
+    update: (room: Room, playerIds: readonly string[]) => ConvocationResult,
+  ): ConvocationUpdateResult {
+    const room = this.getRoom(input.roomCode);
+    if (room === undefined) {
+      return { ok: false, code: "ROOM_NOT_FOUND", message: ROOM_NOT_FOUND_MESSAGE };
+    }
+    if (!room.players.some((player) => player.playerId === input.playerId)) {
+      return { ok: false, code: "NOT_PLAYER", message: ERROR_MESSAGES.NOT_PLAYER };
+    }
+    if (room.phase !== "investigation") {
+      return { ok: false, code: "PHASE_CLOSED", message: PHASE_CLOSED_MESSAGE };
+    }
+    const playerIds = room.players.map((player) => player.playerId);
+    const result = update(room, playerIds);
+    if (!result.ok) {
+      return { ok: false, code: result.code, message: ERROR_MESSAGES[result.code] };
+    }
+    const updated: Room = { ...room, convocation: result.convocation };
+    this.rooms.set(updated.roomCode, updated);
+    return { ok: true, room: updated };
+  }
+
+  proposeConvocation(input: {
+    readonly roomCode: string;
+    readonly playerId: string;
+  }): ConvocationUpdateResult {
+    return this.updateConvocation(input, (room, playerIds) => ({
+      ok: true,
+      convocation: proposeConvocation(room.convocation, input.playerId, playerIds),
+    }));
+  }
+
+  respondConvocation(input: {
+    readonly roomCode: string;
+    readonly playerId: string;
+    readonly response: ConvocationResponse;
+  }): ConvocationUpdateResult {
+    return this.updateConvocation(input, (room, playerIds) =>
+      respondConvocation(room.convocation, input.playerId, input.response, playerIds),
     );
   }
 
