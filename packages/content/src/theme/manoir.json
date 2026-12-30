@@ -1,0 +1,320 @@
+{
+  "schemaVersion": 1,
+  "contentVersion": "1.0.0",
+  "themeId": "mendarium-manoir",
+  "title": "Le dîner du manoir Mendarium",
+  "subtitle": "Un dîner cosy qui tourne au mystère",
+  "characters": [
+    {
+      "id": "amelie",
+      "name": "Amélie",
+      "role": "restauratrice",
+      "voice": "enjouée et directe"
+    },
+    {
+      "id": "basile",
+      "name": "Basile",
+      "role": "libraire",
+      "voice": "posée et précise"
+    },
+    {
+      "id": "claire",
+      "name": "Claire",
+      "role": "peintre",
+      "voice": "rêveuse et attentive"
+    },
+    {
+      "id": "damien",
+      "name": "Damien",
+      "role": "violoniste",
+      "voice": "vive et musicale"
+    },
+    {
+      "id": "elise",
+      "name": "Élise",
+      "role": "horticultrice",
+      "voice": "douce et patiente"
+    },
+    {
+      "id": "fabien",
+      "name": "Fabien",
+      "role": "horloger",
+      "voice": "calme et méthodique"
+    },
+    {
+      "id": "gaspard",
+      "name": "Gaspard",
+      "role": "majordome",
+      "voice": "solennelle et discrète"
+    },
+    {
+      "id": "henriette",
+      "name": "Henriette",
+      "role": "conservatrice",
+      "voice": "assurée et chaleureuse"
+    }
+  ],
+  "locations": [
+    {
+      "id": "salon",
+      "name": "Salon",
+      "description": "Un feu de cheminée crépite doucement sous les portraits de famille, et un fauteuil moelleux invite à la conversation.",
+      "pois": [
+        { "id": "salon-table-basse", "name": "Table basse", "decoy": false },
+        { "id": "salon-piano", "name": "Piano droit", "decoy": false },
+        { "id": "salon-bougie", "name": "Bougie parfumée", "decoy": true }
+      ]
+    },
+    {
+      "id": "bibliotheque",
+      "name": "Bibliothèque",
+      "description": "Des étagères du sol au plafond gardent un parfum de vieux papier et un silence complice.",
+      "pois": [
+        { "id": "biblio-registre", "name": "Registre des invités", "decoy": false },
+        { "id": "biblio-globe", "name": "Globe terrestre", "decoy": false },
+        { "id": "biblio-marque-page", "name": "Marque-page oublié", "decoy": true }
+      ]
+    },
+    {
+      "id": "cuisine",
+      "name": "Cuisine",
+      "description": "Des casseroles mijotent sur un fourneau en fonte, dans une odeur de thym et de tarte aux pommes.",
+      "pois": [
+        { "id": "cuisine-plan", "name": "Plan de table", "decoy": false },
+        { "id": "cuisine-carnet", "name": "Carnet de recettes", "decoy": false },
+        { "id": "cuisine-corbeille", "name": "Corbeille de fruits", "decoy": true }
+      ]
+    },
+    {
+      "id": "cave",
+      "name": "Cave",
+      "description": "Des bouteilles poussiéreuses dorment sur des casiers en bois, à la lumière chaude d'une lanterne.",
+      "pois": [
+        { "id": "cave-inventaire", "name": "Inventaire des bouteilles", "decoy": false },
+        { "id": "cave-lampe", "name": "Lampe de cave", "decoy": false },
+        { "id": "cave-tonneau", "name": "Vieux tonneau", "decoy": true }
+      ]
+    },
+    {
+      "id": "jardin",
+      "name": "Jardin",
+      "description": "Un jardin clos de haies fleuries entoure une petite serre où poussent des plants prometteurs.",
+      "pois": [
+        { "id": "jardin-outils", "name": "Établi de jardin", "decoy": false },
+        { "id": "jardin-carnet", "name": "Carnet de semis", "decoy": false },
+        { "id": "jardin-arrosoir", "name": "Arrosoir en zinc", "decoy": true }
+      ]
+    },
+    {
+      "id": "bureau",
+      "name": "Bureau",
+      "description": "Un bureau de chêne croule sous les dossiers bien rangés et les tasses de thé refroidies.",
+      "pois": [
+        { "id": "bureau-agenda", "name": "Agenda de la soirée", "decoy": false },
+        { "id": "bureau-clefs", "name": "Tableau des clefs", "decoy": false },
+        { "id": "bureau-courrier", "name": "Pile de courrier", "decoy": true }
+      ]
+    }
+  ],
+  "edges": [
+    ["salon", "bibliotheque"],
+    ["salon", "cuisine"],
+    ["salon", "bureau"],
+    ["cuisine", "cave"],
+    ["bureau", "jardin"]
+  ],
+  "startLocationId": "salon",
+  "secrets": [
+    {
+      "id": "liaison",
+      "label": "une correspondance secrète",
+      "revealTemplate": "{suspect} avoue avoir échangé des lettres en cachette."
+    },
+    {
+      "id": "dette",
+      "label": "une dette de jeu",
+      "revealTemplate": "{suspect} confesse une dette de jeu jamais remboursée."
+    },
+    {
+      "id": "bibelot",
+      "label": "un bibelot déplacé sans le dire",
+      "revealTemplate": "{suspect} reconnaît avoir déplacé un bibelot sans le dire."
+    },
+    {
+      "id": "sortie-interdite",
+      "label": "une sortie après le couvre-feu",
+      "revealTemplate": "{suspect} admet être sorti en cachette après le dîner."
+    },
+    {
+      "id": "echange-tomates",
+      "label": "un échange secret de plants de tomates",
+      "revealTemplate": "{suspect} avoue avoir organisé un échange secret de plants de tomates."
+    }
+  ],
+  "mobiles": [
+    { "id": "heritage", "label": "Hériter du manoir", "method": "un rideau lourd" },
+    { "id": "jalousie", "label": "Effacer une rivalité musicale", "method": "un thé parfumé" },
+    { "id": "rancoeur", "label": "Cacher une vieille rancœur", "method": "un livre de comptes" },
+    { "id": "silence", "label": "Faire taire un secret", "method": "une horloge remontée" }
+  ],
+  "narration": {
+    "briefing": "Bienvenue au manoir Mendarium ! Le dîner de ce soir a pris un tour inattendu : la soirée ne s'est pas déroulée comme prévu et chacun a sa version des faits. Prenez le temps d'observer les lieux et de questionner les invités.",
+    "intro": "Installez-vous au salon, parcourez les pièces du manoir et questionnez les invités pour démêler le fil de la soirée. Les indices se cachent parfois dans les détails les plus simples.",
+    "outro_succes": "Bravo ! Votre enquête tient debout et la vérité éclate au grand jour, dans la douce lumière du manoir.",
+    "outro_echec": "Le mystère reste entier cette fois-ci ; le manoir garde encore ses secrets pour une prochaine soirée.",
+    "suspects": {
+      "amelie": {
+        "answerTemplates": {
+          "ou_etiez_vous": "J'étais sur place — lieu : {lieu} — au créneau {creneau}, à surveiller le service et à saluer les invités.",
+          "qui_avez_vous_vu": "J'ai aperçu {suspect} — lieu : {lieu}, créneau {creneau} — l'air très concentré.",
+          "parlez_moi_de_x": "Sur {suspect} : rien de particulier à signaler au créneau {creneau}.",
+          "confronte_a_piece": "Cette pièce — objet : {objet} — ne change rien à ce que j'ai dit — lieu : {lieu}."
+        }
+      },
+      "basile": {
+        "answerTemplates": {
+          "ou_etiez_vous": "Je feuilletais un ouvrage — lieu : {lieu} — au créneau {creneau}, comme souvent après le dessert.",
+          "qui_avez_vous_vu": "J'ai vu {suspect} — lieu : {lieu}, créneau {creneau} — un carnet à la main.",
+          "parlez_moi_de_x": "Sur {suspect} : aucun détail notable à ajouter au créneau {creneau}.",
+          "confronte_a_piece": "Cette pièce — objet : {objet} — est intéressante, mais elle ne bouscule pas ma version des faits."
+        }
+      },
+      "claire": {
+        "answerTemplates": {
+          "ou_etiez_vous": "J'observais les lumières — lieu : {lieu} — au créneau {creneau}, avec mon carnet et un crayon.",
+          "qui_avez_vous_vu": "J'ai croisé {suspect} — lieu : {lieu}, créneau {creneau} — d'un pas très solennel.",
+          "parlez_moi_de_x": "Sur {suspect} : aucune remarque trouble à raconter au créneau {creneau}.",
+          "confronte_a_piece": "Je regarde cette pièce — objet : {objet} — avec attention, mais elle ne modifie pas ce que j'ai vu — lieu : {lieu}."
+        }
+      },
+      "damien": {
+        "answerTemplates": {
+          "ou_etiez_vous": "J'accordais mon violon — lieu : {lieu} — au créneau {creneau}, entre deux morceaux.",
+          "qui_avez_vous_vu": "J'ai vu {suspect} — lieu : {lieu}, créneau {creneau} — un sourire entendu aux lèvres.",
+          "parlez_moi_de_x": "Sur {suspect} : rien à cacher, tout reste paisible au créneau {creneau}.",
+          "confronte_a_piece": "Voilà une note qui détonne ; pourtant, cette pièce — objet : {objet} — ne change pas ma version — lieu : {lieu}."
+        }
+      },
+      "elise": {
+        "answerTemplates": {
+          "ou_etiez_vous": "Je m'occupais des plants — lieu : {lieu} — au créneau {creneau}, avant de me réchauffer.",
+          "qui_avez_vous_vu": "J'ai aperçu {suspect} — lieu : {lieu}, créneau {creneau} — une cuillère à la main.",
+          "parlez_moi_de_x": "Sur {suspect} : rien de particulier à dire au créneau {creneau}.",
+          "confronte_a_piece": "Cette pièce — objet : {objet} — me surprend, mais elle ne contredit pas ce que j'ai confié — lieu : {lieu}, créneau {creneau}."
+        }
+      },
+      "fabien": {
+        "answerTemplates": {
+          "ou_etiez_vous": "Je vérifiais un mécanisme — lieu : {lieu} — au créneau {creneau}, une habitude que je garde depuis toujours.",
+          "qui_avez_vous_vu": "J'ai vu {suspect} — lieu : {lieu}, créneau {creneau} — très absorbé.",
+          "parlez_moi_de_x": "Sur {suspect} : rien à ajouter, tout est en ordre au créneau {creneau}.",
+          "confronte_a_piece": "J'examine cette pièce — objet : {objet} — comme un rouage : elle ne dérègle pas mon récit — lieu : {lieu}."
+        }
+      },
+      "gaspard": {
+        "answerTemplates": {
+          "ou_etiez_vous": "Je passais — lieu : {lieu} — au créneau {creneau} pour veiller au confort des invités.",
+          "qui_avez_vous_vu": "J'ai aperçu {suspect} — lieu : {lieu}, créneau {creneau} — toutes lumières allumées.",
+          "parlez_moi_de_x": "Sur {suspect} : je reste discret, rien à signaler au créneau {creneau}.",
+          "confronte_a_piece": "Cette pièce — objet : {objet} — mérite réflexion, mais elle ne me fait pas dévier de mon témoignage — lieu : {lieu}."
+        }
+      },
+      "henriette": {
+        "answerTemplates": {
+          "ou_etiez_vous": "Je classais quelques dossiers — lieu : {lieu} — au créneau {creneau}, avant de rejoindre les invités.",
+          "qui_avez_vous_vu": "J'ai vu {suspect} — lieu : {lieu}, créneau {creneau} — une rose à la main.",
+          "parlez_moi_de_x": "Sur {suspect} : cette personne a beaucoup de caractère, rien à signaler au créneau {creneau}.",
+          "confronte_a_piece": "Cette pièce — objet : {objet} — est un joli rebondissement, mais elle s'accorde mal avec ce que j'ai vu — lieu : {lieu}."
+        }
+      }
+    },
+    "pois": {
+      "salon-table-basse": {
+        "foundText": "Sur la table basse, deux tasses de thé encore tièdes gardent la trace d'une conversation interrompue."
+      },
+      "salon-piano": {
+        "foundText": "Le piano droit a une touche légèrement plus basse, comme si quelqu'un venait d'y jouer un air discret."
+      },
+      "salon-bougie": {
+        "foundText": "La bougie parfumée embaume la lavande et brûle depuis longtemps, sans rien révéler de la soirée."
+      },
+      "biblio-registre": {
+        "foundText": "Le registre des invités mentionne l'arrivée de chacun, avec une écriture soigneuse et quelques ratures."
+      },
+      "biblio-globe": {
+        "foundText": "Sur le globe terrestre, une épingle marque une petite ville d'Italie et fait sourire plus d'un invité."
+      },
+      "biblio-marque-page": {
+        "foundText": "Un marque-page oublié dépasse d'un roman policier ; il ne porte qu'une phrase décorative sans importance."
+      },
+      "cuisine-plan": {
+        "foundText": "Le plan de table indique les places de chacun, avec une chaise déplacée et un nom entouré au crayon."
+      },
+      "cuisine-carnet": {
+        "foundText": "Le carnet de recettes est ouvert sur un gâteau au chocolat, annoté de conseils affectueux."
+      },
+      "cuisine-corbeille": {
+        "foundText": "La corbeille de fruits contient une pomme à moitié croquée ; un simple encas de fin de soirée."
+      },
+      "cave-inventaire": {
+        "foundText": "L'inventaire des bouteilles note une bouteille de vin chaud sortie pour le dîner, puis rapportée."
+      },
+      "cave-lampe": {
+        "foundText": "La lampe de cave éclaire un banc de bois où repose un plaid plié avec soin."
+      },
+      "cave-tonneau": {
+        "foundText": "Le vieux tonneau sonne creux quand on frappe doucement ; il ne cache que de la poussière et quelques toiles."
+      },
+      "jardin-outils": {
+        "foundText": "L'établi de jardin porte des gants encore humides et un sachet de graines soigneusement noué."
+      },
+      "jardin-carnet": {
+        "foundText": "Le carnet de semis note les plantations du mois, avec une ligne ajoutée juste avant le dîner."
+      },
+      "jardin-arrosoir": {
+        "foundText": "L'arrosoir en zinc laisse une petite flaque près de la serre ; une trace banale d'arrosage du soir."
+      },
+      "bureau-agenda": {
+        "foundText": "L'agenda de la soirée indique les créneaux du dîner, avec un rendez-vous griffonné près de la bibliothèque."
+      },
+      "bureau-clefs": {
+        "foundText": "Le tableau des clefs montre qu'une clef de la cave a été décrochée et remise à sa place."
+      },
+      "bureau-courrier": {
+        "foundText": "La pile de courrier contient des cartes postales et une facture de pépinière ; rien de bien mystérieux."
+      }
+    }
+  },
+  "evidenceTemplates": [
+    {
+      "id": "tpl-presence",
+      "kind": "PRESENCE",
+      "slots": ["suspect", "lieu", "creneau"],
+      "text": "{suspect} était bien sur place — lieu : {lieu}, créneau {creneau}."
+    },
+    {
+      "id": "tpl-absence",
+      "kind": "ABSENCE",
+      "slots": ["suspect", "lieu", "creneau"],
+      "text": "{suspect} n'était pas sur place — lieu : {lieu}, créneau {creneau}."
+    },
+    {
+      "id": "tpl-temoignage",
+      "kind": "TESTIMONY",
+      "slots": ["objet", "suspect", "lieu"],
+      "text": "Témoignage : {suspect} situe sa soirée — {lieu} — et évoque {objet}."
+    },
+    {
+      "id": "tpl-document",
+      "kind": "DOCUMENT",
+      "slots": ["lieu", "objet", "creneau"],
+      "text": "Un document retrouvé — lieu : {lieu} — mentionne {objet}, créneau {creneau}."
+    },
+    {
+      "id": "tpl-trace",
+      "kind": "TRACE_OBJECT",
+      "slots": ["objet", "lieu", "creneau"],
+      "text": "Une trace matérielle concernant {objet} est relevée — lieu : {lieu}, créneau {creneau}."
+    }
+  ]
+}
