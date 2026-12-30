@@ -1,20 +1,64 @@
-import type {
-  ClientMessage,
-  CreateRoomMessage,
-  JoinRoomMessage,
-  ListThemesMessage,
-  PlayerJoinedMessage,
-  PlayerResumedMessage,
-  ResumeHostMessage,
-  ResumePlayerMessage,
-  RoomCreatedMessage,
-  ServerMessage,
-  StartGameMessage,
-  SubmitMessage,
-  ThemesMessage,
+import {
+  ACTION_FAMILIES,
+  type ActionFamily,
+  type ClientMessage,
+  type CreateRoomMessage,
+  ERROR_MESSAGES,
+  type ErrorCode,
+  type ErrorMessage,
+  type JoinRoomMessage,
+  type ListThemesMessage,
+  type PlayerJoinedMessage,
+  type PlayerResumedMessage,
+  type ResumeHostMessage,
+  type ResumePlayerMessage,
+  type RoomCreatedMessage,
+  type ServerMessage,
+  type StartGameMessage,
+  type SubmitMessage,
+  type SubmittedTurn,
+  type ThemesMessage,
+  type Viewer,
 } from "@enquete/protocol";
+import type { RoundTurn } from "../machine/round-resolution";
 import { filterOutboundMessages } from "../privacy/filter";
 import type { RoomManager } from "./manager";
+
+export interface ClientContext {
+  readonly roomCode: string;
+  readonly viewer: Viewer;
+}
+
+const MAX_TURN_TEXT_LENGTH = 240;
+
+function hasControlCharacter(value: string): boolean {
+  for (let index = 0; index < value.length; index += 1) {
+    const code = value.charCodeAt(index);
+    if (code <= 0x1f || code === 0x7f) {
+      return true;
+    }
+  }
+  return false;
+}
+
+function normalizeTurnText(value: string): string | null {
+  if (hasControlCharacter(value)) {
+    return null;
+  }
+  const trimmed = value.trim();
+  if (trimmed === "" || trimmed.length > MAX_TURN_TEXT_LENGTH) {
+    return null;
+  }
+  return trimmed;
+}
+
+function errorWithText(code: ErrorCode, message?: string): ErrorMessage {
+  return {
+    type: "error",
+    code,
+    message: message !== undefined && message !== "" ? message : ERROR_MESSAGES[code],
+  };
+}
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
@@ -22,6 +66,53 @@ function isRecord(value: unknown): value is Record<string, unknown> {
 
 function isString(value: unknown): value is string {
   return typeof value === "string";
+}
+
+function isActionFamily(value: unknown): value is ActionFamily {
+  return typeof value === "string" && (ACTION_FAMILIES as readonly string[]).includes(value);
+}
+
+function parseSubmittedTurn(raw: unknown): SubmittedTurn | null {
+  if (!isRecord(raw) || !isString(raw.kind)) {
+    return null;
+  }
+  switch (raw.kind) {
+    case "move": {
+      if (!isString(raw.publicText)) {
+        return null;
+      }
+      const publicText = normalizeTurnText(raw.publicText);
+      if (publicText === null) {
+        return null;
+      }
+      return { kind: "move", publicText };
+    }
+    case "action": {
+      if (!isActionFamily(raw.family) || !isString(raw.publicText) || !isString(raw.privateText)) {
+        return null;
+      }
+      const publicText = normalizeTurnText(raw.publicText);
+      const privateText = normalizeTurnText(raw.privateText);
+      if (publicText === null || privateText === null) {
+        return null;
+      }
+      if (raw.evidenceId === undefined) {
+        return { kind: "action", family: raw.family, publicText, privateText };
+      }
+      if (!isString(raw.evidenceId)) {
+        return null;
+      }
+      return {
+        kind: "action",
+        family: raw.family,
+        publicText,
+        privateText,
+        evidenceId: raw.evidenceId,
+      };
+    }
+    default:
+      return null;
+  }
 }
 
 export function parseClientMessage(raw: unknown): ClientMessage | null {
@@ -95,7 +186,11 @@ export function parseClientMessage(raw: unknown): ClientMessage | null {
       if (!isString(raw.actionId)) {
         return null;
       }
-      const message: SubmitMessage = { type: "submit", actionId: raw.actionId };
+      const turn = parseSubmittedTurn(raw.turn);
+      if (turn === null) {
+        return null;
+      }
+      const message: SubmitMessage = { type: "submit", actionId: raw.actionId, turn };
       return message;
     }
     default:
@@ -103,7 +198,11 @@ export function parseClientMessage(raw: unknown): ClientMessage | null {
   }
 }
 
-export function handleClientMessage(manager: RoomManager, message: ClientMessage): ServerMessage[] {
+export function handleClientMessage(
+  manager: RoomManager,
+  message: ClientMessage,
+  context?: ClientContext,
+): ServerMessage[] {
   switch (message.type) {
     case "list_themes": {
       const themesMessage: ThemesMessage = {
@@ -119,7 +218,7 @@ export function handleClientMessage(manager: RoomManager, message: ClientMessage
           : { themeId: message.themeId, seed: message.seed };
       const result = manager.createRoom(input);
       if (!result.ok) {
-        return [{ type: "error", code: result.code, message: result.message }];
+        return [errorWithText(result.code, result.message)];
       }
       const created: RoomCreatedMessage = {
         type: "room_created",
@@ -134,14 +233,14 @@ export function handleClientMessage(manager: RoomManager, message: ClientMessage
         hostToken: message.hostToken,
       });
       if (!result.ok) {
-        return [{ type: "error", code: result.code, message: result.message }];
+        return [errorWithText(result.code, result.message)];
       }
       return filterOutboundMessages(result.room, { role: "host" });
     }
     case "join_room": {
       const result = manager.joinRoom({ roomCode: message.roomCode });
       if (!result.ok) {
-        return [{ type: "error", code: result.code, message: result.message }];
+        return [errorWithText(result.code, result.message)];
       }
       const joined: PlayerJoinedMessage = {
         type: "player_joined",
@@ -163,7 +262,7 @@ export function handleClientMessage(manager: RoomManager, message: ClientMessage
         playerToken: message.playerToken,
       });
       if (!result.ok) {
-        return [{ type: "error", code: result.code, message: result.message }];
+        return [errorWithText(result.code, result.message)];
       }
       const resumed: PlayerResumedMessage = {
         type: "player_resumed",
@@ -184,12 +283,42 @@ export function handleClientMessage(manager: RoomManager, message: ClientMessage
         hostToken: message.hostToken,
       });
       if (!result.ok) {
-        return [{ type: "error", code: result.code, message: result.message }];
+        return [errorWithText(result.code, result.message)];
       }
       return filterOutboundMessages(result.room, { role: "host" });
     }
-    case "submit":
-      return [];
+    case "submit": {
+      if (context === undefined || context.viewer.role !== "player") {
+        return [errorWithText("NOT_PLAYER")];
+      }
+      const viewer = context.viewer;
+      const turn: RoundTurn =
+        message.turn.kind === "action"
+          ? {
+              kind: "action",
+              actorId: viewer.playerId,
+              family: message.turn.family,
+              publicText: message.turn.publicText,
+              privateText: message.turn.privateText,
+              ...(message.turn.evidenceId === undefined
+                ? {}
+                : { evidenceId: message.turn.evidenceId }),
+            }
+          : {
+              kind: "move",
+              actorId: viewer.playerId,
+              publicText: message.turn.publicText,
+            };
+      const result = manager.submitTurn({
+        roomCode: context.roomCode,
+        actionId: message.actionId,
+        turn,
+      });
+      if (!result.ok) {
+        return [errorWithText(result.code, result.message?.message)];
+      }
+      return filterOutboundMessages(result.room, viewer);
+    }
     default: {
       const exhaustive: never = message;
       return exhaustive;

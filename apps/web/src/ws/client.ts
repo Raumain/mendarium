@@ -12,6 +12,11 @@ const ERROR_CODES = new Set<string>([
   "ROOM_FULL",
   "NOT_HOST",
   "NOT_ENOUGH_PLAYERS",
+  "NOT_PLAYER",
+  "NO_TURNS_REMAINING",
+  "OUT_OF_CREDITS",
+  "ROLE_CARD_NOT_HELD",
+  "EVIDENCE_UNVERIFIABLE",
 ]);
 
 function isRecord(value: unknown): value is Record<string, unknown> {

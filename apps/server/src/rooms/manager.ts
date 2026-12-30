@@ -2,24 +2,36 @@ import { getTheme, themes } from "@enquete/content";
 import {
   generateInvestigation,
   type Investigation,
-  NO_VALID_INVESTIGATION_MESSAGE,
   NoValidInvestigationError,
   type ThemePack,
 } from "@enquete/engine";
-import type { ThemeSummary } from "@enquete/protocol";
+import {
+  type ActionFamily,
+  ERROR_MESSAGES,
+  type ErrorMessage,
+  type ThemeSummary,
+} from "@enquete/protocol";
+import {
+  type AccusationLock,
+  type AccusationRecord,
+  type RoundErrorCode,
+  type RoundState,
+  type RoundTurn,
+  submitRoundTurn,
+} from "../machine/round-resolution";
+import { emptyRoleCards, type RoleCardHolders } from "../machine/turn-budget";
 import type { RoomPrivacyState } from "../privacy/filter";
 import { generateHostToken, generatePlayerToken, generateRoomCode, generateSeed } from "./session";
 
 export const ROOM_CODE_MAX_ATTEMPTS = 100;
 export const MAX_PLAYERS = 4;
-export const ROOM_NOT_FOUND_MESSAGE = "Partie introuvable — vérifie le code";
-export const INVALID_HOST_TOKEN_MESSAGE = "Jeton de session hôte invalide";
-export const INVALID_PLAYER_TOKEN_MESSAGE = "Jeton de session joueur invalide";
-export const NOT_HOST_MESSAGE = "Seul l'hôte peut lancer l'enquête.";
-export const NOT_ENOUGH_PLAYERS_MESSAGE =
-  "Il faut au moins 2 joueurs connectés pour lancer l'enquête.";
-export const ROOM_FULL_MESSAGE = "La partie est complète (4 joueurs maximum).";
-export const PHASE_CLOSED_MESSAGE = "La partie a déjà démarré.";
+export const ROOM_NOT_FOUND_MESSAGE = ERROR_MESSAGES.ROOM_NOT_FOUND;
+export const INVALID_HOST_TOKEN_MESSAGE = ERROR_MESSAGES.INVALID_HOST_TOKEN;
+export const INVALID_PLAYER_TOKEN_MESSAGE = ERROR_MESSAGES.INVALID_PLAYER_TOKEN;
+export const NOT_HOST_MESSAGE = ERROR_MESSAGES.NOT_HOST;
+export const NOT_ENOUGH_PLAYERS_MESSAGE = ERROR_MESSAGES.NOT_ENOUGH_PLAYERS;
+export const ROOM_FULL_MESSAGE = ERROR_MESSAGES.ROOM_FULL;
+export const PHASE_CLOSED_MESSAGE = ERROR_MESSAGES.PHASE_CLOSED;
 
 export interface PlayerSeat {
   readonly playerId: string;
@@ -31,6 +43,13 @@ export interface PlayerSeat {
 export interface Room extends RoomPrivacyState {
   readonly hostToken: string;
   readonly players: readonly PlayerSeat[];
+  readonly roleCardHolders: RoleCardHolders;
+  readonly turnsRemaining: number;
+  readonly creditsRemaining: Readonly<Record<ActionFamily, number>>;
+  readonly movesUsed: number;
+  readonly locks: Readonly<Record<string, AccusationLock>>;
+  readonly accusations: readonly AccusationRecord[];
+  readonly processedActionIds: readonly string[];
 }
 
 export interface RoomManagerOptions {
@@ -39,6 +58,7 @@ export interface RoomManagerOptions {
   readonly playerTokenGenerator?: () => string;
   readonly seedGenerator?: () => string;
   readonly generate?: (seed: string, pack: ThemePack) => Investigation;
+  readonly initialRoleCardHolders?: RoleCardHolders;
 }
 
 export type CreateRoomResult =
@@ -81,6 +101,14 @@ export type StartGameResult =
       readonly message: string;
     };
 
+export type SubmitTurnResult =
+  | { readonly ok: true; readonly room: Room; readonly state: RoundState }
+  | {
+      readonly ok: false;
+      readonly code: "ROOM_NOT_FOUND" | RoundErrorCode;
+      readonly message?: ErrorMessage;
+    };
+
 function countConnected(players: readonly PlayerSeat[]): number {
   return players.filter((player) => player.connected).length;
 }
@@ -104,6 +132,7 @@ export class RoomManager {
   private readonly playerTokenGenerator: () => string;
   private readonly seedGenerator: () => string;
   private readonly generate: (seed: string, pack: ThemePack) => Investigation;
+  private readonly initialRoleCardHolders: RoleCardHolders;
 
   constructor(options: RoomManagerOptions = {}) {
     this.codeGenerator = options.codeGenerator ?? generateRoomCode;
@@ -111,6 +140,7 @@ export class RoomManager {
     this.playerTokenGenerator = options.playerTokenGenerator ?? generatePlayerToken;
     this.seedGenerator = options.seedGenerator ?? generateSeed;
     this.generate = options.generate ?? generateInvestigation;
+    this.initialRoleCardHolders = options.initialRoleCardHolders ?? emptyRoleCards();
   }
 
   listThemeSummaries(): ThemeSummary[] {
@@ -137,7 +167,7 @@ export class RoomManager {
         return {
           ok: false,
           code: "NO_VALID_INVESTIGATION",
-          message: NO_VALID_INVESTIGATION_MESSAGE,
+          message: ERROR_MESSAGES.NO_VALID_INVESTIGATION,
         };
       }
       throw error;
@@ -155,7 +185,7 @@ export class RoomManager {
       return {
         ok: false,
         code: "ROOM_CODE_EXHAUSTED",
-        message: "Impossible de générer un code de partie unique, réessayez",
+        message: ERROR_MESSAGES.ROOM_CODE_EXHAUSTED,
       };
     }
 
@@ -170,6 +200,13 @@ export class RoomManager {
       connectedPlayers: 0,
       hostToken: this.hostTokenGenerator(),
       players: [],
+      roleCardHolders: { ...this.initialRoleCardHolders },
+      turnsRemaining: investigation.budget.totalTurns,
+      creditsRemaining: { ...investigation.budget.credits },
+      movesUsed: 0,
+      locks: {},
+      accusations: [],
+      processedActionIds: [],
     };
     this.rooms.set(roomCode, room);
     return { ok: true, room };
@@ -289,5 +326,61 @@ export class RoomManager {
     };
     this.rooms.set(updated.roomCode, updated);
     return { ok: true, room: updated };
+  }
+
+  submitTurn(input: {
+    readonly roomCode: string;
+    readonly actionId: string;
+    readonly turn: RoundTurn;
+  }): SubmitTurnResult {
+    const room = this.getRoom(input.roomCode);
+    if (room === undefined) {
+      return {
+        ok: false,
+        code: "ROOM_NOT_FOUND",
+        message: { type: "error", code: "ROOM_NOT_FOUND", message: ROOM_NOT_FOUND_MESSAGE },
+      };
+    }
+    const round: RoundState = {
+      phase: room.phase,
+      budget: {
+        turnsRemaining: room.turnsRemaining,
+        movesUsed: room.movesUsed,
+        creditsRemaining: room.creditsRemaining,
+      },
+      cardHolders: room.roleCardHolders,
+      players: room.players.map((player) => player.playerId),
+      locks: room.locks,
+      journal: room.journal,
+      frise: room.frise,
+      notebook: room.notebook,
+      readings: room.readings,
+      accusations: room.accusations,
+      processedActionIds: room.processedActionIds,
+    };
+    const result = submitRoundTurn(round, input.actionId, input.turn, room.investigation);
+    if (!result.ok) {
+      return result.message === undefined
+        ? { ok: false, code: result.code }
+        : { ok: false, code: result.code, message: result.message };
+    }
+    const next = result.state;
+    const updated: Room = {
+      ...room,
+      phase: next.phase,
+      turnsRemaining: next.budget.turnsRemaining,
+      movesUsed: next.budget.movesUsed,
+      creditsRemaining: next.budget.creditsRemaining,
+      roleCardHolders: next.cardHolders,
+      locks: next.locks,
+      journal: next.journal,
+      frise: next.frise,
+      notebook: next.notebook,
+      readings: next.readings,
+      accusations: next.accusations,
+      processedActionIds: next.processedActionIds,
+    };
+    this.rooms.set(updated.roomCode, updated);
+    return { ok: true, room: updated, state: next };
   }
 }

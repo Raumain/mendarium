@@ -1,7 +1,12 @@
 import { expect, test } from "bun:test";
 import { getTheme } from "@enquete/content";
 import { generateInvestigation } from "@enquete/engine";
-import type { PrivateReading, ServerMessage, SubmitMessage, Viewer } from "@enquete/protocol";
+import {
+  ERROR_MESSAGES,
+  type PrivateReading,
+  type ServerMessage,
+  type Viewer,
+} from "@enquete/protocol";
 import {
   type AccusationLock,
   type RoundState,
@@ -179,23 +184,41 @@ test("une soumission après la révélation renvoie PHASE_CLOSED sans mutation",
   if (result.code !== "PHASE_CLOSED") {
     throw new Error("le code d'erreur doit être PHASE_CLOSED");
   }
-  expect(result.message).toEqual({ type: "error", code: "PHASE_CLOSED" });
+  expect(result.message).toEqual({
+    type: "error",
+    code: "PHASE_CLOSED",
+    message: ERROR_MESSAGES.PHASE_CLOSED,
+  });
   expect(result.state).toEqual(snapshot);
   expect(revealed).toEqual(snapshot);
 });
 
-test("en phase lobby, resolveRoundTurn accepte la soumission comme applySubmission", () => {
+test("en phase lobby, resolveRoundTurn refuse la soumission PHASE_CLOSED sans mutation", () => {
   const lobby = makeState({ phase: "lobby" });
+  const snapshot = structuredClone(lobby);
 
   const result = resolveRoundTurn(lobby, ACTION_TURN);
 
-  expect(result.ok).toBe(true);
-  if (!result.ok) {
-    throw new Error("la phase lobby ne doit pas être close");
+  expect(result.ok).toBe(false);
+  if (result.ok) {
+    throw new Error("la phase lobby ne doit pas accepter de tour");
   }
+  expect(result.code).toBe("PHASE_CLOSED");
+  if (result.code !== "PHASE_CLOSED") {
+    throw new Error("le code d'erreur doit être PHASE_CLOSED");
+  }
+  expect(result.message).toEqual({
+    type: "error",
+    code: "PHASE_CLOSED",
+    message: ERROR_MESSAGES.PHASE_CLOSED,
+  });
+  expect(result.state).toBe(lobby);
+  expect(result.state).toEqual(snapshot);
   expect(result.state.phase).toBe("lobby");
-  expect(result.state.journal).toHaveLength(1);
-  expect(result.state.frise).toEqual([{ factId: "fact-1", round: 1 }]);
+  expect(result.state.journal).toEqual([]);
+  expect(result.state.frise).toEqual([]);
+  expect(result.state.budget).toEqual(snapshot.budget);
+  expect(lobby).toEqual(snapshot);
 });
 
 test("plusieurs joueurs sans verrou deviennent des abstentions dans l'ordre des joueurs", () => {
@@ -307,13 +330,13 @@ test("resolveRoundTurn ne mute jamais l'état d'entrée", () => {
   });
 });
 
-const SUBMIT_ACTION_1: SubmitMessage = { type: "submit", actionId: "action-1" };
+const ACTION_1 = "action-1";
 
 test("submitRoundTurn engage l'action une seule fois et enregistre l'actionId scopé", () => {
   const state = makeState();
   const snapshot = structuredClone(state);
 
-  const result = submitRoundTurn(state, SUBMIT_ACTION_1, ACTION_TURN);
+  const result = submitRoundTurn(state, ACTION_1, ACTION_TURN);
 
   expect(result.ok).toBe(true);
   if (!result.ok) {
@@ -333,14 +356,14 @@ test("submitRoundTurn engage l'action une seule fois et enregistre l'actionId sc
 
 test("le rejeu de la même soumission ne produit aucun double effet", () => {
   const state = makeState();
-  const first = submitRoundTurn(state, SUBMIT_ACTION_1, ACTION_TURN);
+  const first = submitRoundTurn(state, ACTION_1, ACTION_TURN);
   if (!first.ok) {
     throw new Error("la première soumission doit être acceptée");
   }
   const afterFirst = first.state;
   const snapshot = structuredClone(afterFirst);
 
-  const replay = submitRoundTurn(afterFirst, SUBMIT_ACTION_1, ACTION_TURN);
+  const replay = submitRoundTurn(afterFirst, ACTION_1, ACTION_TURN);
 
   expect(replay.ok).toBe(true);
   if (!replay.ok) {
@@ -365,7 +388,7 @@ test("un refus métier ne consomme rien ni n'enregistre l'actionId, puis la mêm
   });
   const snapshot = structuredClone(refusedState);
 
-  const refused = submitRoundTurn(refusedState, SUBMIT_ACTION_1, ACTION_TURN);
+  const refused = submitRoundTurn(refusedState, ACTION_1, ACTION_TURN);
 
   expect(refused.ok).toBe(false);
   if (refused.ok) {
@@ -380,7 +403,7 @@ test("un refus métier ne consomme rien ni n'enregistre l'actionId, puis la mêm
   expect(refused.state.processedActionIds).toEqual([]);
 
   const corrected = makeState({ cardHolders: { ...CARD_HOLDERS, Fouille: "alice" } });
-  const accepted = submitRoundTurn(corrected, SUBMIT_ACTION_1, ACTION_TURN);
+  const accepted = submitRoundTurn(corrected, ACTION_1, ACTION_TURN);
 
   expect(accepted.ok).toBe(true);
   if (!accepted.ok) {
@@ -408,11 +431,11 @@ test("deux acteurs différents avec le même actionId exercent chacun leur actio
     privateText: "Indice privé de Bob.",
   };
 
-  const aliceResult = submitRoundTurn(state, SUBMIT_ACTION_1, ACTION_TURN);
+  const aliceResult = submitRoundTurn(state, ACTION_1, ACTION_TURN);
   if (!aliceResult.ok) {
     throw new Error("l'action d'Alice doit être acceptée");
   }
-  const bobResult = submitRoundTurn(aliceResult.state, SUBMIT_ACTION_1, bobTurn);
+  const bobResult = submitRoundTurn(aliceResult.state, ACTION_1, bobTurn);
 
   expect(bobResult.ok).toBe(true);
   if (!bobResult.ok) {
@@ -441,14 +464,18 @@ test("une soumission en phase reveal renvoie PHASE_CLOSED sans mutation même av
   });
   const snapshot = structuredClone(revealed);
 
-  const result = submitRoundTurn(revealed, SUBMIT_ACTION_1, ACTION_TURN);
+  const result = submitRoundTurn(revealed, ACTION_1, ACTION_TURN);
 
   expect(result.ok).toBe(false);
   if (result.ok) {
     throw new Error("la phase reveal doit être close");
   }
   expect(result.code).toBe("PHASE_CLOSED");
-  expect(result.message).toEqual({ type: "error", code: "PHASE_CLOSED" });
+  expect(result.message).toEqual({
+    type: "error",
+    code: "PHASE_CLOSED",
+    message: ERROR_MESSAGES.PHASE_CLOSED,
+  });
   expect(result.state).toBe(revealed);
   expect(result.state).toEqual(snapshot);
   expect(revealed).toEqual(snapshot);
@@ -460,7 +487,7 @@ test("en 20e manche, la révélation forcée n'est déclenchée qu'une fois et l
   };
   const state = makeState({ budget: lastRoundBudget(1), locks });
 
-  const first = submitRoundTurn(state, SUBMIT_ACTION_1, ACTION_TURN);
+  const first = submitRoundTurn(state, ACTION_1, ACTION_TURN);
 
   expect(first.ok).toBe(true);
   if (!first.ok) {
@@ -483,19 +510,22 @@ test("en 20e manche, la révélation forcée n'est déclenchée qu'une fois et l
   expect(revealed.processedActionIds).toEqual([submissionKey("alice", "action-1")]);
   const snapshot = structuredClone(revealed);
 
-  const replay = submitRoundTurn(revealed, SUBMIT_ACTION_1, ACTION_TURN);
+  const replay = submitRoundTurn(revealed, ACTION_1, ACTION_TURN);
 
   expect(replay.ok).toBe(false);
   if (replay.ok) {
     throw new Error("le rejeu après révélation doit être refusé");
   }
   expect(replay.code).toBe("PHASE_CLOSED");
-  expect(replay.message).toEqual({ type: "error", code: "PHASE_CLOSED" });
+  expect(replay.message).toEqual({
+    type: "error",
+    code: "PHASE_CLOSED",
+    message: ERROR_MESSAGES.PHASE_CLOSED,
+  });
   expect(replay.state).toBe(revealed);
   expect(replay.state).toEqual(snapshot);
 
-  const freshId: SubmitMessage = { type: "submit", actionId: "action-2" };
-  const late = submitRoundTurn(revealed, freshId, ACTION_TURN);
+  const late = submitRoundTurn(revealed, "action-2", ACTION_TURN);
   expect(late.ok).toBe(false);
   if (late.ok) {
     throw new Error("une nouvelle soumission après révélation doit être refusée");

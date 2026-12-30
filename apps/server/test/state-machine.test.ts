@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import type { SubmitMessage } from "@enquete/protocol";
+import { ERROR_MESSAGES } from "@enquete/protocol";
 import {
   applySubmission,
   type SubmissionOutcome,
@@ -7,7 +7,7 @@ import {
   submissionKey,
 } from "../src/machine/state-machine";
 
-const SUBMISSION: SubmitMessage = { type: "submit", actionId: "action-1" };
+const ACTION_ID = "action-1";
 
 type MarkerState = SubmissionState & { readonly marker: string };
 
@@ -20,7 +20,7 @@ test("en phase reveal, applySubmission refuse la soumission sans appeler apply",
   const snapshot = structuredClone(state);
   let applyCalls = 0;
 
-  const outcome = applySubmission(state, SUBMISSION, "alice", (current) => {
+  const outcome = applySubmission(state, ACTION_ID, "alice", (current) => {
     applyCalls += 1;
     return { ok: true, state: current };
   });
@@ -30,7 +30,11 @@ test("en phase reveal, applySubmission refuse la soumission sans appeler apply",
     throw new Error("une soumission en phase reveal doit être refusée");
   }
   expect(outcome.code).toBe("PHASE_CLOSED");
-  expect(outcome.message).toEqual({ type: "error", code: "PHASE_CLOSED" });
+  expect(outcome.message).toEqual({
+    type: "error",
+    code: "PHASE_CLOSED",
+    message: ERROR_MESSAGES.PHASE_CLOSED,
+  });
   expect(outcome.state).toBe(state);
   expect(outcome.state).toEqual(snapshot);
   expect(applyCalls).toBe(0);
@@ -45,10 +49,10 @@ for (const phase of ["lobby", "investigation"] as const) {
     };
     let applyCalls = 0;
 
-    const outcome = applySubmission(state, SUBMISSION, "alice", (current, submission) => {
+    const outcome = applySubmission(state, ACTION_ID, "alice", (current, actionId) => {
       applyCalls += 1;
       expect(current).toBe(state);
-      expect(submission).toBe(SUBMISSION);
+      expect(actionId).toBe(ACTION_ID);
       return { ok: true, state: { ...current, marker: "updated" } };
     });
 
@@ -60,7 +64,7 @@ for (const phase of ["lobby", "investigation"] as const) {
     expect(outcome.state).toEqual({
       phase,
       marker: "updated",
-      processedActionIds: [submissionKey("alice", "action-1")],
+      processedActionIds: [submissionKey("alice", ACTION_ID)],
     });
   });
 }
@@ -74,7 +78,7 @@ test("une première soumission engage l'action et enregistre son actionId scopé
   const snapshot = structuredClone(state);
   let applyCalls = 0;
 
-  const outcome = applySubmission(state, SUBMISSION, "alice", (current) => {
+  const outcome = applySubmission(state, ACTION_ID, "alice", (current) => {
     applyCalls += 1;
     expect(current).toBe(state);
     return { ok: true, state: { ...current, marker: "updated" } };
@@ -88,7 +92,7 @@ test("une première soumission engage l'action et enregistre son actionId scopé
   expect(outcome.state).toEqual({
     phase: "investigation",
     marker: "updated",
-    processedActionIds: [submissionKey("alice", "action-1")],
+    processedActionIds: [submissionKey("alice", ACTION_ID)],
   });
   expect(state).toEqual(snapshot);
 });
@@ -96,12 +100,12 @@ test("une première soumission engage l'action et enregistre son actionId scopé
 test("le rejeu d'un actionId déjà traité est idempotent et n'appelle pas apply", () => {
   const state: SubmissionState = {
     phase: "investigation",
-    processedActionIds: [submissionKey("alice", "action-1")],
+    processedActionIds: [submissionKey("alice", ACTION_ID)],
   };
   const snapshot = structuredClone(state);
   let applyCalls = 0;
 
-  const outcome = applySubmission(state, SUBMISSION, "alice", (current) => {
+  const outcome = applySubmission(state, ACTION_ID, "alice", (current) => {
     applyCalls += 1;
     return { ok: true, state: current };
   });
@@ -112,7 +116,7 @@ test("le rejeu d'un actionId déjà traité est idempotent et n'appelle pas appl
     throw new Error("le rejeu d'un actionId déjà traité doit être accepté sans effet");
   }
   expect(outcome.state).toBe(state);
-  expect(outcome.state.processedActionIds).toEqual([submissionKey("alice", "action-1")]);
+  expect(outcome.state.processedActionIds).toEqual([submissionKey("alice", ACTION_ID)]);
   expect(state).toEqual(snapshot);
 });
 
@@ -122,43 +126,39 @@ test("deux actionId différents appellent apply deux fois et sont tous enregistr
     processedActionIds: [],
     log: [],
   };
-  const secondSubmission: SubmitMessage = { type: "submit", actionId: "action-2" };
   let applyCalls = 0;
 
-  const apply = (
-    current: typeof state,
-    submission: SubmitMessage,
-  ): SubmissionOutcome<typeof state> => {
+  const apply = (current: typeof state, actionId: string): SubmissionOutcome<typeof state> => {
     applyCalls += 1;
-    return { ok: true, state: { ...current, log: [...current.log, submission.actionId] } };
+    return { ok: true, state: { ...current, log: [...current.log, actionId] } };
   };
 
-  const firstOutcome = applySubmission(state, SUBMISSION, "alice", apply);
+  const firstOutcome = applySubmission(state, ACTION_ID, "alice", apply);
   if (!firstOutcome.ok) {
     throw new Error("la première soumission doit être acceptée");
   }
-  const secondOutcome = applySubmission(firstOutcome.state, secondSubmission, "alice", apply);
+  const secondOutcome = applySubmission(firstOutcome.state, "action-2", "alice", apply);
   if (!secondOutcome.ok) {
     throw new Error("la seconde soumission doit être acceptée");
   }
 
   expect(applyCalls).toBe(2);
   expect(secondOutcome.state.processedActionIds).toEqual([
-    submissionKey("alice", "action-1"),
+    submissionKey("alice", ACTION_ID),
     submissionKey("alice", "action-2"),
   ]);
-  expect(secondOutcome.state.log).toEqual(["action-1", "action-2"]);
+  expect(secondOutcome.state.log).toEqual([ACTION_ID, "action-2"]);
 });
 
 test("le rejeu d'un actionId déjà traité en phase reveal est refusé sans mutation", () => {
   const state: SubmissionState = {
     phase: "reveal",
-    processedActionIds: [submissionKey("alice", "action-1")],
+    processedActionIds: [submissionKey("alice", ACTION_ID)],
   };
   const snapshot = structuredClone(state);
   let applyCalls = 0;
 
-  const outcome = applySubmission(state, SUBMISSION, "alice", (current) => {
+  const outcome = applySubmission(state, ACTION_ID, "alice", (current) => {
     applyCalls += 1;
     return { ok: true, state: current };
   });
@@ -169,7 +169,11 @@ test("le rejeu d'un actionId déjà traité en phase reveal est refusé sans mut
     throw new Error("une soumission en phase reveal doit être refusée");
   }
   expect(outcome.code).toBe("PHASE_CLOSED");
-  expect(outcome.message).toEqual({ type: "error", code: "PHASE_CLOSED" });
+  expect(outcome.message).toEqual({
+    type: "error",
+    code: "PHASE_CLOSED",
+    message: ERROR_MESSAGES.PHASE_CLOSED,
+  });
   expect(outcome.state).toBe(state);
   expect(state).toEqual(snapshot);
 });
@@ -183,7 +187,7 @@ test("un refus métier n'est pas enregistré et la même actionId est réessayab
 
   const refused = applySubmission(
     state,
-    SUBMISSION,
+    ACTION_ID,
     "alice",
     (current): SubmissionOutcome<SubmissionState, "ROLE_CARD_NOT_HELD"> => ({
       ok: false,
@@ -202,7 +206,7 @@ test("un refus métier n'est pas enregistré et la même actionId est réessayab
   expect(state).toEqual(snapshot);
 
   let applyCalls = 0;
-  const accepted = applySubmission(refused.state, SUBMISSION, "alice", (current) => {
+  const accepted = applySubmission(refused.state, ACTION_ID, "alice", (current) => {
     applyCalls += 1;
     return { ok: true, state: current };
   });
@@ -212,7 +216,7 @@ test("un refus métier n'est pas enregistré et la même actionId est réessayab
   if (!accepted.ok) {
     throw new Error("la même actionId réessayée après correction doit être acceptée");
   }
-  expect(accepted.state.processedActionIds).toEqual([submissionKey("alice", "action-1")]);
+  expect(accepted.state.processedActionIds).toEqual([submissionKey("alice", ACTION_ID)]);
 });
 
 test("deux acteurs avec le même actionId sont deux soumissions distinctes", () => {
@@ -228,13 +232,13 @@ test("deux acteurs avec le même actionId sont deux soumissions distinctes", () 
     return { ok: true, state: { ...current, actors: [...current.actors, actorId] } };
   };
 
-  const aliceOutcome = applySubmission(state, SUBMISSION, "alice", (current) =>
+  const aliceOutcome = applySubmission(state, ACTION_ID, "alice", (current) =>
     apply("alice", current),
   );
   if (!aliceOutcome.ok) {
     throw new Error("la soumission d'Alice doit être acceptée");
   }
-  const bobOutcome = applySubmission(aliceOutcome.state, SUBMISSION, "bob", (current) =>
+  const bobOutcome = applySubmission(aliceOutcome.state, ACTION_ID, "bob", (current) =>
     apply("bob", current),
   );
   if (!bobOutcome.ok) {
@@ -244,12 +248,12 @@ test("deux acteurs avec le même actionId sont deux soumissions distinctes", () 
   expect(applyCalls).toBe(2);
   expect(bobOutcome.state.actors).toEqual(["alice", "bob"]);
   expect(bobOutcome.state.processedActionIds).toEqual([
-    submissionKey("alice", "action-1"),
-    submissionKey("bob", "action-1"),
+    submissionKey("alice", ACTION_ID),
+    submissionKey("bob", ACTION_ID),
   ]);
 
   let replayCalls = 0;
-  const aliceReplay = applySubmission(bobOutcome.state, SUBMISSION, "alice", (current) => {
+  const aliceReplay = applySubmission(bobOutcome.state, ACTION_ID, "alice", (current) => {
     replayCalls += 1;
     return { ok: true, state: current };
   });

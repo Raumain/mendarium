@@ -11,7 +11,31 @@ export type ErrorCode =
   | "INVALID_MESSAGE"
   | "ROOM_FULL"
   | "NOT_HOST"
-  | "NOT_ENOUGH_PLAYERS";
+  | "NOT_ENOUGH_PLAYERS"
+  | "NOT_PLAYER"
+  | "NO_TURNS_REMAINING"
+  | "OUT_OF_CREDITS"
+  | "ROLE_CARD_NOT_HELD"
+  | "EVIDENCE_UNVERIFIABLE";
+
+export const ERROR_MESSAGES: Readonly<Record<ErrorCode, string>> = {
+  PHASE_CLOSED: "Cette phase n'accepte pas cette action.",
+  UNKNOWN_THEME: "Thème inconnu.",
+  NO_VALID_INVESTIGATION: "cette seed ne produit pas d'enquête valide, rechargez",
+  ROOM_NOT_FOUND: "Partie introuvable — vérifie le code",
+  INVALID_HOST_TOKEN: "Jeton de session hôte invalide",
+  INVALID_PLAYER_TOKEN: "Jeton de session joueur invalide",
+  ROOM_CODE_EXHAUSTED: "Impossible de générer un code de partie unique, réessayez",
+  INVALID_MESSAGE: "Message invalide",
+  ROOM_FULL: "La partie est complète (4 joueurs maximum).",
+  NOT_HOST: "Seul l'hôte peut lancer l'enquête.",
+  NOT_ENOUGH_PLAYERS: "Il faut au moins 2 joueurs connectés pour lancer l'enquête.",
+  NOT_PLAYER: "Seul un joueur peut agir.",
+  NO_TURNS_REMAINING: "Plus aucune manche disponible.",
+  OUT_OF_CREDITS: "Plus aucun crédit disponible pour ce rôle.",
+  ROLE_CARD_NOT_HELD: "La carte de rôle correspondante n'est pas détenue.",
+  EVIDENCE_UNVERIFIABLE: "La preuve liée à cette action est invérifiable.",
+};
 
 export interface ThemeSummary {
   readonly themeId: string;
@@ -203,9 +227,27 @@ export type ServerMessage =
   | PlayerJoinedMessage
   | PlayerResumedMessage;
 
+/**
+ * Tour rédigé par le client. Le serveur valide et borne le texte reçu (longueur, caractères de
+ * contrôle) et reste seul autoritaire sur la phase, le budget, la carte de rôle et l'idempotence.
+ */
+export type SubmittedTurn =
+  | {
+      readonly kind: "action";
+      readonly family: ActionFamily;
+      readonly publicText: string;
+      readonly privateText: string;
+      readonly evidenceId?: string;
+    }
+  | {
+      readonly kind: "move";
+      readonly publicText: string;
+    };
+
 export interface SubmitMessage {
   readonly type: "submit";
   readonly actionId: string;
+  readonly turn: SubmittedTurn;
 }
 
 export interface ListThemesMessage {

@@ -298,7 +298,13 @@ test("le handler répond aux messages list_themes, create_room et resume_host", 
   expect(invalidTokenMessages).toHaveLength(1);
   expect(invalidTokenMessages[0]).toMatchObject({ type: "error", code: "INVALID_HOST_TOKEN" });
 
-  expect(handleClientMessage(manager, { type: "submit", actionId: "action-1" })).toEqual([]);
+  expect(
+    handleClientMessage(manager, {
+      type: "submit",
+      actionId: "action-1",
+      turn: { kind: "move", publicText: "Le joueur se déplace." },
+    }),
+  ).toEqual([{ type: "error", code: "NOT_PLAYER", message: "Seul un joueur peut agir." }]);
 });
 
 test("parseClientMessage valide strictement les messages et ne lève jamais", () => {
@@ -317,9 +323,60 @@ test("parseClientMessage valide strictement les messages et ne lève jamais", ()
     roomCode: "ABCDE",
     hostToken: TOKEN,
   });
-  expect(parseClientMessage({ type: "submit", actionId: "a1" })).toEqual({
+  expect(
+    parseClientMessage({
+      type: "submit",
+      actionId: "a1",
+      turn: { kind: "move", publicText: "  Déplacement au salon.  " },
+    }),
+  ).toEqual({
     type: "submit",
     actionId: "a1",
+    turn: { kind: "move", publicText: "Déplacement au salon." },
+  });
+  expect(
+    parseClientMessage({
+      type: "submit",
+      actionId: "a2",
+      turn: {
+        kind: "action",
+        family: "Fouille",
+        publicText: "Fouille du bureau.",
+        privateText: "Indice privé.",
+      },
+    }),
+  ).toEqual({
+    type: "submit",
+    actionId: "a2",
+    turn: {
+      kind: "action",
+      family: "Fouille",
+      publicText: "Fouille du bureau.",
+      privateText: "Indice privé.",
+    },
+  });
+  expect(
+    parseClientMessage({
+      type: "submit",
+      actionId: "a3",
+      turn: {
+        kind: "action",
+        family: "Analyse",
+        publicText: "Analyse de la preuve.",
+        privateText: "Lecture privée.",
+        evidenceId: "evidence-1",
+      },
+    }),
+  ).toEqual({
+    type: "submit",
+    actionId: "a3",
+    turn: {
+      kind: "action",
+      family: "Analyse",
+      publicText: "Analyse de la preuve.",
+      privateText: "Lecture privée.",
+      evidenceId: "evidence-1",
+    },
   });
 
   const invalidInputs: readonly unknown[] = [
@@ -338,6 +395,60 @@ test("parseClientMessage valide strictement les messages et ne lève jamais", ()
     { type: "resume_host", roomCode: "ABCDE", hostToken: 3 },
     { type: "submit" },
     { type: "submit", actionId: null },
+    { type: "submit", actionId: "a1" },
+    { type: "submit", actionId: "a1", turn: null },
+    { type: "submit", actionId: "a1", turn: "move" },
+    { type: "submit", actionId: "a1", turn: { kind: "inconnu", publicText: "x" } },
+    { type: "submit", actionId: "a1", turn: { kind: "move" } },
+    { type: "submit", actionId: "a1", turn: { kind: "move", publicText: 12 } },
+    { type: "submit", actionId: "a1", turn: { kind: "move", publicText: "   " } },
+    { type: "submit", actionId: "a1", turn: { kind: "move", publicText: "a".repeat(241) } },
+    {
+      type: "submit",
+      actionId: "a1",
+      turn: { kind: "move", publicText: "Ligne 1\nLigne 2" },
+    },
+    {
+      type: "submit",
+      actionId: "a1",
+      turn: {
+        kind: "action",
+        family: "Fouille",
+        publicText: "x",
+        privateText: "a".repeat(241),
+      },
+    },
+    {
+      type: "submit",
+      actionId: "a1",
+      turn: { kind: "action", family: "Fouille", publicText: "x" },
+    },
+    {
+      type: "submit",
+      actionId: "a1",
+      turn: { kind: "action", family: "Inconnue", publicText: "x", privateText: "y" },
+    },
+    {
+      type: "submit",
+      actionId: "a1",
+      turn: { kind: "action", family: "Fouille", publicText: " ", privateText: "y" },
+    },
+    {
+      type: "submit",
+      actionId: "a1",
+      turn: { kind: "action", family: "Fouille", publicText: "x", privateText: "" },
+    },
+    {
+      type: "submit",
+      actionId: "a1",
+      turn: {
+        kind: "action",
+        family: "Fouille",
+        publicText: "x",
+        privateText: "y",
+        evidenceId: 3,
+      },
+    },
   ];
   for (const input of invalidInputs) {
     expect(parseClientMessage(input)).toBeNull();
