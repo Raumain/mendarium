@@ -235,13 +235,14 @@ test("une preuve secret_proof jouée avec une famille différente ne révèle pa
   ).toBeNull();
 
   const result = resolveRoundTurn(state, actionTurn(secretProof.id, "Fouille"), investigation);
-  expect(result.ok).toBe(true);
-  if (!result.ok) {
-    throw new Error("l'action doit être acceptée");
+  expect(result.ok).toBe(false);
+  if (result.ok) {
+    throw new Error("une famille différente doit être refusée");
   }
+  expect(result.code).toBe("WRONG_ACTION_FAMILY");
+  expect(result.state).toEqual(state);
   expect(result.state.notebook).toEqual([]);
-  expect(result.state.journal).toHaveLength(1);
-  expect(result.state.journal[0]?.kind).toBeUndefined();
+  expect(result.state.journal).toEqual([]);
 });
 
 test("une preuve d'analyse jouée avec la famille Interrogatoire ne révèle pas de secret", () => {
@@ -270,12 +271,14 @@ test("une preuve d'analyse jouée avec la famille Interrogatoire ne révèle pas
   ).toBeNull();
 
   const result = resolveRoundTurn(state, actionTurn(analysis.id, "Interrogatoire"), investigation);
-  expect(result.ok).toBe(true);
-  if (!result.ok) {
-    throw new Error("l'action doit être acceptée");
+  expect(result.ok).toBe(false);
+  if (result.ok) {
+    throw new Error("une famille différente doit être refusée");
   }
+  expect(result.code).toBe("WRONG_ACTION_FAMILY");
+  expect(result.state).toEqual(state);
   expect(result.state.notebook).toEqual([]);
-  expect(result.state.journal).toHaveLength(1);
+  expect(result.state.journal).toEqual([]);
 });
 
 test("une preuve fournie sans investigation est refusée avant toute mutation", () => {

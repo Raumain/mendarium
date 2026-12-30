@@ -167,6 +167,13 @@ afterAll(async () => {
 
 test("chaque action envoie une lecture privée à son seul acteur et la rejoue à sa reconnexion", async () => {
   const { host, player1, player2, roomCode, player1Token } = await openInvestigationRoom();
+  const room = wsManager.getRoom(roomCode);
+  const interrogated = room?.investigation.suspects.find(
+    (suspect) => suspect.initialLocationId === room.investigation.startLocationId,
+  );
+  if (interrogated === undefined) {
+    throw new Error("un suspect doit être présent au lieu de départ");
+  }
 
   const player1Public = "Le joueur 1 fouille le bureau.";
   const player1Private = "Lecture privée du joueur 1.";
@@ -214,7 +221,7 @@ test("chaque action envoie une lecture privée à son seul acteur et la rejoue �
     turn: {
       kind: "action",
       family: "Interrogatoire",
-      target: { type: "poi", poiId: "salon-bougie" },
+      target: { type: "suspect", suspectId: interrogated.id },
       publicText: player2Public,
       privateText: player2Private,
     },

@@ -160,9 +160,9 @@ test("une action refusée laisse le journal, la frise et le budget intacts", () 
       actionId: "action-refusee",
       turn: {
         kind: "action",
-        family: "Analyse",
+        family: "Fouille",
         target: { type: "poi", poiId: "salon-bougie" },
-        publicText: "Le joueur 2 tente une analyse.",
+        publicText: "Le joueur 2 tente une fouille.",
         privateText: "Lecture privée.",
       },
     },
