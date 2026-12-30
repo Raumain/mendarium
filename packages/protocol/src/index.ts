@@ -17,7 +17,7 @@ export interface PublicLocation {
   readonly name: string;
 }
 
-export type PublicFactKind = "action" | "contradiction" | "secret";
+export type PublicFactKind = "contradiction" | "secret";
 
 export interface PublicFact {
   readonly id: string;
@@ -83,6 +83,11 @@ export interface PrivateReadingMessage {
 
 export const SECRET_REVEALED = "secret_revealed" as const;
 
+/**
+ * Message dérivé du snapshot complet de l'état public : à chaque connexion ou reconnexion,
+ * le serveur rejoue les annotations du carnet sous forme de messages `secret_revealed`.
+ * Les clients doivent dédupliquer par `factId`.
+ */
 export interface SecretRevealedMessage {
   readonly type: typeof SECRET_REVEALED;
   readonly suspectId: string;

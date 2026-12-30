@@ -177,6 +177,7 @@ test("une preuve de contradiction ne déclenche pas de découverte de secret", (
     investigation,
     evidenceId: contradiction.id,
     existingAnnotations: [],
+    family: "Archives",
   });
   const result = resolveRoundTurn(state, actionTurn(contradiction.id, "Archives"), investigation);
 
@@ -187,7 +188,101 @@ test("une preuve de contradiction ne déclenche pas de découverte de secret", (
   }
   expect(result.state.notebook).toEqual([]);
   expect(result.state.journal).toHaveLength(1);
+  expect(result.state.journal[0]).toEqual({
+    id: "fact-1",
+    round: 1,
+    text: "Alice tente une action (Archives).",
+    kind: "contradiction",
+  });
   expect(result.state.frise).toHaveLength(1);
+});
+
+test("une preuve secret_proof jouée avec une famille différente ne révèle pas de secret", () => {
+  const investigation = makeInvestigation();
+  const secretProof = requireFind(
+    investigation.evidence.find(
+      (evidence) =>
+        evidence.role === "secret_proof" &&
+        evidence.secretOf !== null &&
+        investigation.suspects.some(
+          (suspect) => suspect.id === evidence.secretOf && !suspect.secret.isCrime,
+        ),
+    ),
+    "au moins une preuve secret_proof doit viser un innocent",
+  );
+  const state = makeState();
+
+  expect(
+    findSecretDiscovery({
+      investigation,
+      evidenceId: secretProof.id,
+      existingAnnotations: [],
+      family: "Fouille",
+    }),
+  ).toBeNull();
+
+  const result = resolveRoundTurn(state, actionTurn(secretProof.id, "Fouille"), investigation);
+  expect(result.ok).toBe(true);
+  if (!result.ok) {
+    throw new Error("l'action doit être acceptée");
+  }
+  expect(result.state.notebook).toEqual([]);
+  expect(result.state.journal).toHaveLength(1);
+  expect(result.state.journal[0]?.kind).toBeUndefined();
+});
+
+test("une preuve d'analyse jouée avec la famille Interrogatoire ne révèle pas de secret", () => {
+  const investigation = makeInvestigation();
+  const analysis = requireFind(
+    investigation.evidence.find(
+      (evidence) =>
+        evidence.role === "analysis" &&
+        evidence.action.family === "Analyse" &&
+        evidence.secretOf !== null &&
+        investigation.suspects.some(
+          (suspect) => suspect.id === evidence.secretOf && !suspect.secret.isCrime,
+        ),
+    ),
+    "une preuve d'analyse doit viser un innocent",
+  );
+  const state = makeState();
+
+  expect(
+    findSecretDiscovery({
+      investigation,
+      evidenceId: analysis.id,
+      existingAnnotations: [],
+      family: "Interrogatoire",
+    }),
+  ).toBeNull();
+
+  const result = resolveRoundTurn(state, actionTurn(analysis.id, "Interrogatoire"), investigation);
+  expect(result.ok).toBe(true);
+  if (!result.ok) {
+    throw new Error("l'action doit être acceptée");
+  }
+  expect(result.state.notebook).toEqual([]);
+  expect(result.state.journal).toHaveLength(1);
+});
+
+test("une preuve fournie sans investigation est refusée avant toute mutation", () => {
+  const investigation = makeInvestigation();
+  const secretProof = requireFind(
+    investigation.evidence.find((evidence) => evidence.role === "secret_proof"),
+    "une preuve secret_proof doit exister",
+  );
+  const state = makeState();
+  const snapshot = structuredClone(state);
+
+  const result = resolveRoundTurn(state, actionTurn(secretProof.id));
+
+  expect(result.ok).toBe(false);
+  if (result.ok) {
+    throw new Error("l'action doit être refusée");
+  }
+  expect(result.code).toBe("EVIDENCE_UNVERIFIABLE");
+  expect(result.state).toBe(state);
+  expect(state).toEqual(snapshot);
 });
 
 test("le secret criminel du coupable n'est jamais révélé par découverte", () => {
@@ -213,6 +308,7 @@ test("le secret criminel du coupable n'est jamais révélé par découverte", ()
       investigation: forged,
       evidenceId: forgedEvidence.id,
       existingAnnotations: [],
+      family: "Interrogatoire",
     }),
   ).toBeNull();
 
@@ -239,12 +335,16 @@ test("une découverte déjà annotée n'ajoute ni second fait ni seconde annotat
     ),
     "une preuve secret_proof doit viser un innocent",
   );
-  const secondProof = investigation.evidence.find(
-    (evidence) =>
-      evidence.role === "secret_proof" &&
-      evidence.id !== firstProof.id &&
-      evidence.secretOf === firstProof.secretOf,
+  const secondProof = requireFind(
+    investigation.evidence.find(
+      (evidence) =>
+        evidence.role === "secret_proof" &&
+        evidence.id !== firstProof.id &&
+        evidence.secretOf === firstProof.secretOf,
+    ),
+    "une seconde preuve secret_proof pour le même suspect doit exister",
   );
+  expect(secondProof.id).not.toBe(firstProof.id);
   const innocent = requireFind(
     investigation.suspects.find((suspect) => suspect.id === firstProof.secretOf),
     "le suspect visé doit exister",
@@ -261,14 +361,21 @@ test("une découverte déjà annotée n'ajoute ni second fait ni seconde annotat
   expect(
     findSecretDiscovery({
       investigation,
-      evidenceId: secondProof?.id ?? firstProof.id,
+      evidenceId: requireFind(
+        secondProof,
+        "une seconde preuve secret_proof pour le même suspect doit exister",
+      ).id,
       existingAnnotations: afterFirst.notebook,
+      family: "Interrogatoire",
     }),
   ).toBeNull();
 
   const second = resolveRoundTurn(
     afterFirst,
-    actionTurn(secondProof?.id ?? firstProof.id),
+    actionTurn(
+      requireFind(secondProof, "une seconde preuve secret_proof pour le même suspect doit exister")
+        .id,
+    ),
     investigation,
   );
   expect(second.ok).toBe(true);

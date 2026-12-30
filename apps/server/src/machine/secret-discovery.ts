@@ -1,4 +1,4 @@
-import type { Investigation } from "@enquete/engine";
+import type { ActionFamily, Investigation } from "@enquete/engine";
 import type { NotebookAnnotation } from "@enquete/protocol";
 
 export interface SecretDiscovery {
@@ -12,6 +12,7 @@ export interface SecretDiscoveryInput {
   readonly investigation: Investigation;
   readonly evidenceId: string;
   readonly existingAnnotations: readonly NotebookAnnotation[];
+  readonly family: ActionFamily;
 }
 
 /**
@@ -19,14 +20,20 @@ export interface SecretDiscoveryInput {
  * Le secret du coupable n'est jamais révélé par découverte.
  */
 export function findSecretDiscovery(input: SecretDiscoveryInput): SecretDiscovery | null {
-  const { investigation, evidenceId, existingAnnotations } = input;
+  const { investigation, evidenceId, existingAnnotations, family } = input;
   const evidence = investigation.evidence.find((item) => item.id === evidenceId);
   if (evidence === undefined) {
     return null;
   }
 
+  if (evidence.action.family !== family) {
+    return null;
+  }
+
   const canDiscover =
-    evidence.role === "secret_proof" ||
+    (evidence.role === "secret_proof" &&
+      evidence.action.target.type === "suspect" &&
+      evidence.action.target.question === "confront") ||
     (evidence.role === "analysis" && evidence.action.family === "Analyse");
   if (!canDiscover) {
     return null;
@@ -42,7 +49,12 @@ export function findSecretDiscovery(input: SecretDiscoveryInput): SecretDiscover
   if (suspect.secret.isCrime) {
     return null;
   }
-  if (existingAnnotations.some((annotation) => annotation.suspectId === suspect.id)) {
+  if (
+    existingAnnotations.some(
+      (annotation) =>
+        annotation.suspectId === suspect.id && annotation.secretId === suspect.secret.id,
+    )
+  ) {
     return null;
   }
 

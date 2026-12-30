@@ -65,7 +65,7 @@ export type RoundTurn =
       readonly publicText: string;
     };
 
-export type RoundErrorCode = "PHASE_CLOSED" | TurnBudgetErrorCode;
+export type RoundErrorCode = "PHASE_CLOSED" | "EVIDENCE_UNVERIFIABLE" | TurnBudgetErrorCode;
 
 export type RoundResult = SubmissionOutcome<RoundState, RoundErrorCode>;
 
@@ -87,6 +87,10 @@ export function resolveRoundTurn(
     };
   }
 
+  if (turn.kind === "action" && turn.evidenceId !== undefined && investigation === undefined) {
+    return { ok: false, code: "EVIDENCE_UNVERIFIABLE", state };
+  }
+
   const round = TOTAL_TURNS - state.budget.turnsRemaining + 1;
   const budgetResult =
     turn.kind === "action"
@@ -97,11 +101,16 @@ export function resolveRoundTurn(
     return { ok: false, code: budgetResult.code, state };
   }
 
+  const evidence =
+    turn.kind === "action" && turn.evidenceId !== undefined && investigation !== undefined
+      ? investigation.evidence.find((item) => item.id === turn.evidenceId)
+      : undefined;
   const factId = `fact-${state.journal.length + 1}`;
   const fact: PublicFact = {
     id: factId,
     round,
     text: turn.publicText,
+    ...(evidence?.role === "contradiction" ? { kind: "contradiction" as const } : {}),
   };
   const friseEntry: PublicFriseEntry = {
     factId: fact.id,
@@ -116,6 +125,7 @@ export function resolveRoundTurn(
       investigation,
       evidenceId: turn.evidenceId,
       existingAnnotations: state.notebook,
+      family: turn.family,
     });
     if (discovery !== null) {
       const secretFactId = `fact-${journal.length + 1}`;

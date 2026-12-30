@@ -75,6 +75,8 @@ export function filterOutboundMessages(room: RoomPrivacyState, viewer: Viewer): 
   const stateMessage: StateMessage = { type: "state", state: publicStateFor(room) };
   messages.push(stateMessage);
 
+  // Les messages `secret_revealed` sont dérivés du snapshot complet de l'état public :
+  // chaque reconnexion les rejoue, les clients dédupliquent par `factId`.
   for (const annotation of room.notebook) {
     const secretMessage: SecretRevealedMessage = {
       type: SECRET_REVEALED,
