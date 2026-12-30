@@ -26,7 +26,7 @@ export type HostEntry =
       readonly resume: { readonly roomCode: string } | null;
     };
 
-function normalizeRoomCode(roomCode: string): string {
+export function normalizeRoomCode(roomCode: string): string {
   return roomCode.trim().toUpperCase();
 }
 

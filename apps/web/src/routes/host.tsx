@@ -3,20 +3,9 @@ import { useNavigate } from "@tanstack/react-router";
 import { type FormEvent, useEffect, useRef, useState } from "react";
 import { buildStartGameMessage, canStartGame, MIN_CONNECTED_PLAYERS } from "../lobby";
 import { buildCreateRoomMessage, errorText } from "../new-game";
-import {
-  clearHostSession,
-  loadHostSession,
-  resolveHostEntry,
-  type Storage,
-  saveHostSession,
-} from "../session";
+import { clearHostSession, loadHostSession, resolveHostEntry, saveHostSession } from "../session";
+import { browserStorage, PHASE_LABELS } from "../ui";
 import { connectWs, type WsConnection } from "../ws/client";
-
-const PHASE_LABELS: Record<PublicState["phase"], string> = {
-  lobby: "Salle d'attente",
-  investigation: "Enquête en cours",
-  reveal: "Révélation",
-};
 
 const NOT_ENOUGH_PLAYERS_HINT = "Il faut au moins 2 joueurs connectés pour lancer l'enquête.";
 
@@ -29,10 +18,6 @@ export interface HostPageProps {
   readonly urlCode: string | undefined;
   readonly urlTheme: string | undefined;
   readonly urlSeed: string | undefined;
-}
-
-function browserStorage(): Storage {
-  return window.localStorage;
 }
 
 export function HostPage({ urlCode, urlTheme, urlSeed }: HostPageProps) {

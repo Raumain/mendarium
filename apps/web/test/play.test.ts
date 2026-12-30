@@ -1,9 +1,10 @@
 import { expect, test } from "bun:test";
 import { errorText } from "../src/new-game";
-import { buildJoinRoomMessage, buildResumePlayerMessage, normalizePlayCode } from "../src/play";
+import { buildJoinRoomMessage, buildResumePlayerMessage } from "../src/play";
 import {
   clearPlayerSession,
   loadPlayerSession,
+  normalizeRoomCode,
   type Storage,
   savePlayerSession,
 } from "../src/session";
@@ -24,9 +25,9 @@ class MemoryStorage implements Storage {
   }
 }
 
-test("normalizePlayCode et buildJoinRoomMessage normalisent le code saisi", () => {
-  expect(normalizePlayCode("  ab cde ")).toBe("AB CDE");
-  expect(normalizePlayCode("abcde")).toBe("ABCDE");
+test("normalizeRoomCode et buildJoinRoomMessage normalisent le code saisi", () => {
+  expect(normalizeRoomCode("  ab cde ")).toBe("AB CDE");
+  expect(normalizeRoomCode("abcde")).toBe("ABCDE");
   expect(buildJoinRoomMessage("  abcde ")).toEqual({
     type: "join_room",
     roomCode: "ABCDE",

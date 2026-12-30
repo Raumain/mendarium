@@ -1,25 +1,16 @@
 import type { PublicState } from "@enquete/protocol";
 import { type FormEvent, useEffect, useRef, useState } from "react";
 import { errorText } from "../new-game";
-import { buildJoinRoomMessage, buildResumePlayerMessage, normalizePlayCode } from "../play";
+import { buildJoinRoomMessage, buildResumePlayerMessage } from "../play";
 import {
   clearPlayerSession,
   loadPlayerSession,
+  normalizeRoomCode,
   type PlayerSession,
-  type Storage,
   savePlayerSession,
 } from "../session";
+import { browserStorage, PHASE_LABELS } from "../ui";
 import { connectWs, type WsConnection } from "../ws/client";
-
-const PHASE_LABELS: Record<PublicState["phase"], string> = {
-  lobby: "Salle d'attente",
-  investigation: "Enquête en cours",
-  reveal: "Révélation",
-};
-
-function browserStorage(): Storage {
-  return window.localStorage;
-}
 
 export function PlayPage() {
   const [initialSession] = useState<PlayerSession | null>(() =>
@@ -94,7 +85,7 @@ export function PlayPage() {
   const submit = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     const connection = connectionRef.current;
-    if (connection === null || joining || normalizePlayCode(codeInput) === "") {
+    if (connection === null || joining || normalizeRoomCode(codeInput) === "") {
       return;
     }
     setJoining(true);
@@ -141,7 +132,7 @@ export function PlayPage() {
                 setCodeInput(event.target.value);
               }}
             />
-            <button type="submit" disabled={joining || normalizePlayCode(codeInput) === ""}>
+            <button type="submit" disabled={joining || normalizeRoomCode(codeInput) === ""}>
               {joining ? "Connexion…" : "Rejoindre la partie"}
             </button>
           </form>

@@ -1,18 +1,14 @@
 import type { JoinRoomMessage, ResumePlayerMessage } from "@enquete/protocol";
-import type { PlayerSession } from "./session";
-
-export function normalizePlayCode(code: string): string {
-  return code.trim().toUpperCase();
-}
+import { normalizeRoomCode, type PlayerSession } from "./session";
 
 export function buildJoinRoomMessage(code: string): JoinRoomMessage {
-  return { type: "join_room", roomCode: normalizePlayCode(code) };
+  return { type: "join_room", roomCode: normalizeRoomCode(code) };
 }
 
 export function buildResumePlayerMessage(session: PlayerSession): ResumePlayerMessage {
   return {
     type: "resume_player",
-    roomCode: normalizePlayCode(session.roomCode),
+    roomCode: normalizeRoomCode(session.roomCode),
     playerToken: session.playerToken,
   };
 }
