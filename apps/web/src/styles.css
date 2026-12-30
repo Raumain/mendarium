@@ -162,7 +162,9 @@ button.secondary {
 .role-cards,
 .discovered-pois,
 .journal-list,
-.frise-list {
+.frise-list,
+.evidence-list,
+.notebook-list {
   margin: 0.5rem 0 0;
   padding-left: 1.25rem;
 }
@@ -170,8 +172,28 @@ button.secondary {
 .role-cards li,
 .discovered-pois li,
 .journal-list li,
-.frise-list li {
+.frise-list li,
+.evidence-list li,
+.notebook-list li {
   margin: 0.25rem 0;
+}
+
+.phone-sections {
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+  margin-top: 1.25rem;
+}
+
+.phone-section {
+  border: 1px solid #d8cdbb;
+  border-radius: 0.5rem;
+  padding: 0.75rem 1rem;
+  background: #fffdf8;
+}
+
+.phone-section h2 {
+  margin-top: 0;
 }
 
 @media (prefers-color-scheme: dark) {
@@ -186,6 +208,11 @@ button.secondary {
   }
 
   .location-card {
+    background: #2e2922;
+    border-color: #3f372c;
+  }
+
+  .phone-section {
     background: #2e2922;
     border-color: #3f372c;
   }
