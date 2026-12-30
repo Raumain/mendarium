@@ -24,6 +24,8 @@ import {
 import {
   type AccusationLock,
   type AccusationRecord,
+  buildAccusationRecords,
+  isAccusationCorrect,
   type RoundErrorCode,
   type RoundState,
   type RoundTurn,
@@ -539,12 +541,22 @@ export class RoomManager {
         message: ERROR_MESSAGES.ACCUSATION_ALREADY_LOCKED,
       };
     }
+    const lock: AccusationLock = { suspectId: input.suspectId, mobileId: input.mobileId };
+    const locks: Readonly<Record<string, AccusationLock>> = {
+      ...room.locks,
+      [input.playerId]: lock,
+    };
+    const resolved = isAccusationCorrect(room.investigation, lock);
     const updated: Room = {
       ...room,
-      locks: {
-        ...room.locks,
-        [input.playerId]: { suspectId: input.suspectId, mobileId: input.mobileId },
-      },
+      locks,
+      phase: resolved ? "reveal" : room.phase,
+      accusations: resolved
+        ? buildAccusationRecords(
+            room.players.map((player) => player.playerId),
+            locks,
+          )
+        : room.accusations,
     };
     this.rooms.set(updated.roomCode, updated);
     return { ok: true, room: updated };

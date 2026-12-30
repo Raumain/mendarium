@@ -126,11 +126,11 @@ test("à l'accusation forcée de la 20e manche, le score vaut manches restantes 
   const locked = manager.lockAccusation({
     roomCode,
     playerId: "player-1",
-    suspectId: investigation.culpritId,
-    mobileId: investigation.mobileId,
+    suspectId: WRONG_SUSPECT_ID,
+    mobileId: WRONG_MOBILE_ID,
   });
   if (!locked.ok) {
-    throw new Error("le verrou exact doit être accepté");
+    throw new Error("le verrou erroné doit être accepté");
   }
   for (let index = 1; index <= TOTAL_TURNS; index += 1) {
     const result = manager.submitTurn({
@@ -155,7 +155,7 @@ test("à l'accusation forcée de la 20e manche, le score vaut manches restantes 
     throw new Error("message reveal attendu");
   }
   expect(revealMessage.reveal).toMatchObject({
-    resolved: true,
+    resolved: false,
     turnsRemaining: 0,
     totalTurns: 20,
   });
