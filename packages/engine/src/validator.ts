@@ -1172,10 +1172,10 @@ export function validateInvestigation(investigation: Investigation): ValidationR
   }
   if (hasDisjointPair) {
     redundancyMode = "strict";
-  } else if (feasibleMasks.length >= 2) {
-    let intersection = feasibleMasks[0] ?? 0;
-    for (let index = 1; index < feasibleMasks.length; index += 1) {
-      intersection &= feasibleMasks[index] ?? 0;
+  } else if (minimalMasks.length >= 2) {
+    let intersection = minimalMasks[0] ?? 0;
+    for (let index = 1; index < minimalMasks.length; index += 1) {
+      intersection &= minimalMasks[index] ?? 0;
     }
     if (intersection === 0) {
       redundancyMode = "fallback";
