@@ -47,8 +47,6 @@ function actionTurn(evidenceId: string, family: ActionFamily = "Interrogatoire")
     kind: "action",
     actorId: "alice",
     family,
-    publicText: `Alice tente une action (${family}).`,
-    privateText: "Indice privé.",
     evidenceId,
   };
 }
@@ -224,7 +222,7 @@ test("une preuve de contradiction ne déclenche pas de découverte de secret", (
   expect(result.state.journal[0]).toEqual({
     id: "fact-1",
     round: 1,
-    text: "Alice tente une action (Archives).",
+    text: contradiction.text,
     kind: "contradiction",
     suspectId: contradiction.subjectSuspectId,
   });

@@ -134,10 +134,33 @@ function actionTurn(
       target.type === "poi"
         ? { type: "poi", poiId: target.poiId }
         : { type: "analysis", itemId: target.itemId },
-    publicText: `Action ${family} d'${actorId}.`,
-    privateText: `Lecture privée de ${actorId}.`,
     evidenceId: evidence.id,
   };
+}
+
+function expectedTexts(
+  evidence: Evidence,
+  family: RoleFamily,
+): { readonly publicFactText: string; readonly privateReadingText: string } {
+  const pack = getTheme("mendarium-manoir");
+  if (family === "Analyse") {
+    const locationName =
+      pack.locations.find((location) => location.id === evidence.action.locationId)?.name ??
+      evidence.action.locationId;
+    return {
+      publicFactText: `Analyse — ${locationName} : une pièce est examinée au créneau ${evidence.slot}.`,
+      privateReadingText: evidence.text,
+    };
+  }
+  const target = evidence.action.target;
+  if (target.type !== "poi") {
+    throw new Error("une preuve de rôle POI doit viser un POI");
+  }
+  const foundText = pack.narration.pois[target.poiId]?.foundText;
+  if (foundText === undefined) {
+    throw new Error(`le pack doit fournir foundText pour ${target.poiId}`);
+  }
+  return { publicFactText: evidence.text, privateReadingText: foundText };
 }
 
 function expectRefused(
@@ -214,17 +237,18 @@ test("chaque rôle exige sa carte et consomme exactement 1 crédit de sa famille
       }
     }
     expect(next.heldEvidenceIds.alice).toContain(evidence.id);
+    const expected = expectedTexts(evidence, testCase.family);
     expect(next.journal[0]).toEqual({
       id: "fact-1",
       round: 1,
-      text: `Action ${testCase.family} d'alice.`,
+      text: expected.publicFactText,
       ...(evidence.role === "contradiction"
         ? { kind: "contradiction" as const, suspectId: evidence.subjectSuspectId }
         : {}),
     });
     expect(next.frise).toContainEqual({ factId: "fact-1", round: 1 });
     expect(next.readings).toEqual([
-      { id: "reading-1", actorId: "alice", round: 1, text: "Lecture privée de alice." },
+      { id: "reading-1", actorId: "alice", round: 1, text: expected.privateReadingText },
     ]);
   }
 });
@@ -244,25 +268,31 @@ test("chaque rôle produit un fait public dans journal et frise et une lecture p
       throw new Error(`l'action ${testCase.family} doit être acceptée : ${accepted.code}`);
     }
     const room = roomFor(investigation, accepted.state);
+    const expected = expectedTexts(evidence, testCase.family);
 
     const hostMessages: ServerMessage[] = filterOutboundMessages(room, { role: "host" });
     const hostState = hostMessages.find((message) => message.type === "state");
     if (hostState?.type !== "state") {
       throw new Error("l'hôte doit recevoir l'état public");
     }
-    expect(hostState.state.journal[0]?.text).toBe(`Action ${testCase.family} d'alice.`);
+    expect(hostState.state.journal[0]?.text).toBe(expected.publicFactText);
     expect(hostState.state.frise).toContainEqual({ factId: "fact-1", round: 1 });
     expect(hostMessages.some((message) => message.type === "private_reading")).toBe(false);
-    expect(JSON.stringify(hostMessages)).not.toContain("Lecture privée de alice.");
+    expect(JSON.stringify(hostMessages)).not.toContain(expected.privateReadingText);
 
     const bobMessages = filterOutboundMessages(room, { role: "player", playerId: "bob" });
     expect(bobMessages.some((message) => message.type === "private_reading")).toBe(false);
-    expect(JSON.stringify(bobMessages)).not.toContain("Lecture privée de alice.");
+    expect(JSON.stringify(bobMessages)).not.toContain(expected.privateReadingText);
 
     const aliceMessages = filterOutboundMessages(room, { role: "player", playerId: "alice" });
     expect(aliceMessages).toContainEqual({
       type: "private_reading",
-      reading: { id: "reading-1", actorId: "alice", round: 1, text: "Lecture privée de alice." },
+      reading: {
+        id: "reading-1",
+        actorId: "alice",
+        round: 1,
+        text: expected.privateReadingText,
+      },
     });
   }
 });
@@ -338,8 +368,6 @@ test("manager : une famille incohérente renvoie WRONG_ACTION_FAMILY avec le mes
         family: "Analyse",
         target: { type: "poi", poiId: target.poiId },
         evidenceId: evidence.id,
-        publicText: "Le joueur 1 tente une analyse.",
-        privateText: "Lecture privée.",
       },
     },
     { roomCode, viewer: { role: "player", playerId: "player-1" } },
@@ -383,9 +411,10 @@ test("analyser une pièce prouvant un secret émet secret_revealed et publie le 
   }
   const next = accepted.state;
   const annotationText = `Secret découvert : ${innocent.secret.label}`;
+  const expectedAnalysis = expectedTexts(evidence, "Analyse");
 
   expect(next.journal).toEqual([
-    { id: "fact-1", round: 1, text: "Action Analyse d'alice." },
+    { id: "fact-1", round: 1, text: expectedAnalysis.publicFactText },
     {
       id: "fact-2",
       round: 1,
@@ -439,7 +468,12 @@ test("analyser une pièce prouvant un secret émet secret_revealed et publie le 
   const aliceMessages = filterOutboundMessages(room, { role: "player", playerId: "alice" });
   expect(aliceMessages).toContainEqual({
     type: "private_reading",
-    reading: { id: "reading-1", actorId: "alice", round: 1, text: "Lecture privée de alice." },
+    reading: {
+      id: "reading-1",
+      actorId: "alice",
+      round: 1,
+      text: expectedAnalysis.privateReadingText,
+    },
   });
   const bobMessages = filterOutboundMessages(room, { role: "player", playerId: "bob" });
   expect(bobMessages.some((message) => message.type === "private_reading")).toBe(false);

@@ -1,4 +1,5 @@
 import { expect, test } from "bun:test";
+import { getTheme } from "@enquete/content";
 import type { ActionFamily, Evidence, Investigation } from "@enquete/engine";
 import { ERROR_MESSAGES, type PublicState, type ServerMessage } from "@enquete/protocol";
 import { dropRoleCard, emptyRoleCards, takeRoleCard } from "../src/machine/turn-budget";
@@ -382,8 +383,6 @@ test("à 3 joueurs la 4e carte reste en réserve avec ses crédits utilisables",
       actorId: "player-1",
       family: "Archives",
       target: { type: "poi", poiId: target.poiId },
-      publicText: "Le joueur 1 consulte un registre.",
-      privateText: "Lecture privée du registre.",
       evidenceId: evidence.id,
     },
   });
@@ -422,6 +421,10 @@ test("les lectures privées restent au joueur qui les a obtenues quand la carte 
   if (target.type !== "poi") {
     throw new Error("la preuve Fouille doit viser un POI");
   }
+  const expectedPrivateReading = getTheme(THEME_ID).narration.pois[target.poiId]?.foundText ?? "";
+  if (expectedPrivateReading === "") {
+    throw new Error(`le pack doit fournir foundText pour ${target.poiId}`);
+  }
   movePlayerTo(manager, roomCode, "player-1", investigation, evidence.action.locationId);
   const action = manager.submitTurn({
     roomCode,
@@ -431,8 +434,6 @@ test("les lectures privées restent au joueur qui les a obtenues quand la carte 
       actorId: "player-1",
       family: "Fouille",
       target: { type: "poi", poiId: target.poiId },
-      publicText: "Le joueur 1 fouille un point d'intérêt.",
-      privateText: "LECTURE-PRIVEE-PLAYER-1",
       evidenceId: evidence.id,
     },
   });
@@ -463,7 +464,7 @@ test("les lectures privées restent au joueur qui les a obtenues quand la carte 
       id: "reading-1",
       actorId: "player-1",
       round: expectedRound,
-      text: "LECTURE-PRIVEE-PLAYER-1",
+      text: expectedPrivateReading,
     },
   ]);
   expect(room.heldEvidenceIds).toEqual({ "player-1": [evidence.id] });
@@ -479,7 +480,7 @@ test("les lectures privées restent au joueur qui les a obtenues quand la carte 
       id: "reading-1",
       actorId: "player-1",
       round: expectedRound,
-      text: "LECTURE-PRIVEE-PLAYER-1",
+      text: expectedPrivateReading,
     },
   });
 
@@ -488,11 +489,11 @@ test("les lectures privées restent au joueur qui les a obtenues quand la carte 
     playerId: "player-2",
   });
   expect(player2Messages.some((message) => message.type === "private_reading")).toBe(false);
-  expect(JSON.stringify(player2Messages)).not.toContain("LECTURE-PRIVEE-PLAYER-1");
+  expect(JSON.stringify(player2Messages)).not.toContain(expectedPrivateReading);
 
   const hostMessages = filterOutboundMessages(room, { role: "host" });
   expect(hostMessages.some((message) => message.type === "private_reading")).toBe(false);
-  expect(JSON.stringify(hostMessages)).not.toContain("LECTURE-PRIVEE-PLAYER-1");
+  expect(JSON.stringify(hostMessages)).not.toContain(expectedPrivateReading);
 });
 
 test("parse et garde-fous des messages de carte de rôle", () => {

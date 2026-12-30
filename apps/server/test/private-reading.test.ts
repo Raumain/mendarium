@@ -1,4 +1,5 @@
 import { afterAll, expect, test } from "bun:test";
+import { getTheme } from "@enquete/content";
 import type { ClientMessage, ServerMessage } from "@enquete/protocol";
 import { RoomManager } from "../src/index";
 import { createApp } from "../src/ws";
@@ -6,6 +7,16 @@ import { createApp } from "../src/ws";
 const THEME_ID = "mendarium-manoir";
 const VALID_SEED = "mendarium-confidentialite";
 const WAIT_TIMEOUT_MS = 2000;
+const PACK = getTheme(THEME_ID);
+const SALON_POI_ID = "salon-bougie";
+const SALON_POI_NAME =
+  PACK.locations.flatMap((location) => location.pois).find((poi) => poi.id === SALON_POI_ID)
+    ?.name ?? SALON_POI_ID;
+const EXPECTED_FOUILLE_PUBLIC = `Fouille — ${SALON_POI_NAME} : aucun élément matériel relevé.`;
+const EXPECTED_FOUILLE_PRIVATE = PACK.narration.pois[SALON_POI_ID]?.foundText ?? "";
+if (EXPECTED_FOUILLE_PRIVATE === "") {
+  throw new Error("le pack doit fournir foundText pour salon-bougie");
+}
 
 const wsManager = new RoomManager({
   initialRoleCardHolders: {
@@ -27,7 +38,7 @@ const openSockets: WebSocket[] = [];
 interface WsClient {
   readonly socket: WebSocket;
   readonly messages: readonly ServerMessage[];
-  send(message: ClientMessage): void;
+  send(message: ClientMessage | object): void;
   waitFor(predicate: (message: ServerMessage) => boolean, label: string): Promise<ServerMessage>;
   close(): void;
 }
@@ -185,7 +196,7 @@ test("chaque action envoie une lecture privée à son seul acteur et la rejoue �
     turn: {
       kind: "action",
       family: "Fouille",
-      target: { type: "poi", poiId: "salon-bougie" },
+      target: { type: "poi", poiId: SALON_POI_ID },
       publicText: player1Public,
       privateText: player1Private,
     },
@@ -193,12 +204,14 @@ test("chaque action envoie une lecture privée à son seul acteur et la rejoue �
 
   await host.waitFor(
     (message) =>
-      message.type === "state" && message.state.journal.some((fact) => fact.text === player1Public),
+      message.type === "state" &&
+      message.state.journal.some((fact) => fact.text === EXPECTED_FOUILLE_PUBLIC),
     "hôte reçoit l'action du joueur 1",
   );
   await player2.waitFor(
     (message) =>
-      message.type === "state" && message.state.journal.some((fact) => fact.text === player1Public),
+      message.type === "state" &&
+      message.state.journal.some((fact) => fact.text === EXPECTED_FOUILLE_PUBLIC),
     "player2 reçoit l'action du joueur 1",
   );
   const player1Reading = expectType(
@@ -212,8 +225,10 @@ test("chaque action envoie une lecture privée à son seul acteur et la rejoue �
     id: "reading-1",
     actorId: "player-1",
     round: 1,
-    text: player1Private,
+    text: EXPECTED_FOUILLE_PRIVATE,
   });
+  expect(JSON.stringify(host.messages)).not.toContain(player1Public);
+  expect(JSON.stringify(host.messages)).not.toContain(EXPECTED_FOUILLE_PRIVATE);
 
   player2.send({
     type: "submit",
@@ -268,10 +283,10 @@ test("chaque action envoie une lecture privée à son seul acteur et la rejoue �
 
   const player2Readings = player2.messages.filter((message) => message.type === "private_reading");
   expect(player2Readings).toEqual([player2Reading]);
-  expect(JSON.stringify(player2.messages)).not.toContain(player1Private);
+  expect(JSON.stringify(player2.messages)).not.toContain(EXPECTED_FOUILLE_PRIVATE);
 
   expect(host.messages.some((message) => message.type === "private_reading")).toBe(false);
-  expect(JSON.stringify(host.messages)).not.toContain(player1Private);
+  expect(JSON.stringify(host.messages)).not.toContain(EXPECTED_FOUILLE_PRIVATE);
   expect(JSON.stringify(host.messages)).not.toContain(player2Reading.reading.text);
 
   player1.close();
@@ -304,7 +319,7 @@ test("chaque action envoie une lecture privée à son seul acteur et la rejoue �
     id: "reading-1",
     actorId: "player-1",
     round: 1,
-    text: player1Private,
+    text: EXPECTED_FOUILLE_PRIVATE,
   });
   expect(reconnected.messages.filter((message) => message.type === "private_reading")).toHaveLength(
     1,
@@ -316,6 +331,6 @@ test("chaque action envoie une lecture privée à son seul acteur et la rejoue �
     "hôte voit le retour de player1",
   );
   expect(host.messages.some((message) => message.type === "private_reading")).toBe(false);
-  expect(JSON.stringify(host.messages)).not.toContain(player1Private);
+  expect(JSON.stringify(host.messages)).not.toContain(EXPECTED_FOUILLE_PRIVATE);
   expect(JSON.stringify(host.messages)).not.toContain(player2Reading.reading.text);
 });

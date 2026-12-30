@@ -205,8 +205,6 @@ test("une action sur un POI le marque comme découvert et transmet la manche de 
       actorId: "player-1",
       family: evidence.action.family,
       target: { type: "poi", poiId },
-      publicText: "Le joueur 1 examine un point d'intérêt.",
-      privateText: "Lecture privée de la fouille.",
       evidenceId: evidence.id,
     },
   });

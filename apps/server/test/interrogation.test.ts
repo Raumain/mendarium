@@ -57,8 +57,6 @@ function actionTurn(overrides: Partial<Extract<RoundTurn, { kind: "action" }>> =
     actorId: "alice",
     family: "Interrogatoire",
     target: { type: "suspect", suspectId: "inconnu", question: "ou_etiez_vous" },
-    publicText: "Texte public fourni par le client.",
-    privateText: "Texte privé fourni par le client.",
     ...overrides,
   };
 }
@@ -500,8 +498,6 @@ test("une confrontation par evidenceId seul produit un fait et une lecture déri
     kind: "action",
     actorId: "alice",
     family: "Interrogatoire",
-    publicText: "Texte public client.",
-    privateText: "Texte privé client.",
     evidenceId: confrontation.id,
   };
 
@@ -514,10 +510,8 @@ test("une confrontation par evidenceId seul produit un fait et une lecture déri
   expect(next.journal[0]?.text).toBe(
     `Confrontation avec ${confronted.name} : une pièce contredit sa version.`,
   );
-  expect(next.journal[0]?.text).not.toBe(turn.publicText);
   expect(next.journal[1]?.kind).toBe("secret");
   expect(next.readings).toHaveLength(1);
-  expect(next.readings[0]?.text).not.toBe(turn.privateText);
   expect(next.readings[0]?.text).toContain(expectedShortEvidenceLabel(investigation, required.id));
   expect(next.readings[0]?.text).not.toContain(required.text);
   expect(next.questionsBySuspect[suspectId]).toBe(1);
@@ -801,8 +795,6 @@ test("parseClientMessage accepte les quatre familles et rejette les questions in
       kind: "action",
       family: "Interrogatoire",
       target,
-      publicText: "Texte public.",
-      privateText: "Texte privé.",
     },
   });
 

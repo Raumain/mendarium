@@ -151,8 +151,6 @@ test("verser une lecture privée la diffuse sur l'hôte et aux joueurs sans cons
       kind: "action",
       family: "Interrogatoire",
       target: { type: "suspect", suspectId: interrogated.id, question: "ou_etiez_vous" },
-      publicText: "Le joueur 1 interroge un suspect.",
-      privateText: "Texte client ignoré pour l'interrogation.",
     },
   });
   const readingMessage = expectType(
