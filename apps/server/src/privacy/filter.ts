@@ -1,5 +1,5 @@
 import { getTheme } from "@enquete/content";
-import type { Investigation } from "@enquete/engine";
+import type { Evidence, Investigation } from "@enquete/engine";
 import {
   ACTION_FAMILIES,
   type ActionFamily,
@@ -7,6 +7,8 @@ import {
   type Phase,
   type PrivateReading,
   type PrivateReadingMessage,
+  type PublicAnalysisTarget,
+  type PublicConfrontationTarget,
   type PublicConvocation,
   type PublicFact,
   type PublicFriseEntry,
@@ -53,6 +55,7 @@ export interface RoomPrivacyState {
   readonly creditsRemaining?: Readonly<Record<ActionFamily, number>>;
   readonly turnsRemaining?: number;
   readonly questionsBySuspect?: Readonly<Record<string, number>>;
+  readonly heldEvidenceIds?: Readonly<Record<string, readonly string[]>>;
   readonly convocation?: PublicConvocation | null;
   readonly locks?: Readonly<
     Record<string, { readonly suspectId: string; readonly mobileId: string }>
@@ -62,10 +65,63 @@ export interface RoomPrivacyState {
   readonly playerPaths?: Readonly<Record<string, readonly string[]>>;
 }
 
-export function publicStateFor(room: RoomPrivacyState): PublicState {
+function findPoiName(investigation: Investigation, poiId: string): string | null {
+  for (const location of investigation.locations) {
+    const poi = location.pois.find((candidate) => candidate.id === poiId);
+    if (poi !== undefined) {
+      return poi.name;
+    }
+  }
+  return null;
+}
+
+function evidenceKindLabel(kind: Evidence["kind"]): string {
+  switch (kind) {
+    case "PRESENCE":
+      return "un relevé de présence";
+    case "ABSENCE":
+      return "un relevé d'absence";
+    case "TESTIMONY":
+      return "un témoignage";
+    case "DOCUMENT":
+      return "un document";
+    case "TRACE_OBJECT":
+      return "une trace matérielle";
+  }
+}
+
+function analysisItemName(investigation: Investigation, itemId: string): string {
+  const item = investigation.evidence.find((evidence) => evidence.id === itemId);
+  if (item?.action.target.type === "poi") {
+    const name = findPoiName(investigation, item.action.target.poiId);
+    if (name !== null) {
+      return name;
+    }
+  }
+  return "Objet à analyser";
+}
+
+function pieceLabel(investigation: Investigation, evidenceId: string): string {
+  const evidence = investigation.evidence.find((candidate) => candidate.id === evidenceId);
+  if (evidence === undefined) {
+    return "une pièce";
+  }
+  const target = evidence.action.target;
+  if (target.type === "poi") {
+    const name = findPoiName(investigation, target.poiId);
+    if (name !== null) {
+      return name;
+    }
+  }
+  return evidenceKindLabel(evidence.kind);
+}
+
+export function publicStateFor(room: RoomPrivacyState, viewer?: Viewer): PublicState {
   const { investigation } = room;
   const pack = getTheme(investigation.themeId);
   const descriptions = new Map(pack.locations.map((entry) => [entry.id, entry.description]));
+  const heldEvidenceIds =
+    viewer?.role === "player" ? (room.heldEvidenceIds?.[viewer.playerId] ?? []) : [];
 
   const suspects: PublicSuspect[] = investigation.suspects.map((suspect) => ({
     id: suspect.id,
@@ -127,6 +183,46 @@ export function publicStateFor(room: RoomPrivacyState): PublicState {
     outroSucces: pack.narration.outro_succes,
     outroEchec: pack.narration.outro_echec,
   };
+  const pois: PublicPoi[] = investigation.locations.flatMap((location) =>
+    location.pois.map((poi) => ({ id: poi.id, name: poi.name, locationId: location.id })),
+  );
+  const analysisTargets: PublicAnalysisTarget[] = [];
+  for (const evidence of investigation.evidence) {
+    const target = evidence.action.target;
+    if (target.type !== "analysis") {
+      continue;
+    }
+    analysisTargets.push({
+      itemId: target.itemId,
+      name: analysisItemName(investigation, target.itemId),
+      locationId: evidence.action.locationId,
+      available: evidence.requires.every((requiredId) => heldEvidenceIds.includes(requiredId)),
+    });
+  }
+  const confrontations: PublicConfrontationTarget[] = [];
+  if (viewer?.role === "player") {
+    for (const evidence of investigation.evidence) {
+      if (evidence.action.family !== "Interrogatoire" || evidence.role !== "secret_proof") {
+        continue;
+      }
+      const target = evidence.action.target;
+      if (target.type !== "suspect" || evidence.requires.length === 0) {
+        continue;
+      }
+      if (!evidence.requires.every((requiredId) => heldEvidenceIds.includes(requiredId))) {
+        continue;
+      }
+      const pieceId = evidence.requires[0];
+      if (pieceId === undefined) {
+        continue;
+      }
+      confrontations.push({
+        suspectId: target.suspectId,
+        pieceId,
+        pieceLabel: pieceLabel(investigation, pieceId),
+      });
+    }
+  }
 
   return {
     roomCode: room.roomCode,
@@ -138,8 +234,11 @@ export function publicStateFor(room: RoomPrivacyState): PublicState {
     locations,
     edges,
     players,
+    pois,
     discoveredPois,
     lockedPois,
+    analysisTargets,
+    confrontations,
     mobiles: investigation.mobiles.map((mobile) => ({ id: mobile.id, label: mobile.label })),
     roleCards,
     turns,
@@ -192,7 +291,7 @@ export function revealFor(room: RoomPrivacyState): RevealPayload {
 
 export function filterOutboundMessages(room: RoomPrivacyState, viewer: Viewer): ServerMessage[] {
   const messages: ServerMessage[] = [];
-  const stateMessage: StateMessage = { type: "state", state: publicStateFor(room) };
+  const stateMessage: StateMessage = { type: "state", state: publicStateFor(room, viewer) };
   messages.push(stateMessage);
 
   // Les messages `secret_revealed` sont dérivés du snapshot complet de l'état public :

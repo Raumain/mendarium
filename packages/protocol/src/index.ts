@@ -84,6 +84,20 @@ export interface PublicPoi {
   readonly locationId: string;
 }
 
+export interface PublicAnalysisTarget {
+  readonly itemId: string;
+  readonly name: string;
+  readonly locationId: string;
+  /** Vrai quand le joueur courant détient les pièces requises pour analyser l'objet. */
+  readonly available: boolean;
+}
+
+export interface PublicConfrontationTarget {
+  readonly suspectId: string;
+  readonly pieceId: string;
+  readonly pieceLabel: string;
+}
+
 export interface PublicSuspect {
   readonly id: string;
   readonly name: string;
@@ -173,8 +187,14 @@ export interface PublicState {
   readonly locations: readonly PublicLocation[];
   readonly edges: readonly (readonly [string, string])[];
   readonly players: readonly PublicPlayer[];
+  /** Tous les points d'intérêt des lieux, pour les actions contextuelles du téléphone. */
+  readonly pois?: readonly PublicPoi[];
   readonly discoveredPois: readonly PublicPoi[];
   readonly lockedPois: readonly PublicPoi[];
+  /** Objets analysables du lieu, avec disponibilité pour le joueur courant. */
+  readonly analysisTargets?: readonly PublicAnalysisTarget[];
+  /** Confrontations débloquées par les pièces détenues par le joueur courant. */
+  readonly confrontations?: readonly PublicConfrontationTarget[];
   readonly mobiles: readonly PublicMobile[];
   readonly roleCards: readonly PublicRoleCard[];
   readonly turns: PublicTurns;

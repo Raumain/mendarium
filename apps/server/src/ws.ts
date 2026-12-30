@@ -113,12 +113,13 @@ export function createApp(options: CreateAppOptions = {}) {
     if (room === undefined) {
       return;
     }
-    const payload = JSON.stringify({ type: "state", state: publicStateFor(room) });
     for (const [socketId, binding] of bindings) {
       if (binding.roomCode !== roomCode || socketId === exceptSocketId) {
         continue;
       }
-      binding.ws.send(payload);
+      binding.ws.send(
+        JSON.stringify({ type: "state", state: publicStateFor(room, binding.viewer) }),
+      );
     }
   };
 
@@ -140,12 +141,12 @@ export function createApp(options: CreateAppOptions = {}) {
     }
   };
 
-  const sendState = (ws: SocketLike, roomCode: string): void => {
+  const sendState = (ws: SocketLike, roomCode: string, viewer: Viewer): void => {
     const room = manager.getRoom(roomCode);
     if (room === undefined) {
       return;
     }
-    ws.send(JSON.stringify({ type: "state", state: publicStateFor(room) }));
+    ws.send(JSON.stringify({ type: "state", state: publicStateFor(room, viewer) }));
   };
 
   const bindSocket = (ws: SocketLike, roomCode: string, viewer: Viewer): boolean => {
@@ -224,7 +225,7 @@ export function createApp(options: CreateAppOptions = {}) {
           });
           broadcastState(joined.roomCode, ws.id);
           if (cleanedPreviousPlayer) {
-            sendState(ws, joined.roomCode);
+            sendState(ws, joined.roomCode, { role: "player", playerId: joined.playerId });
           }
           return;
         }
@@ -237,7 +238,7 @@ export function createApp(options: CreateAppOptions = {}) {
           });
           broadcastState(resumed.roomCode, ws.id);
           if (cleanedPreviousPlayer) {
-            sendState(ws, resumed.roomCode);
+            sendState(ws, resumed.roomCode, { role: "player", playerId: resumed.playerId });
           }
           return;
         }

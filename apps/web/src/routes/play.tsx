@@ -35,12 +35,14 @@ import { errorText } from "../new-game";
 import {
   addPrivateReading,
   adjacentDestinations,
+  buildActionMessage,
   buildDropRoleCardMessage,
   buildJoinRoomMessage,
   buildLockAccusationMessage,
   buildMoveMessage,
   buildPassTurnMessage,
   buildPhoneAccusationView,
+  buildPhoneActionContext,
   buildPhoneConvocationView,
   buildPhoneFriseEntries,
   buildPhoneLocationViews,
@@ -60,6 +62,8 @@ import {
   formatPhoneSuspectRow,
   isReadingPublished,
   type PhoneAccusationView,
+  type PhoneActionCommand,
+  type PhoneActionContextView,
   singleLineText,
 } from "../play";
 import {
@@ -83,12 +87,181 @@ export interface PhoneSectionsProps {
   readonly onPublishReading: (readingId: string) => void;
   readonly onProposeConvocation: () => void;
   readonly onRespondConvocation: (response: ConvocationResponse) => void;
+  readonly onAction?: (action: PhoneActionCommand) => void;
   readonly lockedAccusation?: { readonly suspectId: string; readonly mobileId: string } | null;
   readonly onLockAccusation?: (suspectId: string, mobileId: string) => void;
 }
 
 function NarrativeText({ children }: { readonly children: string }) {
   return <span className="phone-narrative">{singleLineText(children)}</span>;
+}
+
+function PhoneActionButtons({
+  actionContext,
+  onAction,
+}: {
+  readonly actionContext: PhoneActionContextView;
+  readonly onAction: ((action: PhoneActionCommand) => void) | undefined;
+}) {
+  const canFouille = actionContext.canUseFamily.Fouille && actionContext.pois.length > 0;
+  const canArchives = actionContext.canUseFamily.Archives && actionContext.pois.length > 0;
+  const canAnalyse = actionContext.canUseFamily.Analyse && actionContext.analyses.length > 0;
+  const canInterrogate =
+    actionContext.canUseFamily.Interrogatoire &&
+    actionContext.suspects.some((suspect) => suspect.questionsRemaining > 0);
+  if (!canFouille && !canArchives && !canAnalyse && !canInterrogate) {
+    return null;
+  }
+  const choose = (action: PhoneActionCommand) => {
+    onAction?.(action);
+  };
+  return (
+    <>
+      {canFouille ? (
+        <>
+          <h3>Fouille</h3>
+          <ul className="phone-list phone-list--actions">
+            {actionContext.pois.map((poi) => (
+              <li key={`fouille-${poi.id}`} className="phone-list-line phone-list-row">
+                <button
+                  type="button"
+                  aria-label={`Fouiller ${poi.name}`}
+                  onClick={() => choose({ kind: "fouille", poiId: poi.id })}
+                >
+                  Fouiller — {poi.name}
+                </button>
+              </li>
+            ))}
+          </ul>
+        </>
+      ) : null}
+      {canArchives ? (
+        <>
+          <h3>Archives</h3>
+          <ul className="phone-list phone-list--actions">
+            {actionContext.pois.map((poi) => (
+              <li key={`archives-${poi.id}`} className="phone-list-line phone-list-row">
+                <button
+                  type="button"
+                  aria-label={`Consulter ${poi.name}`}
+                  onClick={() => choose({ kind: "archives", poiId: poi.id })}
+                >
+                  Consulter — {poi.name}
+                </button>
+              </li>
+            ))}
+          </ul>
+        </>
+      ) : null}
+      {canAnalyse ? (
+        <>
+          <h3>Analyse</h3>
+          <ul className="phone-list phone-list--actions">
+            {actionContext.analyses.map((analysis) => (
+              <li key={`analyse-${analysis.itemId}`} className="phone-list-line phone-list-row">
+                <button
+                  type="button"
+                  aria-label={`Analyser ${analysis.name}`}
+                  onClick={() => choose({ kind: "analyse", itemId: analysis.itemId })}
+                >
+                  Analyser — {analysis.name}
+                </button>
+              </li>
+            ))}
+          </ul>
+        </>
+      ) : null}
+      {canInterrogate ? (
+        <>
+          <h3>Interrogatoire</h3>
+          {actionContext.suspects.map((suspect) => (
+            <div key={`suspect-${suspect.id}`} className="phone-action-suspect">
+              <p className="phone-action-label">
+                {suspect.name} — questions restantes : {suspect.questionsRemaining}
+              </p>
+              {suspect.questionsRemaining > 0 ? (
+                <ul className="phone-list phone-list--actions">
+                  <li className="phone-list-line phone-list-row">
+                    <button
+                      type="button"
+                      aria-label={`Interroger ${suspect.name} : Où étiez-vous ?`}
+                      onClick={() =>
+                        choose({
+                          kind: "question",
+                          suspectId: suspect.id,
+                          question: "ou_etiez_vous",
+                        })
+                      }
+                    >
+                      {suspect.name} — Où étiez-vous ?
+                    </button>
+                  </li>
+                  <li className="phone-list-line phone-list-row">
+                    <button
+                      type="button"
+                      aria-label={`Interroger ${suspect.name} : Qui avez-vous vu ?`}
+                      onClick={() =>
+                        choose({
+                          kind: "question",
+                          suspectId: suspect.id,
+                          question: "qui_avez_vous_vu",
+                        })
+                      }
+                    >
+                      {suspect.name} — Qui avez-vous vu ?
+                    </button>
+                  </li>
+                  {suspect.otherSuspects.map((other) => (
+                    <li
+                      key={`parler-${suspect.id}-${other.id}`}
+                      className="phone-list-line phone-list-row"
+                    >
+                      <button
+                        type="button"
+                        aria-label={`Interroger ${suspect.name} : Parlez-moi de ${other.name}`}
+                        onClick={() =>
+                          choose({
+                            kind: "question",
+                            suspectId: suspect.id,
+                            question: "parlez_moi_de_x",
+                            aboutSuspectId: other.id,
+                          })
+                        }
+                      >
+                        {suspect.name} — Parlez-moi de {other.name}
+                      </button>
+                    </li>
+                  ))}
+                  {suspect.confrontations.map((confrontation) => (
+                    <li
+                      key={`confrontation-${suspect.id}-${confrontation.pieceId}`}
+                      className="phone-list-line phone-list-row"
+                    >
+                      <button
+                        type="button"
+                        aria-label={`Confronter ${suspect.name} à ${confrontation.pieceLabel}`}
+                        onClick={() =>
+                          choose({
+                            kind: "confrontation",
+                            suspectId: suspect.id,
+                            evidenceId: confrontation.pieceId,
+                          })
+                        }
+                      >
+                        Confronté à {confrontation.pieceLabel} — {suspect.name}
+                      </button>
+                    </li>
+                  ))}
+                </ul>
+              ) : (
+                <p className="phone-muted">Plus de questions pour {suspect.name}.</p>
+              )}
+            </div>
+          ))}
+        </>
+      ) : null}
+    </>
+  );
 }
 
 function PhoneAvatar({
@@ -200,10 +373,12 @@ export function PhoneSections({
   onPublishReading,
   onProposeConvocation,
   onRespondConvocation,
+  onAction,
   lockedAccusation,
   onLockAccusation,
 }: PhoneSectionsProps) {
   const roleCards = buildPhoneRoleCardViews(state, playerId);
+  const actionContext = buildPhoneActionContext(state, playerId);
   const suspectViews = buildPhoneSuspectViews(state);
   const locationViews = buildPhoneLocationViews(state, playerId);
   const friseEntries = buildPhoneFriseEntries(state);
@@ -319,6 +494,7 @@ export function PhoneSections({
                     </p>
                   </div>
                 ) : null}
+                <PhoneActionButtons actionContext={actionContext} onAction={onAction} />
                 {destinations.length === 0 ? (
                   <p className="phone-muted">Aucun lieu adjacent disponible.</p>
                 ) : (
@@ -983,6 +1159,15 @@ export function PlayPage() {
     connection.send(buildLockAccusationMessage(suspectId, mobileId));
   };
 
+  const submitAction = (action: PhoneActionCommand) => {
+    const connection = connectionRef.current;
+    if (connection === null) {
+      return;
+    }
+    setError(null);
+    connection.send(buildActionMessage(createRequestId(), action));
+  };
+
   const playerId = session?.playerId;
 
   return (
@@ -1059,6 +1244,7 @@ export function PlayPage() {
             onPublishReading={publishReading}
             onProposeConvocation={proposeConvocation}
             onRespondConvocation={respondConvocation}
+            onAction={submitAction}
             lockedAccusation={lockedAccusation}
             onLockAccusation={lockAccusation}
           />
