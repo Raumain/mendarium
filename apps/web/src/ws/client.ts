@@ -6,6 +6,7 @@ const ERROR_CODES = new Set<string>([
   "NO_VALID_INVESTIGATION",
   "ROOM_NOT_FOUND",
   "INVALID_HOST_TOKEN",
+  "INVALID_PLAYER_TOKEN",
   "ROOM_CODE_EXHAUSTED",
   "INVALID_MESSAGE",
   "ROOM_FULL",
@@ -63,6 +64,8 @@ function isServerMessage(value: unknown): value is ServerMessage {
         typeof value.playerId === "string" &&
         typeof value.playerToken === "string"
       );
+    case "player_resumed":
+      return typeof value.roomCode === "string" && typeof value.playerId === "string";
     default:
       return false;
   }

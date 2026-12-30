@@ -14,6 +14,7 @@ const ERROR_TEXT_BY_CODE: Record<ErrorCode, string> = {
   NO_VALID_INVESTIGATION: "cette seed ne produit pas d'enquête valide, rechargez",
   ROOM_NOT_FOUND: "Partie introuvable — vérifie le code",
   INVALID_HOST_TOKEN: "Session hôte invalide, reprends la partie depuis « Nouvelle partie ».",
+  INVALID_PLAYER_TOKEN: "Session joueur invalide, rejoins la partie avec son code.",
   ROOM_CODE_EXHAUSTED: "Impossible de générer un code de partie unique, réessayez",
   INVALID_MESSAGE: "Message invalide.",
   ROOM_FULL: "La partie est complète (4 joueurs maximum).",

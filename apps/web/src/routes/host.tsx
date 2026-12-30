@@ -6,17 +6,12 @@ import { buildCreateRoomMessage, errorText } from "../new-game";
 import {
   clearHostSession,
   loadHostSession,
+  normalizeRoomCode,
   resolveHostEntry,
-  type Storage,
   saveHostSession,
 } from "../session";
+import { browserStorage, PHASE_LABELS } from "../ui";
 import { connectWs, type WsConnection } from "../ws/client";
-
-const PHASE_LABELS: Record<PublicState["phase"], string> = {
-  lobby: "Salle d'attente",
-  investigation: "Enquête en cours",
-  reveal: "Révélation",
-};
 
 const NOT_ENOUGH_PLAYERS_HINT = "Il faut au moins 2 joueurs connectés pour lancer l'enquête.";
 
@@ -29,10 +24,6 @@ export interface HostPageProps {
   readonly urlCode: string | undefined;
   readonly urlTheme: string | undefined;
   readonly urlSeed: string | undefined;
-}
-
-function browserStorage(): Storage {
-  return window.localStorage;
 }
 
 export function HostPage({ urlCode, urlTheme, urlSeed }: HostPageProps) {
@@ -260,7 +251,7 @@ function RoomScreen({ roomCode }: { readonly roomCode: string }) {
 
   const goToCode = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
-    const next = codeInput.trim().toUpperCase();
+    const next = normalizeRoomCode(codeInput);
     if (next === "") {
       return;
     }

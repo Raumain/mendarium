@@ -130,13 +130,32 @@ export function createApp(options: CreateAppOptions = {}) {
     const previous = bindings.get(ws.id);
     if (previous !== undefined) {
       bindings.delete(ws.id);
-      if (previous.viewer.role === "player") {
+      const samePlayerSeat =
+        previous.viewer.role === "player" &&
+        viewer.role === "player" &&
+        previous.roomCode === roomCode &&
+        previous.viewer.playerId === viewer.playerId;
+      if (previous.viewer.role === "player" && !samePlayerSeat) {
         cleanedPreviousPlayer = true;
         manager.disconnectPlayer({
           roomCode: previous.roomCode,
           playerId: previous.viewer.playerId,
         });
         broadcastState(previous.roomCode);
+      }
+    }
+    if (viewer.role === "player") {
+      for (const [socketId, binding] of bindings) {
+        if (
+          socketId !== ws.id &&
+          binding.roomCode === roomCode &&
+          binding.viewer.role === "player" &&
+          binding.viewer.playerId === viewer.playerId
+        ) {
+          // Le nouveau socket porte le siège repris : l'ancien socket est simplement
+          // débranché pour que sa fermeture n'entraîne pas la déconnexion du siège.
+          bindings.delete(socketId);
+        }
       }
     }
     bindings.set(ws.id, { roomCode, viewer, ws });
@@ -172,6 +191,19 @@ export function createApp(options: CreateAppOptions = {}) {
           broadcastState(joined.roomCode, ws.id);
           if (cleanedPreviousPlayer) {
             sendState(ws, joined.roomCode);
+          }
+          return;
+        }
+
+        const resumed = outbound.find((outgoing) => outgoing.type === "player_resumed");
+        if (resumed?.type === "player_resumed") {
+          const cleanedPreviousPlayer = bindSocket(ws, resumed.roomCode, {
+            role: "player",
+            playerId: resumed.playerId,
+          });
+          broadcastState(resumed.roomCode, ws.id);
+          if (cleanedPreviousPlayer) {
+            sendState(ws, resumed.roomCode);
           }
           return;
         }

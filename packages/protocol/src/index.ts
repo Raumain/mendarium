@@ -6,6 +6,7 @@ export type ErrorCode =
   | "NO_VALID_INVESTIGATION"
   | "ROOM_NOT_FOUND"
   | "INVALID_HOST_TOKEN"
+  | "INVALID_PLAYER_TOKEN"
   | "ROOM_CODE_EXHAUSTED"
   | "INVALID_MESSAGE"
   | "ROOM_FULL"
@@ -142,6 +143,12 @@ export interface PlayerJoinedMessage {
   readonly playerToken: string;
 }
 
+export interface PlayerResumedMessage {
+  readonly type: "player_resumed";
+  readonly roomCode: string;
+  readonly playerId: string;
+}
+
 export type ServerMessage =
   | StateMessage
   | SecretRevealedMessage
@@ -150,7 +157,8 @@ export type ServerMessage =
   | ErrorMessage
   | ThemesMessage
   | RoomCreatedMessage
-  | PlayerJoinedMessage;
+  | PlayerJoinedMessage
+  | PlayerResumedMessage;
 
 export interface SubmitMessage {
   readonly type: "submit";
@@ -178,6 +186,12 @@ export interface JoinRoomMessage {
   readonly roomCode: string;
 }
 
+export interface ResumePlayerMessage {
+  readonly type: "resume_player";
+  readonly roomCode: string;
+  readonly playerToken: string;
+}
+
 export interface StartGameMessage {
   readonly type: "start_game";
   readonly roomCode: string;
@@ -190,4 +204,5 @@ export type ClientMessage =
   | CreateRoomMessage
   | ResumeHostMessage
   | JoinRoomMessage
+  | ResumePlayerMessage
   | StartGameMessage;

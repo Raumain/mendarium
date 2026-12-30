@@ -240,3 +240,216 @@ test("join_room répété sur une même socket renvoie l'état frais après lib�
   const hostPayload = JSON.stringify(host.messages);
   expect(hostPayload).not.toContain(firstJoin.playerToken);
 });
+
+test("resume_player restaure un siège après déconnexion sans exposer de jeton à l'hôte", async () => {
+  const host = await connect();
+  const player = await connect();
+  const { roomCode } = await createRoom(host);
+
+  player.send({ type: "join_room", roomCode });
+  const joined = expectType(
+    await player.waitFor((message) => message.type === "player_joined", "player_joined"),
+    "player_joined",
+  );
+  await host.waitFor(
+    (message) => message.type === "state" && message.state.connectedPlayers === 1,
+    "hôte voit 1 joueur",
+  );
+  player.close();
+  await host.waitFor(
+    (message) => message.type === "state" && message.state.connectedPlayers === 0,
+    "hôte voit la déconnexion",
+  );
+
+  const resumedClient = await connect();
+  resumedClient.send({ type: "resume_player", roomCode, playerToken: "jeton-inconnu" });
+  const invalid = expectType(
+    await resumedClient.waitFor(
+      (message) => message.type === "error",
+      "erreur jeton joueur invalide",
+    ),
+    "error",
+  );
+  expect(invalid.code).toBe("INVALID_PLAYER_TOKEN");
+
+  resumedClient.send({
+    type: "resume_player",
+    roomCode,
+    playerToken: joined.playerToken,
+  });
+  const resumed = expectType(
+    await resumedClient.waitFor((message) => message.type === "player_resumed", "player_resumed"),
+    "player_resumed",
+  );
+  expect(resumed.roomCode).toBe(roomCode);
+  expect(resumed.playerId).toBe(joined.playerId);
+  await resumedClient.waitFor(
+    (message) => message.type === "state" && message.state.connectedPlayers === 1,
+    "joueur état 1 après reprise",
+  );
+  await host.waitFor(
+    (message) => message.type === "state" && message.state.connectedPlayers === 1,
+    "hôte voit 1 joueur repris",
+  );
+
+  const hostPayload = JSON.stringify(host.messages);
+  expect(hostPayload).not.toContain(joined.playerToken);
+  expect(hostPayload).not.toContain("playerToken");
+});
+
+test("reprise pendant que l'ancien socket est ouvert: éviction sans déconnexion du siège", async () => {
+  const host = await connect();
+  const oldPlayer = await connect();
+  const newPlayer = await connect();
+  const { roomCode } = await createRoom(host);
+
+  oldPlayer.send({ type: "join_room", roomCode });
+  const joined = expectType(
+    await oldPlayer.waitFor((message) => message.type === "player_joined", "player_joined"),
+    "player_joined",
+  );
+  await host.waitFor(
+    (message) => message.type === "state" && message.state.connectedPlayers === 1,
+    "hôte voit 1 joueur",
+  );
+  const hostMessageStart = host.messages.length;
+
+  newPlayer.send({
+    type: "resume_player",
+    roomCode,
+    playerToken: joined.playerToken,
+  });
+  const resumed = expectType(
+    await newPlayer.waitFor((message) => message.type === "player_resumed", "player_resumed"),
+    "player_resumed",
+  );
+  expect(resumed.playerId).toBe(joined.playerId);
+  await newPlayer.waitFor(
+    (message) => message.type === "state" && message.state.connectedPlayers === 1,
+    "nouveau socket état 1",
+  );
+  await host.waitFor(
+    (message) => message.type === "state" && message.state.connectedPlayers === 1,
+    "hôte voit toujours 1 joueur après reprise",
+  );
+
+  oldPlayer.close();
+  await new Promise<void>((resolve) => {
+    oldPlayer.socket.addEventListener("close", () => resolve(), { once: true });
+  });
+  await Bun.sleep(50);
+
+  const hostStatesAfterJoin = host.messages
+    .slice(hostMessageStart)
+    .filter(
+      (message): message is Extract<ServerMessage, { type: "state" }> => message.type === "state",
+    );
+  expect(hostStatesAfterJoin.every((message) => message.state.connectedPlayers >= 1)).toBe(true);
+
+  const extraPlayer = await connect();
+  extraPlayer.send({ type: "join_room", roomCode });
+  expectType(
+    await extraPlayer.waitFor((message) => message.type === "player_joined", "extra player_joined"),
+    "player_joined",
+  );
+  await host.waitFor(
+    (message) => message.type === "state" && message.state.connectedPlayers === 2,
+    "hôte voit 2 joueurs: le siège repris n'a pas été déconnecté",
+  );
+});
+
+test("reprendre un siège dans une room ne touche pas le siège homonyme d'une autre room", async () => {
+  const hostA = await connect();
+  const hostB = await connect();
+  const playerA = await connect();
+  const playerB = await connect();
+  const roomA = await createRoom(hostA);
+  const roomB = await createRoom(hostB);
+  expect(roomA.roomCode).not.toBe(roomB.roomCode);
+
+  playerA.send({ type: "join_room", roomCode: roomA.roomCode });
+  const joinedA = expectType(
+    await playerA.waitFor((message) => message.type === "player_joined", "A player_joined"),
+    "player_joined",
+  );
+  expect(joinedA.playerId).toBe("player-1");
+  await hostA.waitFor(
+    (message) => message.type === "state" && message.state.connectedPlayers === 1,
+    "hôte A voit 1 joueur",
+  );
+
+  playerB.send({ type: "join_room", roomCode: roomB.roomCode });
+  const joinedB = expectType(
+    await playerB.waitFor((message) => message.type === "player_joined", "B player_joined"),
+    "player_joined",
+  );
+  expect(joinedB.playerId).toBe("player-1");
+  await hostB.waitFor(
+    (message) => message.type === "state" && message.state.connectedPlayers === 1,
+    "hôte B voit 1 joueur",
+  );
+  const hostBMessageStart = hostB.messages.length;
+
+  const resumedClient = await connect();
+  resumedClient.send({
+    type: "resume_player",
+    roomCode: roomA.roomCode,
+    playerToken: joinedA.playerToken,
+  });
+  expectType(
+    await resumedClient.waitFor((message) => message.type === "player_resumed", "player_resumed A"),
+    "player_resumed",
+  );
+  await hostA.waitFor(
+    (message) => message.type === "state" && message.state.connectedPlayers === 1,
+    "hôte A voit 1 joueur repris",
+  );
+
+  playerA.close();
+  await new Promise<void>((resolve) => {
+    playerA.socket.addEventListener("close", () => resolve(), { once: true });
+  });
+  await Bun.sleep(50);
+
+  const hostBStatesAfterResume = hostB.messages
+    .slice(hostBMessageStart)
+    .filter(
+      (message): message is Extract<ServerMessage, { type: "state" }> => message.type === "state",
+    );
+  expect(hostBStatesAfterResume.every((message) => message.state.connectedPlayers === 1)).toBe(
+    true,
+  );
+
+  const extraPlayerB = await connect();
+  extraPlayerB.send({ type: "join_room", roomCode: roomB.roomCode });
+  const joinedB2 = expectType(
+    await extraPlayerB.waitFor((message) => message.type === "player_joined", "B2 player_joined"),
+    "player_joined",
+  );
+  expect(joinedB2.playerId).toBe("player-2");
+  await hostB.waitFor(
+    (message) => message.type === "state" && message.state.connectedPlayers === 2,
+    "hôte B voit 2 joueurs",
+  );
+  await playerB.waitFor(
+    (message) => message.type === "state" && message.state.connectedPlayers === 2,
+    "playerB reçoit toujours l'état de roomB",
+  );
+});
+
+test("un resume_player malformé sur la socket renvoie INVALID_MESSAGE", async () => {
+  const client = await connect();
+  client.socket.send(JSON.stringify({ type: "resume_player", roomCode: "ABCDE" }));
+  const missingToken = expectType(
+    await client.waitFor((message) => message.type === "error", "erreur jeton manquant"),
+    "error",
+  );
+  expect(missingToken.code).toBe("INVALID_MESSAGE");
+
+  client.socket.send(JSON.stringify({ type: "resume_player", roomCode: "ABCDE", playerToken: 42 }));
+  const badToken = expectType(
+    await client.waitFor((message) => message.type === "error", "erreur jeton non chaîne"),
+    "error",
+  );
+  expect(badToken.code).toBe("INVALID_MESSAGE");
+});
