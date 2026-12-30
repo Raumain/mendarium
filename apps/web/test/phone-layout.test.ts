@@ -199,7 +199,6 @@ test("les blocs narratifs du téléphone sont rendus dans des blocs dédiés non
   const reading = "Réponse de Alice : elle affirme avoir vu Bruno au salon au créneau 1.";
   expect(html).toContain(`<span class="phone-narrative">${reading}</span>`);
   expect(html).toContain('<span class="phone-narrative">Fait public — manche 2 —');
-  expect(html).toContain('<span class="phone-narrative">Alice — Invitée — Hall — Alibi déclaré');
   expect(html).not.toMatch(
     /<li[^>]*class="[^"]*phone-list-line[^"]*"[^>]*>\s*<span class="phone-narrative">/,
   );
@@ -216,6 +215,28 @@ test("les listes du téléphone sont dans des conteneurs défilables et les lign
     '<li class="phone-list-line" title="Hall — lieu actuel — POIs découverts : Tableau">',
   );
   expect(html).toContain('<li class="phone-list-line phone-list-row">');
+});
+
+test("chaque ligne suspect utilise le format de liste fixe d'une seule ligne", async () => {
+  const html = renderPhone();
+  const aliceRow =
+    "Alice — Invitée — Hall — Alibi déclaré : créneau 0 : Salon ; créneau 1 : Hall — Faits objectifs : Contradiction : l&#x27;alibi déclaré de Alice ne tient pas au créneau 1. ; Secret découvert : dette";
+  const brunoRow =
+    "Bruno — Majordome — Salon — Alibi déclaré : créneau 0 : Cuisine — Faits objectifs : aucun";
+  expect(html).toContain(`<li class="phone-list-line phone-list-row" title="${aliceRow}">`);
+  expect(html).toContain(`<li class="phone-list-line phone-list-row" title="${brunoRow}">`);
+  expect(html).not.toContain('<span class="phone-narrative">Alice —');
+  expect(html).not.toContain('<span class="phone-narrative">Bruno —');
+  expect(html).not.toContain('<li class="phone-list-narrative"><span class="phone-avatar');
+
+  const css = await Bun.file(new URL("../src/styles.css", import.meta.url)).text();
+  const suspectText =
+    css.match(
+      /\.phone-tabpanel \.phone-list > li\.phone-list-line > \.phone-list-text\s*\{[^}]*\}/,
+    )?.[0] ?? "";
+  expect(suspectText).toContain("overflow: hidden;");
+  expect(suspectText).toContain("white-space: nowrap;");
+  expect(suspectText).toContain("text-overflow: ellipsis;");
 });
 
 test("la feuille de style borne les blocs narratifs à 3 lignes sans les forcer sur une seule ligne et fige les listes simples", async () => {
