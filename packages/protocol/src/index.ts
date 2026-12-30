@@ -22,16 +22,53 @@ export interface ThemeSummary {
 export type Viewer =
   { readonly role: "host" } | { readonly role: "player"; readonly playerId: string };
 
+export const ACTION_FAMILIES = ["Fouille", "Interrogatoire", "Analyse", "Archives"] as const;
+
+export type ActionFamily = (typeof ACTION_FAMILIES)[number];
+
+export interface PublicPoi {
+  readonly id: string;
+  readonly name: string;
+  readonly locationId: string;
+}
+
 export interface PublicSuspect {
   readonly id: string;
   readonly name: string;
   readonly role: string;
   readonly declaredAlibi: readonly string[];
+  readonly locationId: string;
 }
 
 export interface PublicLocation {
   readonly id: string;
   readonly name: string;
+  readonly description: string;
+}
+
+export interface PublicPlayer {
+  readonly id: string;
+  readonly label: string;
+  readonly connected: boolean;
+  readonly locationId: string;
+}
+
+export interface PublicRoleCard {
+  readonly family: ActionFamily;
+  readonly holderId: string | null;
+  readonly creditsRemaining: number;
+}
+
+export interface PublicTurns {
+  readonly total: number;
+  readonly remaining: number;
+}
+
+export interface PublicNarration {
+  readonly briefing: string;
+  readonly intro: string;
+  readonly outroSucces: string;
+  readonly outroEchec: string;
 }
 
 export type PublicFactKind = "contradiction" | "secret";
@@ -64,6 +101,12 @@ export interface PublicState {
   readonly startLocationId: string;
   readonly suspects: readonly PublicSuspect[];
   readonly locations: readonly PublicLocation[];
+  readonly edges: readonly (readonly [string, string])[];
+  readonly players: readonly PublicPlayer[];
+  readonly discoveredPois: readonly PublicPoi[];
+  readonly roleCards: readonly PublicRoleCard[];
+  readonly turns: PublicTurns;
+  readonly narration: PublicNarration;
   readonly journal: readonly PublicFact[];
   readonly frise: readonly PublicFriseEntry[];
   readonly notebook: readonly NotebookAnnotation[];

@@ -25,6 +25,7 @@ export interface PlayerSeat {
   readonly playerId: string;
   readonly playerToken: string;
   readonly connected: boolean;
+  readonly locationId: string;
 }
 
 export interface Room extends RoomPrivacyState {
@@ -232,6 +233,7 @@ export class RoomManager {
       playerId: `player-${room.players.length + 1}`,
       playerToken: this.playerTokenGenerator(),
       connected: true,
+      locationId: room.investigation.startLocationId,
     };
     const players: readonly PlayerSeat[] = [...room.players, player];
     const updated: Room = {

@@ -1,5 +1,8 @@
+import { getTheme } from "@enquete/content";
 import type { Investigation } from "@enquete/engine";
 import {
+  ACTION_FAMILIES,
+  type ActionFamily,
   type NotebookAnnotation,
   type Phase,
   type PrivateReading,
@@ -7,8 +10,13 @@ import {
   type PublicFact,
   type PublicFriseEntry,
   type PublicLocation,
+  type PublicNarration,
+  type PublicPlayer,
+  type PublicPoi,
+  type PublicRoleCard,
   type PublicState,
   type PublicSuspect,
+  type PublicTurns,
   type RevealMessage,
   type RevealPayload,
   type RevealTimelineEntry,
@@ -19,6 +27,12 @@ import {
   type Viewer,
 } from "@enquete/protocol";
 
+export interface RoomPlayerView {
+  readonly playerId: string;
+  readonly connected: boolean;
+  readonly locationId?: string;
+}
+
 export interface RoomPrivacyState {
   readonly roomCode: string;
   readonly phase: Phase;
@@ -28,28 +42,80 @@ export interface RoomPrivacyState {
   readonly frise: readonly PublicFriseEntry[];
   readonly notebook: readonly NotebookAnnotation[];
   readonly connectedPlayers: number;
+  readonly players?: readonly RoomPlayerView[];
+  readonly discoveredPoiIds?: readonly string[];
+  readonly roleCardHolders?: Readonly<Record<ActionFamily, string | null>>;
+  readonly creditsRemaining?: Readonly<Record<ActionFamily, number>>;
+  readonly turnsRemaining?: number;
 }
 
 export function publicStateFor(room: RoomPrivacyState): PublicState {
-  const suspects: PublicSuspect[] = room.investigation.suspects.map((suspect) => ({
+  const { investigation } = room;
+  const pack = getTheme(investigation.themeId);
+  const descriptions = new Map(pack.locations.map((entry) => [entry.id, entry.description]));
+
+  const suspects: PublicSuspect[] = investigation.suspects.map((suspect) => ({
     id: suspect.id,
     name: suspect.name,
     role: suspect.role,
     declaredAlibi: [...suspect.declaredAlibi],
+    locationId: suspect.initialLocationId,
   }));
-  const locations: PublicLocation[] = room.investigation.locations.map((location) => ({
+  const locations: PublicLocation[] = investigation.locations.map((location) => ({
     id: location.id,
     name: location.name,
+    description: descriptions.get(location.id) ?? "",
   }));
+  const edges: readonly (readonly [string, string])[] = investigation.edges.map(
+    ([from, to]) => [from, to] as const,
+  );
+  const players: PublicPlayer[] = (room.players ?? []).map((player, index) => ({
+    id: player.playerId,
+    label: `Joueur ${index + 1}`,
+    connected: player.connected,
+    locationId: player.locationId ?? investigation.startLocationId,
+  }));
+  const discoveredIds = new Set(room.discoveredPoiIds ?? []);
+  const discoveredPois: PublicPoi[] = [];
+  for (const location of investigation.locations) {
+    for (const poi of location.pois) {
+      if (discoveredIds.has(poi.id)) {
+        discoveredPois.push({ id: poi.id, name: poi.name, locationId: location.id });
+      }
+    }
+  }
+  const holders = room.roleCardHolders;
+  const credits = room.creditsRemaining ?? investigation.budget.credits;
+  const roleCards: PublicRoleCard[] = ACTION_FAMILIES.map((family) => ({
+    family,
+    holderId: holders?.[family] ?? null,
+    creditsRemaining: credits[family],
+  }));
+  const turns: PublicTurns = {
+    total: investigation.budget.totalTurns,
+    remaining: room.turnsRemaining ?? investigation.budget.totalTurns,
+  };
+  const narration: PublicNarration = {
+    briefing: pack.narration.briefing,
+    intro: pack.narration.intro,
+    outroSucces: pack.narration.outro_succes,
+    outroEchec: pack.narration.outro_echec,
+  };
 
   return {
     roomCode: room.roomCode,
     phase: room.phase,
-    seed: room.investigation.seed,
-    themeId: room.investigation.themeId,
-    startLocationId: room.investigation.startLocationId,
+    seed: investigation.seed,
+    themeId: investigation.themeId,
+    startLocationId: investigation.startLocationId,
     suspects,
     locations,
+    edges,
+    players,
+    discoveredPois,
+    roleCards,
+    turns,
+    narration,
     journal: [...room.journal],
     frise: [...room.frise],
     notebook: [...room.notebook],
