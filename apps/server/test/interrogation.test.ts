@@ -73,6 +73,27 @@ function mismatchSlot(suspect: InvestigationSuspect): number {
   return 0;
 }
 
+function sharedDeclaredSlot(asked: InvestigationSuspect, seen: InvestigationSuspect): number {
+  const length = Math.max(asked.declaredAlibi.length, seen.declaredAlibi.length);
+  for (let slot = 0; slot < length; slot += 1) {
+    const location = asked.declaredAlibi[slot];
+    if (location !== undefined && location === seen.declaredAlibi[slot]) {
+      return slot;
+    }
+  }
+  return 0;
+}
+
+function nonStartDeclaredSlot(suspect: InvestigationSuspect, startLocationId: string): number {
+  for (let slot = 0; slot < suspect.declaredAlibi.length; slot += 1) {
+    const location = suspect.declaredAlibi[slot];
+    if (location !== undefined && location !== startLocationId) {
+      return slot;
+    }
+  }
+  return 0;
+}
+
 function hasAlibiMismatch(suspect: InvestigationSuspect): boolean {
   const length = Math.max(suspect.declaredAlibi.length, suspect.actualTimeline.length);
   for (let slot = 0; slot < length; slot += 1) {
@@ -181,8 +202,9 @@ test("Qui avez-vous vu ? alimente la frise avec un témoignage situé sans contr
   if (asked === undefined || seen === undefined) {
     throw new Error("au moins deux suspects doivent exister");
   }
-  const slot = mismatchSlot(seen);
-  const seenLocationId = seen.declaredAlibi[slot] ?? investigation.startLocationId;
+  const slot = sharedDeclaredSlot(asked, seen);
+  const seenLocationId =
+    asked.declaredAlibi[slot] ?? seen.declaredAlibi[slot] ?? investigation.startLocationId;
   const expectedLocationName = locationName(investigation, seenLocationId);
   const state = makeState({
     positions: { alice: asked.initialLocationId, bob: investigation.startLocationId },
@@ -224,7 +246,7 @@ test("Parlez-moi de X fournit une lecture guidée sans preuve, contradiction ni 
   if (asked === undefined || about === undefined) {
     throw new Error("au moins deux suspects doivent exister");
   }
-  const slot = mismatchSlot(about);
+  const slot = nonStartDeclaredSlot(about, investigation.startLocationId);
   const state = makeState({
     positions: { alice: asked.initialLocationId, bob: investigation.startLocationId },
   });
@@ -256,6 +278,54 @@ test("Parlez-moi de X fournit une lecture guidée sans preuve, contradiction ni 
   expect(next.journal.some((fact) => fact.kind === "contradiction" || fact.kind === "secret")).toBe(
     false,
   );
+});
+
+test("Qui avez-vous vu et Parlez-moi de X ignorent actualTimeline", () => {
+  const investigation = makeInvestigation();
+  const mutated = structuredClone(investigation);
+  for (const suspect of mutated.suspects) {
+    const original = suspect.actualTimeline[0];
+    const alternative = investigation.locations.find((location) => location.id !== original);
+    if (alternative !== undefined) {
+      suspect.actualTimeline = [alternative.id, ...suspect.actualTimeline.slice(1)];
+    }
+  }
+  const asked = investigation.suspects[0];
+  const seen = investigation.suspects.find((suspect) => suspect.id !== asked?.id);
+  if (asked === undefined || seen === undefined) {
+    throw new Error("au moins deux suspects doivent exister");
+  }
+
+  const run = (source: Investigation, question: "qui_avez_vous_vu" | "parlez_moi_de_x") => {
+    const state = makeState({
+      positions: { alice: asked.initialLocationId, bob: source.startLocationId },
+    });
+    return submitRoundTurn(
+      state,
+      `${question}-1`,
+      actionTurn({
+        target: {
+          type: "suspect",
+          suspectId: asked.id,
+          question,
+          aboutSuspectId: seen.id,
+        },
+      }),
+      source,
+    );
+  };
+
+  for (const question of ["qui_avez_vous_vu", "parlez_moi_de_x"] as const) {
+    const baseline = run(investigation, question);
+    const changed = run(mutated, question);
+    expect(baseline.ok).toBe(true);
+    expect(changed.ok).toBe(true);
+    if (!baseline.ok || !changed.ok) {
+      throw new Error("les questions doivent être acceptées");
+    }
+    expect(changed.state.journal[0]?.text).toBe(baseline.state.journal[0]?.text);
+    expect(changed.state.readings[0]?.text).toBe(baseline.state.readings[0]?.text);
+  }
 });
 
 test("Confronté à une pièce reste verrouillé sans la pièce requise puis révèle le secret innocent", () => {
@@ -333,7 +403,72 @@ test("Confronté à une pièce reste verrouillé sans la pièce requise puis ré
   expect(next.readings[0]?.text).toContain(expectedShortEvidenceLabel(investigation, required.id));
   expect(next.readings[0]?.text).not.toContain(required.text);
   expect(next.readings[0]?.text).not.toContain("{");
+  const confrontTemplate =
+    getTheme(investigation.themeId).narration.suspects[confronted.id]?.answerTemplates
+      ?.confronte_a_piece ?? "";
+  if (confrontTemplate.includes("{lieu}")) {
+    expect(next.readings[0]?.text).toContain(
+      locationName(investigation, required.action.locationId),
+    );
+  }
+  if (confrontTemplate.includes("{creneau}")) {
+    expect(next.readings[0]?.text).toContain(String(required.slot));
+  }
   expect(next.heldEvidenceIds.alice).toContain(confrontation.id);
+});
+
+test("une confrontation accepte directement la pièce contredite détenue", () => {
+  const investigation = makeInvestigation();
+  const confrontation = investigation.evidence.find(
+    (evidence) =>
+      evidence.role === "secret_proof" &&
+      evidence.action.target.type === "suspect" &&
+      evidence.secretOf !== null &&
+      evidence.secretOf !== investigation.culpritId &&
+      evidence.requires.length > 0,
+  );
+  if (confrontation === undefined || confrontation.action.target.type !== "suspect") {
+    throw new Error("une confrontation de secret innocent verrouillée doit exister");
+  }
+  const suspectId = confrontation.action.target.suspectId;
+  const confronted = investigation.suspects.find((suspect) => suspect.id === suspectId);
+  const required = investigation.evidence.find((candidate) =>
+    confrontation.requires.includes(candidate.id),
+  );
+  if (confronted === undefined || required === undefined) {
+    throw new Error("le suspect et la pièce requise doivent exister");
+  }
+  const turn = actionTurn({
+    target: { type: "suspect", suspectId, question: "confronte_a_piece" },
+    evidenceId: required.id,
+  });
+  const base = makeState({
+    positions: { alice: confronted.initialLocationId, bob: investigation.startLocationId },
+  });
+
+  const refused = resolveRoundTurn(base, turn, investigation);
+  expectRefused(refused, "TARGET_LOCKED");
+  expect(refused.state).toEqual(base);
+
+  const held = makeState({
+    positions: { alice: confronted.initialLocationId, bob: investigation.startLocationId },
+    heldEvidenceIds: { alice: confrontation.requires },
+  });
+  const accepted = submitRoundTurn(held, "piece-confront-1", turn, investigation);
+  expect(accepted.ok).toBe(true);
+  if (!accepted.ok) {
+    throw new Error("la confrontation avec la pièce contredite doit être acceptée");
+  }
+  const next = accepted.state;
+  expect(next.journal[0]?.text).toBe(
+    `Confrontation avec ${confronted.name} : une pièce contredit sa version.`,
+  );
+  expect(next.journal[1]?.kind).toBe("secret");
+  expect(next.notebook).toHaveLength(1);
+  expect(next.questionsBySuspect[suspectId]).toBe(1);
+  expect(next.readings).toHaveLength(1);
+  expect(next.readings[0]?.text).toContain(expectedShortEvidenceLabel(investigation, required.id));
+  expect(next.readings[0]?.text).not.toContain(required.text);
 });
 
 test("une confrontation par evidenceId seul produit un fait et une lecture dérivés du serveur", () => {
@@ -479,7 +614,12 @@ test("un suspect ne répond pas plus de deux fois, tous joueurs confondus", () =
     first.state,
     "alice-2",
     actionTurn({
-      target: { type: "suspect", suspectId: asked.id, question: "parlez_moi_de_x" },
+      target: {
+        type: "suspect",
+        suspectId: asked.id,
+        question: "parlez_moi_de_x",
+        aboutSuspectId: other.id,
+      },
     }),
     investigation,
   );
@@ -536,7 +676,12 @@ test("un suspect ne répond pas plus de deux fois, tous joueurs confondus", () =
     "bob-2",
     actionTurn({
       actorId: "bob",
-      target: { type: "suspect", suspectId: other.id, question: "parlez_moi_de_x" },
+      target: {
+        type: "suspect",
+        suspectId: other.id,
+        question: "parlez_moi_de_x",
+        aboutSuspectId: asked.id,
+      },
     }),
     investigation,
   );
@@ -597,12 +742,21 @@ test("capacité totale de 8 questions pour 5 crédits Interrogatoire via le gest
     if (suspectId === undefined) {
       throw new Error("le plan de questions doit viser des suspects existants");
     }
+    const aboutSuspectId = suspectIds.find((candidate) => candidate !== suspectId);
+    if (aboutSuspectId === undefined) {
+      throw new Error("un autre suspect doit exister");
+    }
     const result = manager.submitTurn({
       roomCode,
       actionId: `question-${index}`,
       turn: actionTurn({
         actorId: "player-1",
-        target: { type: "suspect", suspectId, question: "parlez_moi_de_x" },
+        target: {
+          type: "suspect",
+          suspectId,
+          question: "parlez_moi_de_x",
+          aboutSuspectId,
+        },
       }),
     });
     expect(result.ok).toBe(true);
@@ -623,7 +777,12 @@ test("capacité totale de 8 questions pour 5 crédits Interrogatoire via le gest
     actionId: "question-5",
     turn: actionTurn({
       actorId: "player-1",
-      target: { type: "suspect", suspectId: suspectIds[3] ?? "", question: "parlez_moi_de_x" },
+      target: {
+        type: "suspect",
+        suspectId: suspectIds[3] ?? "",
+        question: "parlez_moi_de_x",
+        aboutSuspectId: suspectIds[0] ?? "",
+      },
     }),
   });
   expect(sixth.ok).toBe(false);
@@ -672,6 +831,7 @@ test("parseClientMessage accepte les quatre familles et rejette les questions in
   const invalidTargets: readonly unknown[] = [
     { type: "suspect", suspectId: "amelie" },
     { type: "suspect", suspectId: "amelie", question: "pourquoi" },
+    { type: "suspect", suspectId: "amelie", question: "parlez_moi_de_x" },
     { type: "suspect", suspectId: "amelie", question: "ou_etiez_vous", aboutSuspectId: "   " },
     { type: "suspect", suspectId: "amelie", question: "ou_etiez_vous", aboutSuspectId: "basile" },
     {
@@ -686,6 +846,11 @@ test("parseClientMessage accepte les quatre familles et rejette les questions in
   for (const target of invalidTargets) {
     expect(parseClientMessage(submit(target))).toBeNull();
   }
+
+  const quiWithoutAbout = parseClientMessage(
+    submit({ type: "suspect", suspectId: "amelie", question: "qui_avez_vous_vu" }),
+  );
+  expect(quiWithoutAbout).not.toBeNull();
 });
 
 test("une famille non-Interrogatoire ou un aboutSuspectId inconnu sont refusés sans mutation", () => {
@@ -724,6 +889,16 @@ test("une famille non-Interrogatoire ou un aboutSuspectId inconnu sont refusés 
   );
   expectRefused(unknownAbout, "UNKNOWN_TARGET");
   expect(unknownAbout.state).toEqual(snapshot);
+
+  const missingAbout = resolveRoundTurn(
+    state,
+    actionTurn({
+      target: { type: "suspect", suspectId: asked.id, question: "parlez_moi_de_x" },
+    }),
+    investigation,
+  );
+  expectRefused(missingAbout, "UNKNOWN_TARGET");
+  expect(missingAbout.state).toEqual(snapshot);
 
   const selfAbout = resolveRoundTurn(
     state,

@@ -160,12 +160,11 @@ function resolveActionTarget(
     return resolveActionTarget(investigation, deriveSubmittedTarget(providedEvidence), evidenceId);
   }
 
-  if (providedEvidence !== undefined && !matchesEvidenceTarget(target, providedEvidence)) {
-    return { ok: false, code: "UNKNOWN_TARGET" };
-  }
-
   switch (target.type) {
     case "poi": {
+      if (providedEvidence !== undefined && !matchesEvidenceTarget(target, providedEvidence)) {
+        return { ok: false, code: "UNKNOWN_TARGET" };
+      }
       const location = investigation.locations.find((candidate) =>
         candidate.pois.some((poi) => poi.id === target.poiId),
       );
@@ -200,11 +199,38 @@ function resolveActionTarget(
           return { ok: false, code: "UNKNOWN_TARGET" };
         }
       }
+      if (target.question === "parlez_moi_de_x" && target.aboutSuspectId === undefined) {
+        return { ok: false, code: "UNKNOWN_TARGET" };
+      }
+      let resolvedEvidence: Evidence | undefined;
+      if (providedEvidence !== undefined) {
+        if (target.question !== "confronte_a_piece") {
+          return { ok: false, code: "UNKNOWN_TARGET" };
+        }
+        if (providedEvidence.action.target.type === "suspect") {
+          if (providedEvidence.action.target.suspectId !== suspect.id) {
+            return { ok: false, code: "UNKNOWN_TARGET" };
+          }
+          resolvedEvidence = providedEvidence;
+        } else {
+          const confrontation = investigation.evidence.find(
+            (candidate) =>
+              candidate.action.family === "Interrogatoire" &&
+              candidate.action.target.type === "suspect" &&
+              candidate.action.target.suspectId === suspect.id &&
+              candidate.requires.includes(providedEvidence.id),
+          );
+          if (confrontation === undefined) {
+            return { ok: false, code: "UNKNOWN_TARGET" };
+          }
+          resolvedEvidence = confrontation;
+        }
+      }
       return {
         ok: true,
         resolved: {
           locationId: suspect.initialLocationId,
-          evidence: providedEvidence,
+          evidence: resolvedEvidence,
           interrogation: {
             suspectId: target.suspectId,
             question: target.question,
@@ -216,6 +242,9 @@ function resolveActionTarget(
       };
     }
     case "analysis": {
+      if (providedEvidence !== undefined && !matchesEvidenceTarget(target, providedEvidence)) {
+        return { ok: false, code: "UNKNOWN_TARGET" };
+      }
       const analyzed = investigation.evidence.find((candidate) => candidate.id === target.itemId);
       if (analyzed === undefined) {
         return { ok: false, code: "UNKNOWN_TARGET" };

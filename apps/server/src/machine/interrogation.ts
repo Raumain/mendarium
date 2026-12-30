@@ -59,8 +59,25 @@ function findAlibiMismatch(suspect: InvestigationSuspect): number | undefined {
   return undefined;
 }
 
-function alibiMismatchSlot(suspect: InvestigationSuspect): number {
-  return findAlibiMismatch(suspect) ?? 0;
+function sharedDeclaredSlot(asked: InvestigationSuspect, seen: InvestigationSuspect): number {
+  const length = Math.max(asked.declaredAlibi.length, seen.declaredAlibi.length);
+  for (let slot = 0; slot < length; slot += 1) {
+    const location = asked.declaredAlibi[slot];
+    if (location !== undefined && location === seen.declaredAlibi[slot]) {
+      return slot;
+    }
+  }
+  return 0;
+}
+
+function nonStartDeclaredSlot(suspect: InvestigationSuspect, startLocationId: string): number {
+  for (let slot = 0; slot < suspect.declaredAlibi.length; slot += 1) {
+    const location = suspect.declaredAlibi[slot];
+    if (location !== undefined && location !== startLocationId) {
+      return slot;
+    }
+  }
+  return 0;
 }
 
 function evidenceKindLabel(kind: Evidence["kind"]): string {
@@ -128,9 +145,10 @@ export function resolveInterrogation(input: InterrogationInput): InterrogationOu
     }
     case "qui_avez_vous_vu": {
       const seen = pickOtherSuspect(investigation.suspects, asked.id, aboutSuspectId) ?? asked;
-      const slot = alibiMismatchSlot(seen);
-      const seenLocationId = seen.declaredAlibi[slot] ?? investigation.startLocationId;
-      const seenLocationName = locationName(seenLocationId);
+      const slot = sharedDeclaredSlot(asked, seen);
+      const locationId =
+        asked.declaredAlibi[slot] ?? seen.declaredAlibi[slot] ?? investigation.startLocationId;
+      const seenLocationName = locationName(locationId);
       const privateReadingText = reading({
         suspect: seen.name,
         lieu: seenLocationName,
@@ -142,7 +160,7 @@ export function resolveInterrogation(input: InterrogationInput): InterrogationOu
     }
     case "parlez_moi_de_x": {
       const about = pickOtherSuspect(investigation.suspects, asked.id, aboutSuspectId) ?? asked;
-      const slot = alibiMismatchSlot(about);
+      const slot = nonStartDeclaredSlot(about, investigation.startLocationId);
       const aboutLocationId = about.declaredAlibi[slot] ?? investigation.startLocationId;
       const privateReadingText = reading({
         suspect: about.name,
@@ -163,10 +181,13 @@ export function resolveInterrogation(input: InterrogationInput): InterrogationOu
           : evidence !== undefined
             ? evidenceKindLabel(evidence.kind)
             : "une pièce";
+      const pieceLocationId =
+        required?.action.locationId ?? evidence?.action.locationId ?? asked.initialLocationId;
+      const pieceSlot = required?.slot ?? evidence?.slot ?? 0;
       const privateReadingText = reading({
         suspect: asked.name,
-        lieu: locationName(asked.initialLocationId),
-        creneau: String(evidence?.slot ?? 0),
+        lieu: locationName(pieceLocationId),
+        creneau: String(pieceSlot),
         objet,
       });
       const publicFactText = `Confrontation avec ${asked.name} : une pièce contredit sa version.`;

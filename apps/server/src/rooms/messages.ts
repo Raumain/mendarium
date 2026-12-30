@@ -99,6 +99,9 @@ function parseActionTarget(raw: unknown): SubmittedActionTarget | null {
       if (suspectId === "") {
         return null;
       }
+      if (raw.question === "parlez_moi_de_x" && raw.aboutSuspectId === undefined) {
+        return null;
+      }
       let aboutSuspectId: string | undefined;
       if (raw.aboutSuspectId !== undefined) {
         if (raw.question !== "qui_avez_vous_vu" && raw.question !== "parlez_moi_de_x") {
