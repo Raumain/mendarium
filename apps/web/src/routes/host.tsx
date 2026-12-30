@@ -21,6 +21,7 @@ import {
   buildHostRevealView,
   buildRoleCardViews,
   formatHostAccusation,
+  formatHostAccusationCountdown,
   formatHostConvocation,
   formatHostCooperativeScore,
   formatHostPlayerPath,
@@ -301,6 +302,40 @@ function NewGameScreen({ themeId, seed, resume }: NewGameScreenProps) {
         </section>
       </div>
     </main>
+  );
+}
+
+export interface HostAccusationCountdownProps {
+  readonly state: PublicState;
+  readonly now?: number;
+}
+
+export function HostAccusationCountdown({ state, now: nowProp }: HostAccusationCountdownProps) {
+  const [now, setNow] = useState(nowProp ?? Date.now());
+  const countdown = state.accusationCountdown;
+
+  useEffect(() => {
+    if (countdown === null) {
+      return;
+    }
+    setNow(Date.now());
+    const timer = setInterval(() => {
+      setNow(Date.now());
+    }, 1000);
+    return () => {
+      clearInterval(timer);
+    };
+  }, [countdown]);
+
+  const text = formatHostAccusationCountdown(countdown, now);
+  if (text === null) {
+    return null;
+  }
+  return (
+    <p role="status" className="accusation-countdown">
+      <IconClock className="icon" />
+      {text}
+    </p>
   );
 }
 
@@ -794,6 +829,7 @@ function RoomScreen({ roomCode }: { readonly roomCode: string }) {
               Connexion à la partie…
             </p>
           ) : null}
+          {state !== null ? <HostAccusationCountdown state={state} /> : null}
           {state !== null && state.phase === "lobby" ? (
             <div className="lobby">
               <div className="lobby-art">

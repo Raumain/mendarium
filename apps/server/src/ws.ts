@@ -141,6 +141,10 @@ export function createApp(options: CreateAppOptions = {}) {
     }
   };
 
+  manager.setRoomUpdateListener((roomCode) => {
+    broadcastRoomUpdate(roomCode);
+  });
+
   const sendState = (ws: SocketLike, roomCode: string, viewer: Viewer): void => {
     const room = manager.getRoom(roomCode);
     if (room === undefined) {

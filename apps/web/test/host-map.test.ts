@@ -101,6 +101,7 @@ function makeState(): PublicState {
     notebook: [],
     connectedPlayers: 1,
     convocation: null,
+    accusationCountdown: null,
   };
 }
 

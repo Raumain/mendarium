@@ -2,6 +2,7 @@ import { getTheme } from "@enquete/content";
 import type { Evidence, Investigation } from "@enquete/engine";
 import {
   ACTION_FAMILIES,
+  type AccusationCountdown,
   type ActionFamily,
   type NotebookAnnotation,
   type Phase,
@@ -57,6 +58,7 @@ export interface RoomPrivacyState {
   readonly questionsBySuspect?: Readonly<Record<string, number>>;
   readonly heldEvidenceIds?: Readonly<Record<string, readonly string[]>>;
   readonly convocation?: PublicConvocation | null;
+  readonly accusationCountdown?: AccusationCountdown | null;
   readonly locks?: Readonly<
     Record<string, { readonly suspectId: string; readonly mobileId: string }>
   >;
@@ -248,6 +250,7 @@ export function publicStateFor(room: RoomPrivacyState, viewer?: Viewer): PublicS
     notebook: [...room.notebook],
     connectedPlayers: room.connectedPlayers,
     convocation: room.convocation ?? null,
+    accusationCountdown: room.accusationCountdown ?? null,
   };
 }
 

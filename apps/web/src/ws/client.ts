@@ -21,7 +21,15 @@ function isServerMessage(value: unknown): value is ServerMessage {
   }
   switch (value.type) {
     case "state":
-      return isRecord(value.state) && typeof value.state.roomCode === "string";
+      return (
+        isRecord(value.state) &&
+        typeof value.state.roomCode === "string" &&
+        (value.state.accusationCountdown === undefined ||
+          value.state.accusationCountdown === null ||
+          (isRecord(value.state.accusationCountdown) &&
+            typeof value.state.accusationCountdown.endsAt === "number" &&
+            typeof value.state.accusationCountdown.durationSeconds === "number"))
+      );
     case "private_reading":
       return (
         isRecord(value.reading) &&

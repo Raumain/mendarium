@@ -87,6 +87,7 @@ function makeActionState(overrides: Partial<PublicState> = {}): PublicState {
     notebook: [],
     connectedPlayers: 1,
     convocation: null,
+    accusationCountdown: null,
     ...overrides,
   };
 }

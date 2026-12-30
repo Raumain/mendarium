@@ -7,6 +7,8 @@ import {
   TOTAL_TURNS,
 } from "@enquete/engine";
 import {
+  ACCUSATION_COUNTDOWN_SECONDS,
+  type AccusationCountdown,
   type ActionFamily,
   type ConvocationResponse,
   ERROR_MESSAGES,
@@ -60,6 +62,7 @@ export interface PlayerSeat {
 
 export interface Room extends RoomPrivacyState {
   readonly hostToken: string;
+  readonly accusationCountdown: AccusationCountdown | null;
   readonly players: readonly PlayerSeat[];
   readonly roleCardHolders: RoleCardHolders;
   readonly turnsRemaining: number;
@@ -83,6 +86,9 @@ export interface RoomManagerOptions {
   readonly seedGenerator?: () => string;
   readonly generate?: (seed: string, pack: ThemePack) => Investigation;
   readonly initialRoleCardHolders?: RoleCardHolders;
+  readonly now?: () => number;
+  readonly setTimer?: (callback: () => void, delayMs: number) => unknown;
+  readonly clearTimer?: (handle: unknown) => void;
 }
 
 export type CreateRoomResult =
@@ -202,14 +208,25 @@ export function normalizeRoomCode(roomCode: string): string {
   return roomCode.trim().toUpperCase();
 }
 
+function defaultClearTimer(handle: unknown): void {
+  if (handle !== undefined && handle !== null) {
+    clearTimeout(handle as ReturnType<typeof setTimeout>);
+  }
+}
+
 export class RoomManager {
   private readonly rooms = new Map<string, Room>();
+  private readonly timers = new Map<string, unknown>();
   private readonly codeGenerator: () => string;
   private readonly hostTokenGenerator: () => string;
   private readonly playerTokenGenerator: () => string;
   private readonly seedGenerator: () => string;
   private readonly generate: (seed: string, pack: ThemePack) => Investigation;
   private readonly initialRoleCardHolders: RoleCardHolders;
+  private readonly now: () => number;
+  private readonly setTimer: (callback: () => void, delayMs: number) => unknown;
+  private readonly clearTimer: (handle: unknown) => void;
+  private roomUpdateListener: ((roomCode: string) => void) | null = null;
 
   constructor(options: RoomManagerOptions = {}) {
     this.codeGenerator = options.codeGenerator ?? generateRoomCode;
@@ -218,6 +235,13 @@ export class RoomManager {
     this.seedGenerator = options.seedGenerator ?? generateSeed;
     this.generate = options.generate ?? generateInvestigation;
     this.initialRoleCardHolders = options.initialRoleCardHolders ?? emptyRoleCards();
+    this.now = options.now ?? Date.now;
+    this.setTimer = options.setTimer ?? ((callback, delayMs) => setTimeout(callback, delayMs));
+    this.clearTimer = options.clearTimer ?? defaultClearTimer;
+  }
+
+  setRoomUpdateListener(listener: (roomCode: string) => void): void {
+    this.roomUpdateListener = listener;
   }
 
   listThemeSummaries(): ThemeSummary[] {
@@ -290,6 +314,7 @@ export class RoomManager {
       publishedReadingIds: [],
       discoveredPoiIds: [],
       convocation: null,
+      accusationCountdown: null,
     };
     this.rooms.set(roomCode, room);
     return { ok: true, room };
@@ -547,19 +572,73 @@ export class RoomManager {
       [input.playerId]: lock,
     };
     const resolved = isAccusationCorrect(room.investigation, lock);
+    if (resolved) {
+      this.cancelCountdown(room.roomCode);
+      const updated: Room = {
+        ...room,
+        locks,
+        phase: "reveal",
+        accusations: buildAccusationRecords(
+          room.players.map((player) => player.playerId),
+          locks,
+        ),
+        accusationCountdown: null,
+      };
+      this.rooms.set(updated.roomCode, updated);
+      return { ok: true, room: updated };
+    }
+    const connectedPlayers = room.players.filter((player) => player.connected);
+    const allConnectedLocked =
+      room.accusationCountdown === null &&
+      connectedPlayers.length > 0 &&
+      connectedPlayers.every((player) => locks[player.playerId] !== undefined);
+    const accusationCountdown: AccusationCountdown | null = allConnectedLocked
+      ? {
+          endsAt: this.now() + ACCUSATION_COUNTDOWN_SECONDS * 1000,
+          durationSeconds: ACCUSATION_COUNTDOWN_SECONDS,
+        }
+      : room.accusationCountdown;
+    const updated: Room = { ...room, locks, accusationCountdown };
+    this.rooms.set(updated.roomCode, updated);
+    if (allConnectedLocked) {
+      this.armCountdownTimer(updated.roomCode);
+    }
+    return { ok: true, room: updated };
+  }
+
+  private cancelCountdown(roomCode: string): void {
+    const handle = this.timers.get(roomCode);
+    if (handle !== undefined) {
+      this.clearTimer(handle);
+      this.timers.delete(roomCode);
+    }
+  }
+
+  private armCountdownTimer(roomCode: string): void {
+    this.cancelCountdown(roomCode);
+    const handle = this.setTimer(() => {
+      this.expireCountdown(roomCode);
+    }, ACCUSATION_COUNTDOWN_SECONDS * 1000);
+    this.timers.set(roomCode, handle);
+  }
+
+  private expireCountdown(roomCode: string): void {
+    this.timers.delete(roomCode);
+    const room = this.rooms.get(roomCode);
+    if (room === undefined || room.phase !== "investigation" || room.accusationCountdown === null) {
+      return;
+    }
     const updated: Room = {
       ...room,
-      locks,
-      phase: resolved ? "reveal" : room.phase,
-      accusations: resolved
-        ? buildAccusationRecords(
-            room.players.map((player) => player.playerId),
-            locks,
-          )
-        : room.accusations,
+      phase: "reveal",
+      accusations: buildAccusationRecords(
+        room.players.map((player) => player.playerId),
+        room.locks,
+      ),
+      accusationCountdown: null,
     };
-    this.rooms.set(updated.roomCode, updated);
-    return { ok: true, room: updated };
+    this.rooms.set(roomCode, updated);
+    this.roomUpdateListener?.(roomCode);
   }
 
   publishReading(input: {
@@ -669,9 +748,13 @@ export class RoomManager {
           ],
         }
       : room.playerPaths;
+    if (next.phase === "reveal") {
+      this.cancelCountdown(room.roomCode);
+    }
     const updated: Room = {
       ...room,
       phase: next.phase,
+      accusationCountdown: next.phase === "reveal" ? null : room.accusationCountdown,
       players,
       playerPaths,
       turnsRemaining: next.budget.turnsRemaining,

@@ -74,6 +74,7 @@ function makeState(phase: PublicState["phase"]): PublicState {
     ],
     connectedPlayers: 1,
     convocation: null,
+    accusationCountdown: null,
   };
 }
 

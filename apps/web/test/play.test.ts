@@ -177,6 +177,7 @@ function makeInvestigationState(overrides: Partial<PublicState> = {}): PublicSta
     notebook: [],
     connectedPlayers: 2,
     convocation: null,
+    accusationCountdown: null,
     ...overrides,
   };
 }
@@ -453,6 +454,7 @@ test("buildPhoneResourcesView expose les manches et les crédits par rôle dans 
     notebook: [],
     connectedPlayers: 1,
     convocation: null,
+    accusationCountdown: null,
   };
 
   expect(buildPhoneResourcesView(state)).toEqual({
