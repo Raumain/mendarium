@@ -240,3 +240,59 @@ test("join_room répété sur une même socket renvoie l'état frais après lib�
   const hostPayload = JSON.stringify(host.messages);
   expect(hostPayload).not.toContain(firstJoin.playerToken);
 });
+
+test("resume_player restaure un siège après déconnexion sans exposer de jeton à l'hôte", async () => {
+  const host = await connect();
+  const player = await connect();
+  const { roomCode } = await createRoom(host);
+
+  player.send({ type: "join_room", roomCode });
+  const joined = expectType(
+    await player.waitFor((message) => message.type === "player_joined", "player_joined"),
+    "player_joined",
+  );
+  await host.waitFor(
+    (message) => message.type === "state" && message.state.connectedPlayers === 1,
+    "hôte voit 1 joueur",
+  );
+  player.close();
+  await host.waitFor(
+    (message) => message.type === "state" && message.state.connectedPlayers === 0,
+    "hôte voit la déconnexion",
+  );
+
+  const resumedClient = await connect();
+  resumedClient.send({ type: "resume_player", roomCode, playerToken: "jeton-inconnu" });
+  const invalid = expectType(
+    await resumedClient.waitFor(
+      (message) => message.type === "error",
+      "erreur jeton joueur invalide",
+    ),
+    "error",
+  );
+  expect(invalid.code).toBe("INVALID_PLAYER_TOKEN");
+
+  resumedClient.send({
+    type: "resume_player",
+    roomCode,
+    playerToken: joined.playerToken,
+  });
+  const resumed = expectType(
+    await resumedClient.waitFor((message) => message.type === "player_resumed", "player_resumed"),
+    "player_resumed",
+  );
+  expect(resumed.roomCode).toBe(roomCode);
+  expect(resumed.playerId).toBe(joined.playerId);
+  await resumedClient.waitFor(
+    (message) => message.type === "state" && message.state.connectedPlayers === 1,
+    "joueur état 1 après reprise",
+  );
+  await host.waitFor(
+    (message) => message.type === "state" && message.state.connectedPlayers === 1,
+    "hôte voit 1 joueur repris",
+  );
+
+  const hostPayload = JSON.stringify(host.messages);
+  expect(hostPayload).not.toContain(joined.playerToken);
+  expect(hostPayload).not.toContain("playerToken");
+});

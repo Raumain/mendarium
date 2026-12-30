@@ -4,7 +4,9 @@ import type {
   JoinRoomMessage,
   ListThemesMessage,
   PlayerJoinedMessage,
+  PlayerResumedMessage,
   ResumeHostMessage,
+  ResumePlayerMessage,
   RoomCreatedMessage,
   ServerMessage,
   StartGameMessage,
@@ -65,6 +67,17 @@ export function parseClientMessage(raw: unknown): ClientMessage | null {
         return null;
       }
       const message: JoinRoomMessage = { type: "join_room", roomCode: raw.roomCode };
+      return message;
+    }
+    case "resume_player": {
+      if (!isString(raw.roomCode) || !isString(raw.playerToken)) {
+        return null;
+      }
+      const message: ResumePlayerMessage = {
+        type: "resume_player",
+        roomCode: raw.roomCode,
+        playerToken: raw.playerToken,
+      };
       return message;
     }
     case "start_game": {
@@ -138,6 +151,27 @@ export function handleClientMessage(manager: RoomManager, message: ClientMessage
       };
       return [
         joined,
+        ...filterOutboundMessages(result.room, {
+          role: "player",
+          playerId: result.player.playerId,
+        }),
+      ];
+    }
+    case "resume_player": {
+      const result = manager.resumePlayer({
+        roomCode: message.roomCode,
+        playerToken: message.playerToken,
+      });
+      if (!result.ok) {
+        return [{ type: "error", code: result.code, message: result.message }];
+      }
+      const resumed: PlayerResumedMessage = {
+        type: "player_resumed",
+        roomCode: result.room.roomCode,
+        playerId: result.player.playerId,
+      };
+      return [
+        resumed,
         ...filterOutboundMessages(result.room, {
           role: "player",
           playerId: result.player.playerId,

@@ -14,6 +14,7 @@ export const ROOM_CODE_MAX_ATTEMPTS = 100;
 export const MAX_PLAYERS = 4;
 export const ROOM_NOT_FOUND_MESSAGE = "Partie introuvable — vérifie le code";
 export const INVALID_HOST_TOKEN_MESSAGE = "Jeton de session hôte invalide";
+export const INVALID_PLAYER_TOKEN_MESSAGE = "Jeton de session joueur invalide";
 export const NOT_HOST_MESSAGE = "Seul l'hôte peut lancer l'enquête.";
 export const NOT_ENOUGH_PLAYERS_MESSAGE =
   "Il faut au moins 2 joueurs connectés pour lancer l'enquête.";
@@ -60,6 +61,14 @@ export type JoinRoomResult =
   | {
       readonly ok: false;
       readonly code: "ROOM_NOT_FOUND" | "PHASE_CLOSED" | "ROOM_FULL";
+      readonly message: string;
+    };
+
+export type ResumePlayerResult =
+  | { readonly ok: true; readonly room: Room; readonly player: PlayerSeat }
+  | {
+      readonly ok: false;
+      readonly code: "ROOM_NOT_FOUND" | "INVALID_PLAYER_TOKEN";
       readonly message: string;
     };
 
@@ -178,6 +187,34 @@ export class RoomManager {
       return { ok: false, code: "INVALID_HOST_TOKEN", message: INVALID_HOST_TOKEN_MESSAGE };
     }
     return { ok: true, room };
+  }
+
+  resumePlayer(input: {
+    readonly roomCode: string;
+    readonly playerToken: string;
+  }): ResumePlayerResult {
+    const room = this.getRoom(input.roomCode);
+    if (room === undefined) {
+      return { ok: false, code: "ROOM_NOT_FOUND", message: ROOM_NOT_FOUND_MESSAGE };
+    }
+    const seat =
+      input.playerToken === ""
+        ? undefined
+        : room.players.find((player) => player.playerToken === input.playerToken);
+    if (seat === undefined) {
+      return { ok: false, code: "INVALID_PLAYER_TOKEN", message: INVALID_PLAYER_TOKEN_MESSAGE };
+    }
+    const player: PlayerSeat = { ...seat, connected: true };
+    const players: readonly PlayerSeat[] = room.players.map((existing) =>
+      existing.playerId === player.playerId ? player : existing,
+    );
+    const updated: Room = {
+      ...room,
+      players,
+      connectedPlayers: countConnected(players),
+    };
+    this.rooms.set(updated.roomCode, updated);
+    return { ok: true, room: updated, player };
   }
 
   joinRoom(input: { readonly roomCode: string }): JoinRoomResult {
