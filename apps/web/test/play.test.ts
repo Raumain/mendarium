@@ -19,7 +19,10 @@ import {
   buildTakeRoleCardMessage,
   canSubmitJoinCode,
   currentPlayerLocation,
+  formatPhoneLocationRow,
+  formatPhoneSuspectRow,
   isReadingPublished,
+  singleLineText,
 } from "../src/play";
 import {
   clearPlayerSession,
@@ -601,6 +604,33 @@ test("buildPhoneNotebookEntries ordonne faits publics, annotations et lectures p
     },
     { id: "reading-2", round: 3, kind: "private", text: "Troisième manche." },
   ]);
+});
+
+test("singleLineText aplatit les retours et espaces pour tenir chaque ligne de liste", () => {
+  expect(singleLineText("  Alice\n  cachait   une dette \t")).toBe("Alice cachait une dette");
+});
+
+test("formatPhoneSuspectRow tient chaque suspect sur une seule ligne", () => {
+  const [first] = buildPhoneSuspectViews(makePhoneState());
+  if (first === undefined) {
+    throw new Error("un suspect est attendu");
+  }
+  const row = formatPhoneSuspectRow(first);
+  expect(row).toBe(
+    "Alice — Invitée — Hall — Alibi déclaré : créneau 0 : Salon ; créneau 1 : Hall — Faits objectifs : Contradiction : l'alibi déclaré de Alice ne tient pas au créneau 1. ; Secret découvert : dette",
+  );
+  expect(row).not.toContain("\n");
+});
+
+test("formatPhoneLocationRow tient chaque lieu sur une seule ligne", () => {
+  const views = buildPhoneLocationViews(makePhoneState(), "player-1");
+  const current = views.find((view) => view.id === "hall");
+  const locked = views.find((view) => view.id === "cuisine");
+  if (current === undefined || locked === undefined) {
+    throw new Error("les lieux attendus doivent exister");
+  }
+  expect(formatPhoneLocationRow(current)).toBe("Hall — lieu actuel — POIs découverts : Tableau");
+  expect(formatPhoneLocationRow(locked)).toBe("Cuisine — Verrous : Trappe de cave");
 });
 
 test("buildPhoneAccusationView expose suspects et mobiles disponibles", () => {

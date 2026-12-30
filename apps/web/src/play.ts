@@ -230,6 +230,23 @@ export function buildPhoneSuspectViews(state: PublicState): PhoneSuspectView[] {
   });
 }
 
+export function singleLineText(text: string): string {
+  return text.replace(/\s+/g, " ").trim();
+}
+
+export function formatPhoneSuspectRow(suspect: PhoneSuspectView): string {
+  const alibi =
+    suspect.declaredAlibi.length === 0
+      ? "aucun"
+      : suspect.declaredAlibi
+          .map((slot) => `créneau ${slot.slot} : ${slot.locationName}`)
+          .join(" ; ");
+  const facts = suspect.objectiveFacts.length === 0 ? "aucun" : suspect.objectiveFacts.join(" ; ");
+  return singleLineText(
+    `${suspect.name} — ${suspect.role} — ${suspect.locationName} — Alibi déclaré : ${alibi} — Faits objectifs : ${facts}`,
+  );
+}
+
 export interface PhoneLocationView {
   readonly id: string;
   readonly name: string;
@@ -257,6 +274,20 @@ export function buildPhoneLocationViews(
       .filter((poi) => poi.locationId === location.id)
       .map((poi) => poi.name),
   }));
+}
+
+export function formatPhoneLocationRow(location: PhoneLocationView): string {
+  const parts = [location.name];
+  if (location.isCurrent) {
+    parts.push("lieu actuel");
+  }
+  if (location.lockedPois.length > 0) {
+    parts.push(`Verrous : ${location.lockedPois.join(", ")}`);
+  }
+  if (location.discoveredPois.length > 0) {
+    parts.push(`POIs découverts : ${location.discoveredPois.join(", ")}`);
+  }
+  return singleLineText(parts.join(" — "));
 }
 
 export interface PhoneFriseEntry {
