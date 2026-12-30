@@ -162,9 +162,7 @@ button.secondary {
 .role-cards,
 .discovered-pois,
 .journal-list,
-.frise-list,
-.evidence-list,
-.notebook-list {
+.frise-list {
   margin: 0.5rem 0 0;
   padding-left: 1.25rem;
 }
@@ -172,9 +170,7 @@ button.secondary {
 .role-cards li,
 .discovered-pois li,
 .journal-list li,
-.frise-list li,
-.evidence-list li,
-.notebook-list li {
+.frise-list li {
   margin: 0.25rem 0;
 }
 
@@ -201,6 +197,87 @@ button.secondary {
   margin: 0.75rem 0 0.25rem;
 }
 
+.phone-narrative {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+  line-clamp: 3;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  overflow-wrap: anywhere;
+}
+
+.phone-list {
+  list-style: none;
+  margin: 0.5rem 0 0;
+  padding: 0;
+  max-height: 16rem;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  border: 1px solid #d8cdbb;
+  border-radius: 0.5rem;
+  background: #fffdf8;
+}
+
+.phone-list > li {
+  box-sizing: border-box;
+  padding: 0.5rem 0.65rem;
+  font-size: 0.9rem;
+  border-bottom: 1px solid #d8cdbb;
+}
+
+.phone-list > li:last-child {
+  border-bottom: 0;
+}
+
+.phone-list > li.phone-list-line {
+  height: 3rem;
+  line-height: 3rem;
+  padding: 0 0.65rem;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.phone-list > li.phone-list-row {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.phone-list > li.phone-list-narrative {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.5rem;
+}
+
+.phone-list > li.phone-list-narrative > .phone-narrative {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.phone-list-text {
+  display: block;
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.phone-list-row > button {
+  flex: 0 0 auto;
+  min-height: 2.75rem;
+  line-height: 1.2;
+  white-space: nowrap;
+}
+
+.phone-list-status {
+  flex: 0 0 auto;
+  font-size: 0.85rem;
+  opacity: 0.8;
+}
+
 @media (prefers-color-scheme: dark) {
   body {
     background: #1c1915;
@@ -219,6 +296,15 @@ button.secondary {
 
   .phone-section {
     background: #2e2922;
+    border-color: #3f372c;
+  }
+
+  .phone-list {
+    background: #2e2922;
+    border-color: #3f372c;
+  }
+
+  .phone-list > li {
     border-color: #3f372c;
   }
 

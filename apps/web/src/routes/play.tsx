@@ -1,4 +1,4 @@
-import type { PrivateReading, PublicState } from "@enquete/protocol";
+import type { ActionFamily, PrivateReading, PublicState } from "@enquete/protocol";
 import { type FormEvent, useEffect, useRef, useState } from "react";
 import { errorText } from "../new-game";
 import {
@@ -19,7 +19,10 @@ import {
   buildTakeRoleCardMessage,
   canSubmitJoinCode,
   currentPlayerLocation,
+  formatPhoneLocationRow,
+  formatPhoneSuspectRow,
   isReadingPublished,
+  singleLineText,
 } from "../play";
 import {
   clearPlayerSession,
@@ -29,6 +32,233 @@ import {
 } from "../session";
 import { browserStorage, PHASE_LABELS } from "../ui";
 import { connectWs, type WsConnection } from "../ws/client";
+
+export interface PhoneSectionsProps {
+  readonly state: PublicState;
+  readonly readings: readonly PrivateReading[];
+  readonly playerId: string | undefined;
+  readonly onMove: (destinationId: string) => void;
+  readonly onTakeCard: (family: ActionFamily) => void;
+  readonly onDropCard: (family: ActionFamily) => void;
+  readonly onPublishReading: (readingId: string) => void;
+}
+
+function NarrativeText({ children }: { readonly children: string }) {
+  return <span className="phone-narrative">{singleLineText(children)}</span>;
+}
+
+export function PhoneSections({
+  state,
+  readings,
+  playerId,
+  onMove,
+  onTakeCard,
+  onDropCard,
+  onPublishReading,
+}: PhoneSectionsProps) {
+  const resources = buildPhoneResourcesView(state);
+  const roleCards = buildPhoneRoleCardViews(state, playerId);
+  const suspectViews = buildPhoneSuspectViews(state);
+  const locationViews = buildPhoneLocationViews(state, playerId);
+  const friseEntries = buildPhoneFriseEntries(state);
+  const notebookEntries = buildPhoneNotebookEntries(state, readings);
+  const accusationView = buildPhoneAccusationView(state);
+  const currentLocation = currentPlayerLocation(state, playerId);
+  const destinations = adjacentDestinations(state, playerId);
+
+  return (
+    <>
+      <section className="phone-section">
+        <h2>Carte de rôle</h2>
+        <p>
+          Manches restantes : {resources.turns.remaining} / {resources.turns.total}
+        </p>
+        {roleCards.length === 0 ? (
+          <p>Aucune carte de rôle.</p>
+        ) : (
+          <ul className="phone-list">
+            {roleCards.map((card) => (
+              <li key={card.family} className="phone-list-line phone-list-row">
+                <span className="phone-list-text">
+                  {card.family} — {card.creditsRemaining}{" "}
+                  {card.creditsRemaining === 1 ? "crédit" : "crédits"} — {card.holderLabel}
+                </span>
+                {state.phase !== "reveal" && playerId !== undefined ? (
+                  card.heldByMe ? (
+                    <button type="button" onClick={() => onDropCard(card.family)}>
+                      Déposer
+                    </button>
+                  ) : (
+                    <button type="button" onClick={() => onTakeCard(card.family)}>
+                      Prendre
+                    </button>
+                  )
+                ) : null}
+              </li>
+            ))}
+          </ul>
+        )}
+      </section>
+      {state.phase === "investigation" ? (
+        <section className="phone-section">
+          <h2>Action contextuelle</h2>
+          {playerId === undefined ? (
+            <p>Identification du joueur…</p>
+          ) : (
+            <>
+              {currentLocation !== null ? <p>Lieu actuel : {currentLocation.name}</p> : null}
+              {destinations.length === 0 ? (
+                <p>Aucun lieu adjacent disponible.</p>
+              ) : (
+                <ul className="phone-list">
+                  {destinations.map((destination) => (
+                    <li key={destination.id} className="phone-list-line phone-list-row">
+                      <button type="button" onClick={() => onMove(destination.id)}>
+                        Aller à {destination.name}
+                      </button>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </>
+          )}
+        </section>
+      ) : null}
+      {state.phase === "lobby" ? (
+        <p>En attente du lancement de l'enquête…</p>
+      ) : (
+        <div className="phone-sections">
+          <section className="phone-section">
+            <h2>Suspects</h2>
+            {suspectViews.length === 0 ? (
+              <p>Aucun suspect.</p>
+            ) : (
+              <ul className="phone-list">
+                {suspectViews.map((suspect) => (
+                  <li key={suspect.id} className="phone-list-narrative">
+                    <NarrativeText>{formatPhoneSuspectRow(suspect)}</NarrativeText>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </section>
+          <section className="phone-section">
+            <h2>Lieux connus</h2>
+            {locationViews.length === 0 ? (
+              <p>Aucun lieu connu.</p>
+            ) : (
+              <ul className="phone-list">
+                {locationViews.map((location) => {
+                  const row = formatPhoneLocationRow(location);
+                  return (
+                    <li key={location.id} className="phone-list-line" title={row}>
+                      {row}
+                    </li>
+                  );
+                })}
+              </ul>
+            )}
+          </section>
+          <section className="phone-section">
+            <h2>Dossier de preuves</h2>
+            {readings.length === 0 ? (
+              <p>Aucune lecture privée pour l'instant.</p>
+            ) : (
+              <ul className="phone-list">
+                {readings.map((reading) => (
+                  <li key={reading.id} className="phone-list-narrative">
+                    <NarrativeText>{reading.text}</NarrativeText>
+                    {state.phase === "investigation" ? (
+                      isReadingPublished(state, reading.id) ? (
+                        <span className="phone-list-status">Versée au dossier</span>
+                      ) : (
+                        <button type="button" onClick={() => onPublishReading(reading.id)}>
+                          Verser au dossier
+                        </button>
+                      )
+                    ) : null}
+                  </li>
+                ))}
+              </ul>
+            )}
+          </section>
+          <section className="phone-section">
+            <h2>Carnet</h2>
+            {notebookEntries.length === 0 ? (
+              <p>Aucune entrée dans le carnet pour l'instant.</p>
+            ) : (
+              <ol className="phone-list">
+                {notebookEntries.map((entry) => {
+                  const row = singleLineText(
+                    `${
+                      entry.kind === "private"
+                        ? "Lecture privée"
+                        : entry.kind === "annotation"
+                          ? "Annotation"
+                          : "Fait public"
+                    } — manche ${entry.round} — ${entry.text}`,
+                  );
+                  return (
+                    <li key={entry.id} className="phone-list-narrative">
+                      <NarrativeText>{row}</NarrativeText>
+                    </li>
+                  );
+                })}
+              </ol>
+            )}
+          </section>
+          <section className="phone-section">
+            <h2>Frise</h2>
+            {friseEntries.length === 0 ? (
+              <p>Aucun événement dans la frise pour l'instant.</p>
+            ) : (
+              <ol className="phone-list">
+                {friseEntries.map((entry) => {
+                  const row = singleLineText(`Manche ${entry.round} — ${entry.text}`);
+                  return (
+                    <li key={entry.factId} className="phone-list-narrative">
+                      <NarrativeText>{row}</NarrativeText>
+                    </li>
+                  );
+                })}
+              </ol>
+            )}
+          </section>
+          {accusationView !== null ? (
+            <section className="phone-section">
+              <h2>Accusation</h2>
+              <p>Verrouillage individuel : un suspect et un mobile, sans correction.</p>
+              <h3>Suspects</h3>
+              {accusationView.suspects.length === 0 ? (
+                <p>Aucun suspect.</p>
+              ) : (
+                <ul className="phone-list">
+                  {accusationView.suspects.map((suspect) => (
+                    <li key={suspect.id} className="phone-list-line">
+                      {suspect.name} — {suspect.role}
+                    </li>
+                  ))}
+                </ul>
+              )}
+              <h3>Mobiles</h3>
+              {accusationView.mobiles.length === 0 ? (
+                <p>Aucun mobile.</p>
+              ) : (
+                <ul className="phone-list">
+                  {accusationView.mobiles.map((mobile) => (
+                    <li key={mobile.id} className="phone-list-line">
+                      {mobile.label}
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </section>
+          ) : null}
+        </div>
+      )}
+    </>
+  );
+}
 
 export function PlayPage() {
   const [session, setSession] = useState<PlayerSession | null>(() =>
@@ -180,22 +410,13 @@ export function PlayPage() {
     connection.send(buildPublishReadingMessage(readingId));
   };
 
-  const resources = state !== null ? buildPhoneResourcesView(state) : null;
   const playerId = session?.playerId;
-  const roleCards = state !== null ? buildPhoneRoleCardViews(state, playerId) : [];
-  const suspectViews = state !== null ? buildPhoneSuspectViews(state) : [];
-  const locationViews = state !== null ? buildPhoneLocationViews(state, playerId) : [];
-  const friseEntries = state !== null ? buildPhoneFriseEntries(state) : [];
-  const notebookEntries = state !== null ? buildPhoneNotebookEntries(state, readings) : [];
-  const accusationView = state !== null ? buildPhoneAccusationView(state) : null;
-  const currentLocation = state !== null ? currentPlayerLocation(state, playerId) : null;
-  const destinations = state !== null ? adjacentDestinations(state, playerId) : [];
 
   return (
     <main className="page">
       <section className="card">
         <h1>Mendarium</h1>
-        {state !== null && resources !== null ? (
+        {state !== null ? (
           <>
             <p className="room-code">{state.roomCode}</p>
             <dl className="details">
@@ -204,197 +425,15 @@ export function PlayPage() {
               <dt>Joueurs connectés</dt>
               <dd>{state.connectedPlayers}</dd>
             </dl>
-            <section className="phone-section">
-              <h2>Carte de rôle</h2>
-              <p>
-                Manches restantes : {resources.turns.remaining} / {resources.turns.total}
-              </p>
-              {roleCards.length === 0 ? (
-                <p>Aucune carte de rôle.</p>
-              ) : (
-                <ul className="evidence-list">
-                  {roleCards.map((card) => (
-                    <li key={card.family}>
-                      {card.family} — {card.creditsRemaining}{" "}
-                      {card.creditsRemaining === 1 ? "crédit" : "crédits"} — {card.holderLabel}
-                      {state.phase !== "reveal" && playerId !== undefined ? (
-                        card.heldByMe ? (
-                          <button type="button" onClick={() => dropCard(card.family)}>
-                            Déposer
-                          </button>
-                        ) : (
-                          <button type="button" onClick={() => takeCard(card.family)}>
-                            Prendre
-                          </button>
-                        )
-                      ) : null}
-                    </li>
-                  ))}
-                </ul>
-              )}
-            </section>
-            {state.phase === "investigation" ? (
-              <section className="phone-section">
-                <h2>Action contextuelle</h2>
-                {playerId === undefined ? (
-                  <p>Identification du joueur…</p>
-                ) : (
-                  <>
-                    {currentLocation !== null ? <p>Lieu actuel : {currentLocation.name}</p> : null}
-                    {destinations.length === 0 ? (
-                      <p>Aucun lieu adjacent disponible.</p>
-                    ) : (
-                      <ul className="evidence-list">
-                        {destinations.map((destination) => (
-                          <li key={destination.id}>
-                            <button type="button" onClick={() => moveTo(destination.id)}>
-                              Aller à {destination.name}
-                            </button>
-                          </li>
-                        ))}
-                      </ul>
-                    )}
-                  </>
-                )}
-              </section>
-            ) : null}
-            {state.phase === "lobby" ? (
-              <p>En attente du lancement de l'enquête…</p>
-            ) : (
-              <div className="phone-sections">
-                <section className="phone-section">
-                  <h2>Suspects</h2>
-                  {suspectViews.length === 0 ? (
-                    <p>Aucun suspect.</p>
-                  ) : (
-                    <ul className="evidence-list">
-                      {suspectViews.map((suspect) => (
-                        <li key={suspect.id}>
-                          <strong>{suspect.name}</strong> — {suspect.role} — {suspect.locationName}
-                          <br />
-                          Alibi déclaré :{" "}
-                          {suspect.declaredAlibi.length === 0
-                            ? "aucun"
-                            : suspect.declaredAlibi
-                                .map((slot) => `créneau ${slot.slot} : ${slot.locationName}`)
-                                .join(" ; ")}
-                          <br />
-                          Faits objectifs :{" "}
-                          {suspect.objectiveFacts.length === 0
-                            ? "aucun"
-                            : suspect.objectiveFacts.join(" ; ")}
-                        </li>
-                      ))}
-                    </ul>
-                  )}
-                </section>
-                <section className="phone-section">
-                  <h2>Lieux connus</h2>
-                  {locationViews.length === 0 ? (
-                    <p>Aucun lieu connu.</p>
-                  ) : (
-                    <ul className="evidence-list">
-                      {locationViews.map((location) => (
-                        <li key={location.id}>
-                          {location.name}
-                          {location.isCurrent ? " (lieu actuel)" : ""}
-                          {location.lockedPois.length > 0
-                            ? ` — Verrous : ${location.lockedPois.join(", ")}`
-                            : ""}
-                          {location.discoveredPois.length > 0
-                            ? ` — POIs découverts : ${location.discoveredPois.join(", ")}`
-                            : ""}
-                        </li>
-                      ))}
-                    </ul>
-                  )}
-                </section>
-                <section className="phone-section">
-                  <h2>Dossier de preuves</h2>
-                  {readings.length === 0 ? (
-                    <p>Aucune lecture privée pour l'instant.</p>
-                  ) : (
-                    <ul className="evidence-list">
-                      {readings.map((reading) => (
-                        <li key={reading.id}>
-                          {reading.text}
-                          {state.phase === "investigation" ? (
-                            isReadingPublished(state, reading.id) ? (
-                              <span> Versée au dossier</span>
-                            ) : (
-                              <button type="button" onClick={() => publishReading(reading.id)}>
-                                Verser au dossier
-                              </button>
-                            )
-                          ) : null}
-                        </li>
-                      ))}
-                    </ul>
-                  )}
-                </section>
-                <section className="phone-section">
-                  <h2>Carnet</h2>
-                  {notebookEntries.length === 0 ? (
-                    <p>Aucune entrée dans le carnet pour l'instant.</p>
-                  ) : (
-                    <ol className="notebook-list">
-                      {notebookEntries.map((entry) => (
-                        <li key={entry.id}>
-                          {entry.kind === "private"
-                            ? "Lecture privée"
-                            : entry.kind === "annotation"
-                              ? "Annotation"
-                              : "Fait public"}{" "}
-                          — manche {entry.round} — {entry.text}
-                        </li>
-                      ))}
-                    </ol>
-                  )}
-                </section>
-                <section className="phone-section">
-                  <h2>Frise</h2>
-                  {friseEntries.length === 0 ? (
-                    <p>Aucun événement dans la frise pour l'instant.</p>
-                  ) : (
-                    <ol className="frise-list">
-                      {friseEntries.map((entry) => (
-                        <li key={entry.factId}>
-                          Manche {entry.round} — {entry.text}
-                        </li>
-                      ))}
-                    </ol>
-                  )}
-                </section>
-                {accusationView !== null ? (
-                  <section className="phone-section">
-                    <h2>Accusation</h2>
-                    <p>Verrouillage individuel : un suspect et un mobile, sans correction.</p>
-                    <h3>Suspects</h3>
-                    {accusationView.suspects.length === 0 ? (
-                      <p>Aucun suspect.</p>
-                    ) : (
-                      <ul className="evidence-list">
-                        {accusationView.suspects.map((suspect) => (
-                          <li key={suspect.id}>
-                            {suspect.name} — {suspect.role}
-                          </li>
-                        ))}
-                      </ul>
-                    )}
-                    <h3>Mobiles</h3>
-                    {accusationView.mobiles.length === 0 ? (
-                      <p>Aucun mobile.</p>
-                    ) : (
-                      <ul className="evidence-list">
-                        {accusationView.mobiles.map((mobile) => (
-                          <li key={mobile.id}>{mobile.label}</li>
-                        ))}
-                      </ul>
-                    )}
-                  </section>
-                ) : null}
-              </div>
-            )}
+            <PhoneSections
+              state={state}
+              readings={readings}
+              playerId={playerId}
+              onMove={moveTo}
+              onTakeCard={takeCard}
+              onDropCard={dropCard}
+              onPublishReading={publishReading}
+            />
           </>
         ) : session !== null ? (
           <p>Connexion à la partie {session.roomCode}…</p>
