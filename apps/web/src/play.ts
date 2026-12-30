@@ -1,11 +1,13 @@
 import type {
   ActionFamily,
+  DropRoleCardMessage,
   JoinRoomMessage,
   PrivateReading,
   PublicState,
   PublicTurns,
   ResumePlayerMessage,
   SubmitMessage,
+  TakeRoleCardMessage,
 } from "@enquete/protocol";
 import { normalizeRoomCode, type PlayerSession } from "./session";
 
@@ -123,4 +125,40 @@ export function buildPhoneResourcesView(state: PublicState): PhoneResourcesView 
       creditsRemaining: card.creditsRemaining,
     })),
   };
+}
+
+export interface PhoneRoleCardView {
+  readonly family: ActionFamily;
+  readonly creditsRemaining: number;
+  readonly holderId: string | null;
+  readonly holderLabel: string;
+  readonly heldByMe: boolean;
+}
+
+export function buildPhoneRoleCardViews(
+  state: PublicState,
+  playerId: string | undefined,
+): PhoneRoleCardView[] {
+  const labels = new Map(state.players.map((player) => [player.id, player.label]));
+  return state.roleCards.map((card) => {
+    const holderId = card.holderId;
+    const heldByMe = playerId !== undefined && holderId === playerId;
+    const holderLabel =
+      holderId === null ? "En réserve" : heldByMe ? "Toi" : (labels.get(holderId) ?? holderId);
+    return {
+      family: card.family,
+      creditsRemaining: card.creditsRemaining,
+      holderId,
+      holderLabel,
+      heldByMe,
+    };
+  });
+}
+
+export function buildTakeRoleCardMessage(family: ActionFamily): TakeRoleCardMessage {
+  return { type: "take_role_card", family };
+}
+
+export function buildDropRoleCardMessage(family: ActionFamily): DropRoleCardMessage {
+  return { type: "drop_role_card", family };
 }

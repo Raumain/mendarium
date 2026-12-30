@@ -319,6 +319,16 @@ export interface StartGameMessage {
   readonly hostToken: string;
 }
 
+export interface TakeRoleCardMessage {
+  readonly type: "take_role_card";
+  readonly family: ActionFamily;
+}
+
+export interface DropRoleCardMessage {
+  readonly type: "drop_role_card";
+  readonly family: ActionFamily;
+}
+
 export type ClientMessage =
   | SubmitMessage
   | ListThemesMessage
@@ -326,4 +336,6 @@ export type ClientMessage =
   | ResumeHostMessage
   | JoinRoomMessage
   | ResumePlayerMessage
-  | StartGameMessage;
+  | StartGameMessage
+  | TakeRoleCardMessage
+  | DropRoleCardMessage;

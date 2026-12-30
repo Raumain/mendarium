@@ -4,10 +4,13 @@ import { errorText } from "../new-game";
 import {
   addPrivateReading,
   adjacentDestinations,
+  buildDropRoleCardMessage,
   buildJoinRoomMessage,
   buildMoveMessage,
   buildPhoneResourcesView,
+  buildPhoneRoleCardViews,
   buildResumePlayerMessage,
+  buildTakeRoleCardMessage,
   canSubmitJoinCode,
   currentPlayerLocation,
 } from "../play";
@@ -143,8 +146,27 @@ export function PlayPage() {
     connection.send(buildMoveMessage(crypto.randomUUID(), destinationId));
   };
 
+  const takeCard = (family: Parameters<typeof buildTakeRoleCardMessage>[0]) => {
+    const connection = connectionRef.current;
+    if (connection === null) {
+      return;
+    }
+    setError(null);
+    connection.send(buildTakeRoleCardMessage(family));
+  };
+
+  const dropCard = (family: Parameters<typeof buildDropRoleCardMessage>[0]) => {
+    const connection = connectionRef.current;
+    if (connection === null) {
+      return;
+    }
+    setError(null);
+    connection.send(buildDropRoleCardMessage(family));
+  };
+
   const resources = state !== null ? buildPhoneResourcesView(state) : null;
   const playerId = session?.playerId;
+  const roleCards = state !== null ? buildPhoneRoleCardViews(state, playerId) : [];
   const currentLocation = state !== null ? currentPlayerLocation(state, playerId) : null;
   const destinations = state !== null ? adjacentDestinations(state, playerId) : [];
 
@@ -166,14 +188,25 @@ export function PlayPage() {
               <p>
                 Manches restantes : {resources.turns.remaining} / {resources.turns.total}
               </p>
-              {resources.credits.length === 0 ? (
+              {roleCards.length === 0 ? (
                 <p>Aucune carte de rôle.</p>
               ) : (
                 <ul className="evidence-list">
-                  {resources.credits.map((credit) => (
-                    <li key={credit.family}>
-                      {credit.family} — {credit.creditsRemaining}{" "}
-                      {credit.creditsRemaining === 1 ? "crédit" : "crédits"}
+                  {roleCards.map((card) => (
+                    <li key={card.family}>
+                      {card.family} — {card.creditsRemaining}{" "}
+                      {card.creditsRemaining === 1 ? "crédit" : "crédits"} — {card.holderLabel}
+                      {state.phase !== "reveal" && playerId !== undefined ? (
+                        card.heldByMe ? (
+                          <button type="button" onClick={() => dropCard(card.family)}>
+                            Déposer
+                          </button>
+                        ) : (
+                          <button type="button" onClick={() => takeCard(card.family)}>
+                            Prendre
+                          </button>
+                        )
+                      ) : null}
                     </li>
                   ))}
                 </ul>

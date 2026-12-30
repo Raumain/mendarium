@@ -19,7 +19,13 @@ import {
   type RoundTurn,
   submitRoundTurn,
 } from "../machine/round-resolution";
-import { emptyRoleCards, type RoleCardHolders } from "../machine/turn-budget";
+import {
+  type DropRoleCardResult,
+  dropRoleCard as dropRoleCardHolders,
+  emptyRoleCards,
+  type RoleCardHolders,
+  takeRoleCard as takeRoleCardHolders,
+} from "../machine/turn-budget";
 import type { RoomPrivacyState } from "../privacy/filter";
 import { generateHostToken, generatePlayerToken, generateRoomCode, generateSeed } from "./session";
 
@@ -109,6 +115,14 @@ export type SubmitTurnResult =
       readonly ok: false;
       readonly code: "ROOM_NOT_FOUND" | RoundErrorCode;
       readonly message?: ErrorMessage;
+    };
+
+export type RoleCardUpdateResult =
+  | { readonly ok: true; readonly room: Room }
+  | {
+      readonly ok: false;
+      readonly code: "ROOM_NOT_FOUND" | "PHASE_CLOSED" | "NOT_PLAYER" | "ROLE_CARD_NOT_HELD";
+      readonly message: string;
     };
 
 function countConnected(players: readonly PlayerSeat[]): number {
@@ -330,6 +344,54 @@ export class RoomManager {
     };
     this.rooms.set(updated.roomCode, updated);
     return { ok: true, room: updated };
+  }
+
+  private updateRoleCard(
+    input: {
+      readonly roomCode: string;
+      readonly playerId: string;
+      readonly family: ActionFamily;
+    },
+    update: (holders: RoleCardHolders) => DropRoleCardResult,
+  ): RoleCardUpdateResult {
+    const room = this.getRoom(input.roomCode);
+    if (room === undefined) {
+      return { ok: false, code: "ROOM_NOT_FOUND", message: ROOM_NOT_FOUND_MESSAGE };
+    }
+    if (!room.players.some((player) => player.playerId === input.playerId)) {
+      return { ok: false, code: "NOT_PLAYER", message: ERROR_MESSAGES.NOT_PLAYER };
+    }
+    if (room.phase === "reveal") {
+      return { ok: false, code: "PHASE_CLOSED", message: PHASE_CLOSED_MESSAGE };
+    }
+    const result = update(room.roleCardHolders);
+    if (!result.ok) {
+      return { ok: false, code: result.code, message: ERROR_MESSAGES[result.code] };
+    }
+    const updated: Room = { ...room, roleCardHolders: result.cardHolders };
+    this.rooms.set(updated.roomCode, updated);
+    return { ok: true, room: updated };
+  }
+
+  takeRoleCard(input: {
+    readonly roomCode: string;
+    readonly playerId: string;
+    readonly family: ActionFamily;
+  }): RoleCardUpdateResult {
+    return this.updateRoleCard(input, (holders) => ({
+      ok: true,
+      cardHolders: takeRoleCardHolders(holders, input.family, input.playerId),
+    }));
+  }
+
+  dropRoleCard(input: {
+    readonly roomCode: string;
+    readonly playerId: string;
+    readonly family: ActionFamily;
+  }): RoleCardUpdateResult {
+    return this.updateRoleCard(input, (holders) =>
+      dropRoleCardHolders(holders, input.family, input.playerId),
+    );
   }
 
   submitTurn(input: {

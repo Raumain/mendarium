@@ -4,10 +4,13 @@ import { errorText } from "../src/new-game";
 import {
   addPrivateReading,
   adjacentDestinations,
+  buildDropRoleCardMessage,
   buildJoinRoomMessage,
   buildMoveMessage,
   buildPhoneResourcesView,
+  buildPhoneRoleCardViews,
   buildResumePlayerMessage,
+  buildTakeRoleCardMessage,
   canSubmitJoinCode,
   currentPlayerLocation,
 } from "../src/play";
@@ -295,6 +298,63 @@ test("buildPhoneResourcesView expose les manches et les crédits par rôle dans 
       { family: "Interrogatoire", creditsRemaining: 5 },
       { family: "Analyse", creditsRemaining: 3 },
     ],
+  });
+});
+
+test("buildPhoneRoleCardViews expose les cartes, la réserve et le détenteur courant", () => {
+  const state = makeInvestigationState({
+    roleCards: [
+      { family: "Fouille", holderId: "player-1", creditsRemaining: 4 },
+      { family: "Interrogatoire", holderId: null, creditsRemaining: 5 },
+      { family: "Analyse", holderId: "player-2", creditsRemaining: 3 },
+      { family: "Archives", holderId: "inconnu", creditsRemaining: 3 },
+    ],
+  });
+
+  expect(buildPhoneRoleCardViews(state, "player-1")).toEqual([
+    {
+      family: "Fouille",
+      creditsRemaining: 4,
+      holderId: "player-1",
+      holderLabel: "Toi",
+      heldByMe: true,
+    },
+    {
+      family: "Interrogatoire",
+      creditsRemaining: 5,
+      holderId: null,
+      holderLabel: "En réserve",
+      heldByMe: false,
+    },
+    {
+      family: "Analyse",
+      creditsRemaining: 3,
+      holderId: "player-2",
+      holderLabel: "Joueur 2",
+      heldByMe: false,
+    },
+    {
+      family: "Archives",
+      creditsRemaining: 3,
+      holderId: "inconnu",
+      holderLabel: "inconnu",
+      heldByMe: false,
+    },
+  ]);
+
+  const withoutPlayer = buildPhoneRoleCardViews(state, undefined);
+  expect(withoutPlayer.every((card) => !card.heldByMe)).toBe(true);
+  expect(withoutPlayer[0]?.holderLabel).toBe("Joueur 1");
+});
+
+test("les constructeurs de messages prennent et déposent une carte de rôle", () => {
+  expect(buildTakeRoleCardMessage("Fouille")).toEqual({
+    type: "take_role_card",
+    family: "Fouille",
+  });
+  expect(buildDropRoleCardMessage("Archives")).toEqual({
+    type: "drop_role_card",
+    family: "Archives",
   });
 });
 

@@ -3,6 +3,7 @@ import {
   type ActionFamily,
   type ClientMessage,
   type CreateRoomMessage,
+  type DropRoleCardMessage,
   ERROR_MESSAGES,
   type ErrorCode,
   type ErrorMessage,
@@ -20,6 +21,7 @@ import {
   type SubmitMessage,
   type SubmittedActionTarget,
   type SubmittedTurn,
+  type TakeRoleCardMessage,
   type ThemesMessage,
   type Viewer,
 } from "@enquete/protocol";
@@ -272,6 +274,20 @@ export function parseClientMessage(raw: unknown): ClientMessage | null {
       };
       return message;
     }
+    case "take_role_card": {
+      if (!isActionFamily(raw.family)) {
+        return null;
+      }
+      const message: TakeRoleCardMessage = { type: "take_role_card", family: raw.family };
+      return message;
+    }
+    case "drop_role_card": {
+      if (!isActionFamily(raw.family)) {
+        return null;
+      }
+      const message: DropRoleCardMessage = { type: "drop_role_card", family: raw.family };
+      return message;
+    }
     case "submit": {
       if (!isString(raw.actionId)) {
         return null;
@@ -376,6 +392,36 @@ export function handleClientMessage(
         return [errorWithText(result.code, result.message)];
       }
       return filterOutboundMessages(result.room, { role: "host" });
+    }
+    case "take_role_card": {
+      if (context === undefined || context.viewer.role !== "player") {
+        return [errorWithText("NOT_PLAYER")];
+      }
+      const viewer = context.viewer;
+      const result = manager.takeRoleCard({
+        roomCode: context.roomCode,
+        playerId: viewer.playerId,
+        family: message.family,
+      });
+      if (!result.ok) {
+        return [errorWithText(result.code, result.message)];
+      }
+      return filterOutboundMessages(result.room, viewer);
+    }
+    case "drop_role_card": {
+      if (context === undefined || context.viewer.role !== "player") {
+        return [errorWithText("NOT_PLAYER")];
+      }
+      const viewer = context.viewer;
+      const result = manager.dropRoleCard({
+        roomCode: context.roomCode,
+        playerId: viewer.playerId,
+        family: message.family,
+      });
+      if (!result.ok) {
+        return [errorWithText(result.code, result.message)];
+      }
+      return filterOutboundMessages(result.room, viewer);
     }
     case "submit": {
       if (context === undefined || context.viewer.role !== "player") {
