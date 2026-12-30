@@ -46,7 +46,14 @@ const FORBIDDEN_KEYS = new Set([
 ]);
 
 function makeRoom(phase: Phase): RoomPrivacyState {
-  return { roomCode: "ROOM-CANARY", phase, investigation, readings: READINGS };
+  return {
+    roomCode: "ROOM-CANARY",
+    phase,
+    investigation,
+    readings: READINGS,
+    journal: [],
+    frise: [],
+  };
 }
 
 function collectKeys(value: unknown, keys = new Set<string>()): Set<string> {

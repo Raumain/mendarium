@@ -13,12 +13,16 @@ export type SubmissionOutcome<S> =
       readonly state: S;
     };
 
+export function isSubmissionClosed(phase: Phase): boolean {
+  return phase === "reveal";
+}
+
 export function applySubmission<S extends PhaseState>(
   state: S,
   submission: SubmitMessage,
   apply: (state: S, submission: SubmitMessage) => S,
 ): SubmissionOutcome<S> {
-  if (state.phase === "reveal") {
+  if (isSubmissionClosed(state.phase)) {
     return {
       ok: false,
       code: "PHASE_CLOSED",
