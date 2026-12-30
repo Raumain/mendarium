@@ -15,6 +15,20 @@ function isErrorCode(value: unknown): value is ErrorCode {
   return typeof value === "string" && ERROR_CODES.has(value);
 }
 
+function isAccusationCountdown(value: unknown): boolean {
+  if (value === null) {
+    return true;
+  }
+  return (
+    isRecord(value) &&
+    typeof value.endsAt === "number" &&
+    Number.isFinite(value.endsAt) &&
+    typeof value.durationSeconds === "number" &&
+    Number.isFinite(value.durationSeconds) &&
+    value.durationSeconds > 0
+  );
+}
+
 function isServerMessage(value: unknown): value is ServerMessage {
   if (!isRecord(value) || typeof value.type !== "string") {
     return false;
@@ -24,11 +38,7 @@ function isServerMessage(value: unknown): value is ServerMessage {
       return (
         isRecord(value.state) &&
         typeof value.state.roomCode === "string" &&
-        (value.state.accusationCountdown === undefined ||
-          value.state.accusationCountdown === null ||
-          (isRecord(value.state.accusationCountdown) &&
-            typeof value.state.accusationCountdown.endsAt === "number" &&
-            typeof value.state.accusationCountdown.durationSeconds === "number"))
+        isAccusationCountdown(value.state.accusationCountdown)
       );
     case "private_reading":
       return (

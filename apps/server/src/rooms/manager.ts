@@ -359,8 +359,9 @@ export class RoomManager {
       players,
       connectedPlayers: countConnected(players),
     };
-    this.rooms.set(updated.roomCode, updated);
-    return { ok: true, room: updated, player };
+    const next = this.startAccusationCountdownIfReady(updated);
+    this.rooms.set(next.roomCode, next);
+    return { ok: true, room: next, player };
   }
 
   joinRoom(input: { readonly roomCode: string }): JoinRoomResult {
@@ -414,8 +415,9 @@ export class RoomManager {
       players,
       connectedPlayers: countConnected(players),
     };
-    this.rooms.set(updated.roomCode, updated);
-    return updated;
+    const next = this.startAccusationCountdownIfReady(updated);
+    this.rooms.set(next.roomCode, next);
+    return next;
   }
 
   startGame(input: { readonly roomCode: string; readonly hostToken: string }): StartGameResult {
@@ -587,23 +589,33 @@ export class RoomManager {
       this.rooms.set(updated.roomCode, updated);
       return { ok: true, room: updated };
     }
-    const connectedPlayers = room.players.filter((player) => player.connected);
-    const allConnectedLocked =
-      room.accusationCountdown === null &&
-      connectedPlayers.length > 0 &&
-      connectedPlayers.every((player) => locks[player.playerId] !== undefined);
-    const accusationCountdown: AccusationCountdown | null = allConnectedLocked
-      ? {
-          endsAt: this.now() + ACCUSATION_COUNTDOWN_SECONDS * 1000,
-          durationSeconds: ACCUSATION_COUNTDOWN_SECONDS,
-        }
-      : room.accusationCountdown;
-    const updated: Room = { ...room, locks, accusationCountdown };
+    const locked: Room = { ...room, locks };
+    const updated = this.startAccusationCountdownIfReady(locked);
     this.rooms.set(updated.roomCode, updated);
-    if (allConnectedLocked) {
-      this.armCountdownTimer(updated.roomCode);
-    }
     return { ok: true, room: updated };
+  }
+
+  private startAccusationCountdownIfReady(room: Room): Room {
+    if (room.phase !== "investigation" || room.accusationCountdown !== null) {
+      return room;
+    }
+    const connectedPlayers = room.players.filter((player) => player.connected);
+    if (
+      connectedPlayers.length === 0 ||
+      !connectedPlayers.every((player) => room.locks[player.playerId] !== undefined)
+    ) {
+      return room;
+    }
+    const updated: Room = {
+      ...room,
+      accusationCountdown: {
+        endsAt: this.now() + ACCUSATION_COUNTDOWN_SECONDS * 1000,
+        durationSeconds: ACCUSATION_COUNTDOWN_SECONDS,
+      },
+    };
+    this.rooms.set(updated.roomCode, updated);
+    this.armCountdownTimer(updated.roomCode);
+    return updated;
   }
 
   private cancelCountdown(roomCode: string): void {

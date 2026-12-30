@@ -323,6 +323,71 @@ test("le décompte est diffusé à l'hôte, survit à la reconnexion d'un joueur
   reconnected.close();
 });
 
+test("la déconnexion du joueur non verrouillé arme le décompte et l'expiration diffère à l'hôte", async () => {
+  timers.length = 0;
+  const { host, players } = await setupGame(2);
+  const first = players[0];
+  const second = players[1];
+  if (first === undefined || second === undefined) {
+    throw new Error("deux joueurs de test sont attendus");
+  }
+
+  first.client.send({
+    type: "lock_accusation",
+    suspectId: WRONG_SUSPECT_ID,
+    mobileId: WRONG_MOBILE_ID,
+  });
+  await first.client.waitFor(
+    (message) => message.type === "accusation_locked",
+    "verrou du premier joueur",
+  );
+
+  second.client.close();
+
+  const disconnectedState = expectState(
+    await host.waitFor(
+      (message) =>
+        message.type === "state" &&
+        message.state.connectedPlayers === 1 &&
+        message.state.accusationCountdown !== null,
+      "hôte voit le décompte après la déconnexion",
+    ),
+  );
+  expect(disconnectedState.accusationCountdown).toEqual({
+    endsAt: 5_000_000 + 60_000,
+    durationSeconds: 60,
+  });
+  expect(Object.keys(disconnectedState)).not.toContain("locks");
+  expect(Object.keys(disconnectedState)).not.toContain("accusations");
+  expect(timers).toHaveLength(1);
+
+  expireTimers();
+
+  const hostState = expectState(
+    await host.waitFor(
+      (message) => message.type === "state" && message.state.phase === "reveal",
+      "hôte state reveal",
+    ),
+  );
+  expect(hostState.accusationCountdown).toBeNull();
+  const hostReveal = await host.waitFor((message) => message.type === "reveal", "hôte reveal");
+  if (hostReveal.type !== "reveal") {
+    throw new Error("message reveal attendu");
+  }
+  expect(hostReveal.reveal.accusations).toEqual([
+    {
+      playerId: first.playerId,
+      status: "locked",
+      suspectId: WRONG_SUSPECT_ID,
+      mobileId: WRONG_MOBILE_ID,
+    },
+    { playerId: second.playerId, status: "abstention" },
+  ]);
+
+  host.close();
+  first.client.close();
+});
+
 test("l'expiration avec un joueur déconnecté non verrouillé produit une abstention", async () => {
   timers.length = 0;
   const { host, players } = await setupGame(3);

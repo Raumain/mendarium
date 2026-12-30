@@ -311,22 +311,24 @@ export interface HostAccusationCountdownProps {
 }
 
 export function HostAccusationCountdown({ state, now: nowProp }: HostAccusationCountdownProps) {
-  const [now, setNow] = useState(nowProp ?? Date.now());
+  const [tickNow, setTickNow] = useState(() => Date.now());
   const countdown = state.accusationCountdown;
+  const hasCountdown = countdown !== null;
 
   useEffect(() => {
-    if (countdown === null) {
+    if (nowProp !== undefined || !hasCountdown) {
       return;
     }
-    setNow(Date.now());
+    setTickNow(Date.now());
     const timer = setInterval(() => {
-      setNow(Date.now());
+      setTickNow(Date.now());
     }, 1000);
     return () => {
       clearInterval(timer);
     };
-  }, [countdown]);
+  }, [nowProp, hasCountdown]);
 
+  const now = nowProp ?? tickNow;
   const text = formatHostAccusationCountdown(countdown, now);
   if (text === null) {
     return null;

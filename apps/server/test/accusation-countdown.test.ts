@@ -325,6 +325,122 @@ test("la 20e manche annule le décompte sans le toucher sur les manches précéd
   expect(clock.timers[0]?.cleared).toBe(true);
 });
 
+test("la déconnexion du dernier joueur non verrouillé arme le décompte et l'expiration révèle les abstentions", () => {
+  const clock = createClock();
+  const { roomCode } = startRoom(clock.manager, 2);
+  lockWrong(clock.manager, roomCode, "player-1");
+  expect(clock.manager.getRoom(roomCode)?.accusationCountdown).toBeNull();
+  expect(clock.timers).toHaveLength(0);
+
+  const disconnectedAt = clock.now();
+  const disconnected = clock.manager.disconnectPlayer({ roomCode, playerId: "player-2" });
+  expect(disconnected?.connectedPlayers).toBe(1);
+  expect(disconnected?.accusationCountdown).toEqual({
+    endsAt: disconnectedAt + 60_000,
+    durationSeconds: 60,
+  });
+  expect(clock.timers).toHaveLength(1);
+  expect(clock.timers[0]?.delayMs).toBe(60_000);
+  expect(clock.timers[0]?.cleared).toBe(false);
+
+  const room = clock.manager.getRoom(roomCode);
+  if (room === undefined) {
+    throw new Error("la partie mise à jour doit exister");
+  }
+  for (const viewer of [HOST, PLAYER_1]) {
+    expect(publicStateFor(room, viewer).accusationCountdown).toEqual(room.accusationCountdown);
+  }
+
+  const listenerCalls: string[] = [];
+  clock.manager.setRoomUpdateListener((code) => {
+    listenerCalls.push(code);
+  });
+  clock.advance(60_000);
+  clock.expire();
+
+  const revealed = clock.manager.getRoom(roomCode);
+  expect(revealed?.phase).toBe("reveal");
+  expect(revealed?.accusationCountdown).toBeNull();
+  expect(revealed?.accusations).toEqual([
+    {
+      playerId: "player-1",
+      status: "locked",
+      suspectId: WRONG_SUSPECT_ID,
+      mobileId: WRONG_MOBILE_ID,
+    },
+    { playerId: "player-2", status: "abstention" },
+  ]);
+  expect(listenerCalls).toEqual([roomCode]);
+});
+
+test("resumePlayer arme le décompte quand un joueur déjà verrouillé revient seul connecté", () => {
+  const clock = createClock();
+  const { roomCode, players } = startRoom(clock.manager, 3);
+  const first = players[0];
+  if (first === undefined) {
+    throw new Error("le premier joueur de test est attendu");
+  }
+  lockWrong(clock.manager, roomCode, "player-1");
+  lockWrong(clock.manager, roomCode, "player-2");
+  expect(clock.manager.getRoom(roomCode)?.accusationCountdown).toBeNull();
+
+  clock.manager.disconnectPlayer({ roomCode, playerId: "player-1" });
+  clock.manager.disconnectPlayer({ roomCode, playerId: "player-2" });
+  clock.manager.disconnectPlayer({ roomCode, playerId: "player-3" });
+  expect(clock.manager.getRoom(roomCode)?.connectedPlayers).toBe(0);
+  expect(clock.manager.getRoom(roomCode)?.accusationCountdown).toBeNull();
+  expect(clock.timers).toHaveLength(0);
+
+  const resumedAt = clock.now();
+  const resumed = clock.manager.resumePlayer({ roomCode, playerToken: first.playerToken });
+  expect(resumed.ok).toBe(true);
+  if (!resumed.ok) {
+    throw new Error("la reconnexion du joueur doit réussir");
+  }
+  expect(resumed.room.connectedPlayers).toBe(1);
+  expect(resumed.room.accusationCountdown).toEqual({
+    endsAt: resumedAt + 60_000,
+    durationSeconds: 60,
+  });
+  expect(clock.timers).toHaveLength(1);
+  expect(clock.timers[0]?.delayMs).toBe(60_000);
+  expect(clock.timers[0]?.cleared).toBe(false);
+});
+
+test("une déconnexion ou reconnexion pendant un décompte actif ne change ni l'échéance ni le timer", () => {
+  const clock = createClock();
+  const { roomCode, players } = startRoom(clock.manager, 2);
+  const first = players[0];
+  if (first === undefined) {
+    throw new Error("le premier joueur de test est attendu");
+  }
+  lockWrong(clock.manager, roomCode, "player-1");
+  lockWrong(clock.manager, roomCode, "player-2");
+  const armed = clock.manager.getRoom(roomCode);
+  if (armed?.accusationCountdown === null || armed?.accusationCountdown === undefined) {
+    throw new Error("le décompte doit être armé");
+  }
+  const endsAt = armed.accusationCountdown.endsAt;
+  expect(clock.timers).toHaveLength(1);
+
+  clock.advance(10_000);
+  clock.manager.disconnectPlayer({ roomCode, playerId: "player-1" });
+  const afterDisconnect = clock.manager.getRoom(roomCode);
+  expect(afterDisconnect?.connectedPlayers).toBe(1);
+  expect(afterDisconnect?.accusationCountdown).toEqual({ endsAt, durationSeconds: 60 });
+  expect(clock.timers).toHaveLength(1);
+  expect(clock.timers[0]?.cleared).toBe(false);
+
+  clock.advance(5_000);
+  const resumed = clock.manager.resumePlayer({ roomCode, playerToken: first.playerToken });
+  expect(resumed.ok).toBe(true);
+  const afterResume = clock.manager.getRoom(roomCode);
+  expect(afterResume?.connectedPlayers).toBe(2);
+  expect(afterResume?.accusationCountdown).toEqual({ endsAt, durationSeconds: 60 });
+  expect(clock.timers).toHaveLength(1);
+  expect(clock.timers[0]?.cleared).toBe(false);
+});
+
 test("publicStateFor expose le décompte sans fuiter les verrous ni les accusations", () => {
   const clock = createClock();
   const { roomCode } = startRoom(clock.manager, 2);

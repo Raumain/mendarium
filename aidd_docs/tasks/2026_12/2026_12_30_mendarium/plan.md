@@ -12,6 +12,7 @@ Source: aidd_docs/backlog/tasks/implementer-le-compte-a-rebours-de-60-secondes.m
 | #   | Phase                   | File                         | Depends on |
 | --- | ----------------------- | ---------------------------- | ---------- |
 | 1   | compte-a-rebours-60s    | [`phase-1.md`](./phase-1.md) | none       |
+| 2   | corrections-revue-4     | [`phase-2.md`](./phase-2.md) | 1          |
 
 ## External sources
 
