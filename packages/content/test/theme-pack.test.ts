@@ -117,6 +117,66 @@ function findAvoirVuSecretLabels(text: string, secretLabels: readonly string[]):
   return found;
 }
 
+function findFaultyElisions(text: string): string[] {
+  const normalized = normalizeText(text);
+  return [...normalized.matchAll(/(?<![\p{L}\p{N}])de\s+[aeiouyœ]/gu)].map((match) => match[0]);
+}
+
+function buildRenderedTexts(pack: ThemePack): string[] {
+  const characterNames = pack.characters.map((character) => character.name);
+  const locationNames = pack.locations.map((location) => location.name);
+  const objets = [
+    ...pack.secrets.map((secret) => secret.label),
+    ...pack.mobiles.map((mobile) => mobile.label),
+  ];
+  const creneaux = ["0", "1", "2", "3", "4"];
+  const firstLocation = first(locationNames);
+  const firstObjet = first(objets);
+  const rendered: string[] = [];
+  for (const template of pack.evidenceTemplates) {
+    for (const suspect of characterNames) {
+      for (const lieu of locationNames) {
+        for (const creneau of creneaux) {
+          for (const objet of objets) {
+            rendered.push(renderTemplate(template.text, { suspect, lieu, creneau, objet }));
+          }
+        }
+      }
+    }
+  }
+  for (const character of pack.characters) {
+    const narration = pack.narration.suspects[character.id];
+    if (narration === undefined) {
+      continue;
+    }
+    for (const family of QUESTION_FAMILIES) {
+      const template = narration.answerTemplates[family] ?? "";
+      for (const suspect of characterNames) {
+        for (const lieu of locationNames) {
+          for (const creneau of creneaux) {
+            for (const objet of objets) {
+              rendered.push(renderTemplate(template, { suspect, lieu, creneau, objet }));
+            }
+          }
+        }
+      }
+    }
+  }
+  for (const secret of pack.secrets) {
+    for (const suspect of characterNames) {
+      rendered.push(
+        renderTemplate(secret.revealTemplate, {
+          suspect,
+          lieu: firstLocation,
+          creneau: "0",
+          objet: firstObjet,
+        }),
+      );
+    }
+  }
+  return rendered;
+}
+
 function collectStrings(value: unknown, output: string[]): void {
   if (typeof value === "string") {
     output.push(value);
@@ -584,31 +644,39 @@ describe("non-régression du texte rendu", () => {
     }
   });
 
-  test("les gabarits de narration rendus ne produisent pas ces enchaînements", () => {
+  test("tous les gabarits rendus sont exempts d'élisions, prépositions, voir et marqueurs résiduels", () => {
     const pack = getTheme("mendarium-manoir");
     const locationNames = pack.locations.map((location) => location.name);
     const secretLabels = pack.secrets.map((secret) => secret.label);
-    const sampleSuspect = first(pack.characters).name;
-    const sampleObjet = first(pack.secrets).label;
-    for (const character of pack.characters) {
-      const narration = pack.narration.suspects[character.id];
-      if (narration === undefined) {
-        throw new Error("narration de suspect introuvable");
-      }
-      for (const family of QUESTION_FAMILIES) {
-        const template = narration.answerTemplates[family] ?? "";
-        for (const lieu of locationNames) {
-          const rendered = renderTemplate(template, {
-            suspect: sampleSuspect,
-            lieu,
-            creneau: "2",
-            objet: sampleObjet,
-          });
-          expect(findForbiddenLocationPrepositions(rendered, locationNames)).toEqual([]);
-          expect(findAvoirVuSecretLabels(rendered, secretLabels)).toEqual([]);
-        }
+    const renderedTexts = buildRenderedTexts(pack);
+    expect(renderedTexts.length).toBeGreaterThan(0);
+    const faultyElisions: string[] = [];
+    const faultyPrepositions: string[] = [];
+    const avoirVuLabels: string[] = [];
+    const residualMarkers: string[] = [];
+    for (const text of renderedTexts) {
+      faultyElisions.push(...findFaultyElisions(text));
+      faultyPrepositions.push(...findForbiddenLocationPrepositions(text, locationNames));
+      avoirVuLabels.push(...findAvoirVuSecretLabels(text, secretLabels));
+      if (text.includes("{") || text.includes("}")) {
+        residualMarkers.push(text);
       }
     }
+    expect(faultyElisions).toEqual([]);
+    expect(faultyPrepositions).toEqual([]);
+    expect(avoirVuLabels).toEqual([]);
+    expect(residualMarkers).toEqual([]);
+  });
+
+  test("tous les textes du pack sont exempts d'élision fautive « de » + voyelle", () => {
+    const pack = getTheme("mendarium-manoir");
+    const strings: string[] = [];
+    collectStrings(pack, strings);
+    const faultyElisions: string[] = [];
+    for (const text of strings) {
+      faultyElisions.push(...findFaultyElisions(text));
+    }
+    expect(faultyElisions).toEqual([]);
   });
 
   test("les 5 evidenceTemplates n'ont pas de préposition ambiguë devant {lieu}", () => {
@@ -620,5 +688,17 @@ describe("non-régression du texte rendu", () => {
         /(?<![\p{L}\p{N}])(?:pres de|a|au|dans|vers|de)\s+\{lieu\}/u.test(normalized);
       expect(hasPrepositionBeforeLieu).toBe(false);
     }
+  });
+
+  test("tpl-temoignage ne contient plus « de {suspect} » ni « de {objet} »", () => {
+    const pack = getTheme("mendarium-manoir");
+    const testimony = pack.evidenceTemplates.find((template) => template.kind === "TESTIMONY");
+    expect(testimony).toBeDefined();
+    if (testimony === undefined) {
+      return;
+    }
+    expect(testimony.text).not.toContain("de {suspect}");
+    expect(testimony.text).not.toContain("de {objet}");
+    expect(testimony.slots).toEqual(expect.arrayContaining(["objet", "suspect", "lieu"]));
   });
 });

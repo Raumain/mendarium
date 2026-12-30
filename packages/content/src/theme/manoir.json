@@ -167,64 +167,64 @@
         "answerTemplates": {
           "ou_etiez_vous": "J'étais sur place — lieu : {lieu} — au créneau {creneau}, à surveiller le service et à saluer les invités.",
           "qui_avez_vous_vu": "J'ai aperçu {suspect} — lieu : {lieu}, créneau {creneau} — l'air très concentré.",
-          "parlez_moi_de_x": "À propos de {suspect}, je n'ai rien remarqué de particulier au créneau {creneau}.",
-          "confronte_a_piece": "Cette pièce liée à {objet} ne change rien à ce que j'ai dit — lieu : {lieu}."
+          "parlez_moi_de_x": "Sur {suspect} : rien de particulier à signaler au créneau {creneau}.",
+          "confronte_a_piece": "Cette pièce — objet : {objet} — ne change rien à ce que j'ai dit — lieu : {lieu}."
         }
       },
       "basile": {
         "answerTemplates": {
           "ou_etiez_vous": "Je feuilletais un ouvrage — lieu : {lieu} — au créneau {creneau}, comme souvent après le dessert.",
           "qui_avez_vous_vu": "J'ai vu {suspect} — lieu : {lieu}, créneau {creneau} — un carnet à la main.",
-          "parlez_moi_de_x": "Je connais peu {suspect}, mais nos échanges restent courtois depuis le début de la soirée.",
-          "confronte_a_piece": "Cette pièce concernant {objet} est intéressante, mais elle ne bouscule pas ma version des faits."
+          "parlez_moi_de_x": "Sur {suspect} : aucun détail notable à ajouter au créneau {creneau}.",
+          "confronte_a_piece": "Cette pièce — objet : {objet} — est intéressante, mais elle ne bouscule pas ma version des faits."
         }
       },
       "claire": {
         "answerTemplates": {
           "ou_etiez_vous": "J'observais les lumières — lieu : {lieu} — au créneau {creneau}, avec mon carnet et un crayon.",
           "qui_avez_vous_vu": "J'ai croisé {suspect} — lieu : {lieu}, créneau {creneau} — d'un pas très solennel.",
-          "parlez_moi_de_x": "À propos de {suspect}, je n'ai rien de trouble à raconter au créneau {creneau}.",
-          "confronte_a_piece": "Je regarde cette pièce liée à {objet} avec attention, mais elle ne modifie pas ce que j'ai vu — lieu : {lieu}."
+          "parlez_moi_de_x": "Sur {suspect} : aucune remarque trouble à raconter au créneau {creneau}.",
+          "confronte_a_piece": "Je regarde cette pièce — objet : {objet} — avec attention, mais elle ne modifie pas ce que j'ai vu — lieu : {lieu}."
         }
       },
       "damien": {
         "answerTemplates": {
           "ou_etiez_vous": "J'accordais mon violon — lieu : {lieu} — au créneau {creneau}, entre deux morceaux.",
           "qui_avez_vous_vu": "J'ai vu {suspect} — lieu : {lieu}, créneau {creneau} — un sourire entendu aux lèvres.",
-          "parlez_moi_de_x": "Cette personne a le rythme dans les gestes ; au créneau {creneau}, je n'ai rien à cacher sur {suspect}.",
-          "confronte_a_piece": "Voilà une note qui détonne ; pourtant, cette pièce liée à {objet} ne change pas ma version — lieu : {lieu}."
+          "parlez_moi_de_x": "Sur {suspect} : rien à cacher, tout reste paisible au créneau {creneau}.",
+          "confronte_a_piece": "Voilà une note qui détonne ; pourtant, cette pièce — objet : {objet} — ne change pas ma version — lieu : {lieu}."
         }
       },
       "elise": {
         "answerTemplates": {
           "ou_etiez_vous": "Je m'occupais des plants — lieu : {lieu} — au créneau {creneau}, avant de me réchauffer.",
           "qui_avez_vous_vu": "J'ai aperçu {suspect} — lieu : {lieu}, créneau {creneau} — une cuillère à la main.",
-          "parlez_moi_de_x": "À propos de {suspect}, je n'ai rien de particulier à dire au créneau {creneau}.",
-          "confronte_a_piece": "Cette pièce me surprend, mais elle ne contredit pas ce que j'ai confié — lieu : {lieu}, créneau {creneau}."
+          "parlez_moi_de_x": "Sur {suspect} : rien de particulier à dire au créneau {creneau}.",
+          "confronte_a_piece": "Cette pièce — objet : {objet} — me surprend, mais elle ne contredit pas ce que j'ai confié — lieu : {lieu}, créneau {creneau}."
         }
       },
       "fabien": {
         "answerTemplates": {
           "ou_etiez_vous": "Je vérifiais un mécanisme — lieu : {lieu} — au créneau {creneau}, une habitude que je garde depuis toujours.",
           "qui_avez_vous_vu": "J'ai vu {suspect} — lieu : {lieu}, créneau {creneau} — très absorbé.",
-          "parlez_moi_de_x": "Cette personne est ponctuelle et minutieuse ; sur {suspect}, je n'ai rien à ajouter.",
-          "confronte_a_piece": "J'examine cette pièce liée à {objet} comme un rouage : elle ne dérègle pas mon récit — lieu : {lieu}."
+          "parlez_moi_de_x": "Sur {suspect} : rien à ajouter, tout est en ordre au créneau {creneau}.",
+          "confronte_a_piece": "J'examine cette pièce — objet : {objet} — comme un rouage : elle ne dérègle pas mon récit — lieu : {lieu}."
         }
       },
       "gaspard": {
         "answerTemplates": {
           "ou_etiez_vous": "Je passais — lieu : {lieu} — au créneau {creneau} pour veiller au confort des invités.",
           "qui_avez_vous_vu": "J'ai aperçu {suspect} — lieu : {lieu}, créneau {creneau} — toutes lumières allumées.",
-          "parlez_moi_de_x": "Une personne que je sers avec plaisir ; au créneau {creneau}, je reste discret au sujet de {suspect}.",
-          "confronte_a_piece": "Cette pièce liée à {objet} mérite réflexion, mais elle ne me fait pas dévier de mon témoignage — lieu : {lieu}."
+          "parlez_moi_de_x": "Sur {suspect} : je reste discret, rien à signaler au créneau {creneau}.",
+          "confronte_a_piece": "Cette pièce — objet : {objet} — mérite réflexion, mais elle ne me fait pas dévier de mon témoignage — lieu : {lieu}."
         }
       },
       "henriette": {
         "answerTemplates": {
           "ou_etiez_vous": "Je classais quelques dossiers — lieu : {lieu} — au créneau {creneau}, avant de rejoindre les invités.",
           "qui_avez_vous_vu": "J'ai vu {suspect} — lieu : {lieu}, créneau {creneau} — une rose à la main.",
-          "parlez_moi_de_x": "À propos de {suspect}, cette personne a beaucoup de caractère ; je n'ai rien à signaler.",
-          "confronte_a_piece": "Cette pièce est un joli rebondissement, mais elle s'accorde mal avec ce que j'ai vu — lieu : {lieu}."
+          "parlez_moi_de_x": "Sur {suspect} : cette personne a beaucoup de caractère, rien à signaler au créneau {creneau}.",
+          "confronte_a_piece": "Cette pièce — objet : {objet} — est un joli rebondissement, mais elle s'accorde mal avec ce que j'ai vu — lieu : {lieu}."
         }
       }
     },
@@ -302,7 +302,7 @@
       "id": "tpl-temoignage",
       "kind": "TESTIMONY",
       "slots": ["objet", "suspect", "lieu"],
-      "text": "Témoignage de {suspect} au sujet de {objet} : rien d'anormal remarqué — {lieu}."
+      "text": "Témoignage : {suspect} situe sa soirée — {lieu} — et évoque {objet}."
     },
     {
       "id": "tpl-document",
