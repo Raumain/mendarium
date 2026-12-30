@@ -360,6 +360,7 @@ test("parseClientMessage valide strictement les messages et ne lève jamais", ()
       turn: {
         kind: "action",
         family: "Fouille",
+        target: { type: "poi", poiId: " salone " },
         publicText: "Fouille du bureau.",
         privateText: "Indice privé.",
       },
@@ -370,6 +371,7 @@ test("parseClientMessage valide strictement les messages et ne lève jamais", ()
     turn: {
       kind: "action",
       family: "Fouille",
+      target: { type: "poi", poiId: "salone" },
       publicText: "Fouille du bureau.",
       privateText: "Indice privé.",
     },

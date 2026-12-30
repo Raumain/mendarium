@@ -68,6 +68,7 @@ function startRoom(
 const ACTION_TURN = {
   kind: "action",
   family: "Fouille",
+  target: { type: "poi", poiId: "salon-bougie" },
   publicText: "Le joueur 1 fouille le bureau.",
   privateText: "Indice privé du joueur 1.",
 } as const;
@@ -133,6 +134,7 @@ test("une action refusée laisse le journal, la frise et le budget intacts", () 
       turn: {
         kind: "action",
         family: "Analyse",
+        target: { type: "poi", poiId: "salon-bougie" },
         publicText: "Le joueur 2 tente une analyse.",
         privateText: "Lecture privée.",
       },

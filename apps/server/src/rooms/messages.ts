@@ -16,6 +16,7 @@ import {
   type ServerMessage,
   type StartGameMessage,
   type SubmitMessage,
+  type SubmittedActionTarget,
   type SubmittedTurn,
   type ThemesMessage,
   type Viewer,
@@ -72,6 +73,37 @@ function isActionFamily(value: unknown): value is ActionFamily {
   return typeof value === "string" && (ACTION_FAMILIES as readonly string[]).includes(value);
 }
 
+function parseActionTarget(raw: unknown): SubmittedActionTarget | null {
+  if (!isRecord(raw) || !isString(raw.type)) {
+    return null;
+  }
+  switch (raw.type) {
+    case "poi": {
+      if (!isString(raw.poiId)) {
+        return null;
+      }
+      const poiId = raw.poiId.trim();
+      return poiId === "" ? null : { type: "poi", poiId };
+    }
+    case "suspect": {
+      if (!isString(raw.suspectId)) {
+        return null;
+      }
+      const suspectId = raw.suspectId.trim();
+      return suspectId === "" ? null : { type: "suspect", suspectId };
+    }
+    case "analysis": {
+      if (!isString(raw.itemId)) {
+        return null;
+      }
+      const itemId = raw.itemId.trim();
+      return itemId === "" ? null : { type: "analysis", itemId };
+    }
+    default:
+      return null;
+  }
+}
+
 function parseSubmittedTurn(raw: unknown): SubmittedTurn | null {
   if (!isRecord(raw) || !isString(raw.kind)) {
     return null;
@@ -106,18 +138,35 @@ function parseSubmittedTurn(raw: unknown): SubmittedTurn | null {
       if (publicText === null || privateText === null) {
         return null;
       }
-      if (raw.evidenceId === undefined) {
-        return { kind: "action", family: raw.family, publicText, privateText };
+      let target: SubmittedActionTarget | undefined;
+      if (raw.target !== undefined) {
+        const parsedTarget = parseActionTarget(raw.target);
+        if (parsedTarget === null) {
+          return null;
+        }
+        target = parsedTarget;
       }
-      if (!isString(raw.evidenceId)) {
+      let evidenceId: string | undefined;
+      if (raw.evidenceId !== undefined) {
+        if (!isString(raw.evidenceId)) {
+          return null;
+        }
+        const trimmedEvidenceId = raw.evidenceId.trim();
+        if (trimmedEvidenceId === "") {
+          return null;
+        }
+        evidenceId = trimmedEvidenceId;
+      }
+      if (target === undefined && evidenceId === undefined) {
         return null;
       }
       return {
         kind: "action",
         family: raw.family,
+        ...(target === undefined ? {} : { target }),
         publicText,
         privateText,
-        evidenceId: raw.evidenceId,
+        ...(evidenceId === undefined ? {} : { evidenceId }),
       };
     }
     default:
@@ -308,6 +357,7 @@ export function handleClientMessage(
               kind: "action",
               actorId: viewer.playerId,
               family: message.turn.family,
+              ...(message.turn.target === undefined ? {} : { target: message.turn.target }),
               publicText: message.turn.publicText,
               privateText: message.turn.privateText,
               ...(message.turn.evidenceId === undefined

@@ -17,7 +17,10 @@ export type ErrorCode =
   | "OUT_OF_CREDITS"
   | "ROLE_CARD_NOT_HELD"
   | "EVIDENCE_UNVERIFIABLE"
-  | "NOT_ADJACENT";
+  | "NOT_ADJACENT"
+  | "UNKNOWN_TARGET"
+  | "TARGET_NOT_HERE"
+  | "POI_LOCKED";
 
 export const ERROR_MESSAGES: Readonly<Record<ErrorCode, string>> = {
   PHASE_CLOSED: "Cette phase n'accepte pas cette action.",
@@ -37,6 +40,9 @@ export const ERROR_MESSAGES: Readonly<Record<ErrorCode, string>> = {
   ROLE_CARD_NOT_HELD: "La carte de rôle correspondante n'est pas détenue.",
   EVIDENCE_UNVERIFIABLE: "La preuve liée à cette action est invérifiable.",
   NOT_ADJACENT: "Ce lieu n'est pas adjacent à votre position.",
+  UNKNOWN_TARGET: "Cette cible est inconnue.",
+  TARGET_NOT_HERE: "Cette cible n'est pas dans le lieu de votre avatar.",
+  POI_LOCKED: "Ce point d'intérêt est verrouillé par une pièce que vous ne détenez pas.",
 };
 
 export interface ThemeSummary {
@@ -229,6 +235,12 @@ export type ServerMessage =
   | PlayerJoinedMessage
   | PlayerResumedMessage;
 
+/** Cible d'une action : point d'intérêt, suspect ou pièce à analyser. */
+export type SubmittedActionTarget =
+  | { readonly type: "poi"; readonly poiId: string }
+  | { readonly type: "suspect"; readonly suspectId: string }
+  | { readonly type: "analysis"; readonly itemId: string };
+
 /**
  * Tour rédigé par le client. Le serveur valide et borne le texte reçu (longueur, caractères de
  * contrôle) et reste seul autoritaire sur la phase, le budget, la carte de rôle et l'idempotence.
@@ -237,6 +249,7 @@ export type SubmittedTurn =
   | {
       readonly kind: "action";
       readonly family: ActionFamily;
+      readonly target?: SubmittedActionTarget;
       readonly publicText: string;
       readonly privateText: string;
       readonly evidenceId?: string;
