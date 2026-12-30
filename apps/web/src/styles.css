@@ -162,9 +162,7 @@ button.secondary {
 .role-cards,
 .discovered-pois,
 .journal-list,
-.frise-list,
-.evidence-list,
-.notebook-list {
+.frise-list {
   margin: 0.5rem 0 0;
   padding-left: 1.25rem;
 }
@@ -172,9 +170,7 @@ button.secondary {
 .role-cards li,
 .discovered-pois li,
 .journal-list li,
-.frise-list li,
-.evidence-list li,
-.notebook-list li {
+.frise-list li {
   margin: 0.25rem 0;
 }
 
@@ -225,13 +221,8 @@ button.secondary {
 
 .phone-list > li {
   box-sizing: border-box;
-  height: 2.25rem;
-  line-height: 2.25rem;
-  padding: 0 0.65rem;
+  padding: 0.5rem 0.65rem;
   font-size: 0.9rem;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
   border-bottom: 1px solid #d8cdbb;
 }
 
@@ -239,10 +230,30 @@ button.secondary {
   border-bottom: 0;
 }
 
+.phone-list > li.phone-list-line {
+  height: 3rem;
+  line-height: 3rem;
+  padding: 0 0.65rem;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
 .phone-list > li.phone-list-row {
   display: flex;
   align-items: center;
   gap: 0.5rem;
+}
+
+.phone-list > li.phone-list-narrative {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.5rem;
+}
+
+.phone-list > li.phone-list-narrative > .phone-narrative {
+  flex: 1 1 auto;
+  min-width: 0;
 }
 
 .phone-list-text {
@@ -254,19 +265,10 @@ button.secondary {
   white-space: nowrap;
 }
 
-.phone-list-text > .phone-narrative {
-  display: block;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-
 .phone-list-row > button {
   flex: 0 0 auto;
-  height: 1.75rem;
-  line-height: 1;
-  padding: 0.25rem 0.5rem;
-  font-size: 0.85rem;
+  min-height: 2.75rem;
+  line-height: 1.2;
   white-space: nowrap;
 }
 

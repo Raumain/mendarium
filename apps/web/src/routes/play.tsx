@@ -70,7 +70,7 @@ export function PhoneSections({
     <>
       <section className="phone-section">
         <h2>Carte de rôle</h2>
-        <p className="phone-narrative">
+        <p>
           Manches restantes : {resources.turns.remaining} / {resources.turns.total}
         </p>
         {roleCards.length === 0 ? (
@@ -78,7 +78,7 @@ export function PhoneSections({
         ) : (
           <ul className="phone-list">
             {roleCards.map((card) => (
-              <li key={card.family} className="phone-list-row">
+              <li key={card.family} className="phone-list-line phone-list-row">
                 <span className="phone-list-text">
                   {card.family} — {card.creditsRemaining}{" "}
                   {card.creditsRemaining === 1 ? "crédit" : "crédits"} — {card.holderLabel}
@@ -106,15 +106,13 @@ export function PhoneSections({
             <p>Identification du joueur…</p>
           ) : (
             <>
-              {currentLocation !== null ? (
-                <p className="phone-narrative">Lieu actuel : {currentLocation.name}</p>
-              ) : null}
+              {currentLocation !== null ? <p>Lieu actuel : {currentLocation.name}</p> : null}
               {destinations.length === 0 ? (
                 <p>Aucun lieu adjacent disponible.</p>
               ) : (
                 <ul className="phone-list">
                   {destinations.map((destination) => (
-                    <li key={destination.id} className="phone-list-row">
+                    <li key={destination.id} className="phone-list-line phone-list-row">
                       <button type="button" onClick={() => onMove(destination.id)}>
                         Aller à {destination.name}
                       </button>
@@ -136,16 +134,11 @@ export function PhoneSections({
               <p>Aucun suspect.</p>
             ) : (
               <ul className="phone-list">
-                {suspectViews.map((suspect) => {
-                  const row = formatPhoneSuspectRow(suspect);
-                  return (
-                    <li key={suspect.id} title={row}>
-                      <span className="phone-list-text">
-                        <NarrativeText>{row}</NarrativeText>
-                      </span>
-                    </li>
-                  );
-                })}
+                {suspectViews.map((suspect) => (
+                  <li key={suspect.id} className="phone-list-narrative">
+                    <NarrativeText>{formatPhoneSuspectRow(suspect)}</NarrativeText>
+                  </li>
+                ))}
               </ul>
             )}
           </section>
@@ -158,8 +151,8 @@ export function PhoneSections({
                 {locationViews.map((location) => {
                   const row = formatPhoneLocationRow(location);
                   return (
-                    <li key={location.id} title={row}>
-                      <span className="phone-list-text">{row}</span>
+                    <li key={location.id} className="phone-list-line" title={row}>
+                      {row}
                     </li>
                   );
                 })}
@@ -173,10 +166,8 @@ export function PhoneSections({
             ) : (
               <ul className="phone-list">
                 {readings.map((reading) => (
-                  <li key={reading.id} className="phone-list-row" title={reading.text}>
-                    <span className="phone-list-text">
-                      <NarrativeText>{reading.text}</NarrativeText>
-                    </span>
+                  <li key={reading.id} className="phone-list-narrative">
+                    <NarrativeText>{reading.text}</NarrativeText>
                     {state.phase === "investigation" ? (
                       isReadingPublished(state, reading.id) ? (
                         <span className="phone-list-status">Versée au dossier</span>
@@ -208,10 +199,8 @@ export function PhoneSections({
                     } — manche ${entry.round} — ${entry.text}`,
                   );
                   return (
-                    <li key={entry.id} title={row}>
-                      <span className="phone-list-text">
-                        <NarrativeText>{row}</NarrativeText>
-                      </span>
+                    <li key={entry.id} className="phone-list-narrative">
+                      <NarrativeText>{row}</NarrativeText>
                     </li>
                   );
                 })}
@@ -227,10 +216,8 @@ export function PhoneSections({
                 {friseEntries.map((entry) => {
                   const row = singleLineText(`Manche ${entry.round} — ${entry.text}`);
                   return (
-                    <li key={entry.factId} title={row}>
-                      <span className="phone-list-text">
-                        <NarrativeText>{row}</NarrativeText>
-                      </span>
+                    <li key={entry.factId} className="phone-list-narrative">
+                      <NarrativeText>{row}</NarrativeText>
                     </li>
                   );
                 })}
@@ -240,19 +227,15 @@ export function PhoneSections({
           {accusationView !== null ? (
             <section className="phone-section">
               <h2>Accusation</h2>
-              <p className="phone-narrative">
-                Verrouillage individuel : un suspect et un mobile, sans correction.
-              </p>
+              <p>Verrouillage individuel : un suspect et un mobile, sans correction.</p>
               <h3>Suspects</h3>
               {accusationView.suspects.length === 0 ? (
                 <p>Aucun suspect.</p>
               ) : (
                 <ul className="phone-list">
                   {accusationView.suspects.map((suspect) => (
-                    <li key={suspect.id}>
-                      <span className="phone-list-text">
-                        {suspect.name} — {suspect.role}
-                      </span>
+                    <li key={suspect.id} className="phone-list-line">
+                      {suspect.name} — {suspect.role}
                     </li>
                   ))}
                 </ul>
@@ -263,8 +246,8 @@ export function PhoneSections({
               ) : (
                 <ul className="phone-list">
                   {accusationView.mobiles.map((mobile) => (
-                    <li key={mobile.id}>
-                      <span className="phone-list-text">{mobile.label}</span>
+                    <li key={mobile.id} className="phone-list-line">
+                      {mobile.label}
                     </li>
                   ))}
                 </ul>

@@ -122,41 +122,53 @@ test("le téléphone ne rend jamais la narration longue réservée à l'hôte", 
   }
 });
 
-test("les blocs narratifs du téléphone portent la classe de limite à 3 lignes", () => {
+test("les blocs narratifs du téléphone sont rendus dans des blocs dédiés non tronqués à une ligne", () => {
   const html = renderPhone();
-  expect(html).toContain(
-    '<span class="phone-narrative">Alice — Invitée — Hall — Alibi déclaré : créneau 0 : Salon ; créneau 1 : Hall — Faits objectifs : Contradiction : l&#x27;alibi déclaré de Alice ne tient pas au créneau 1. ; Secret découvert : dette</span>',
-  );
-  expect(html).toContain(
-    '<span class="phone-narrative">Réponse de Alice : elle affirme avoir vu Bruno au salon au créneau 1.</span>',
-  );
+  const reading = "Réponse de Alice : elle affirme avoir vu Bruno au salon au créneau 1.";
+  expect(html).toContain(`<span class="phone-narrative">${reading}</span>`);
   expect(html).toContain('<span class="phone-narrative">Fait public — manche 2 —');
+  expect(html).toContain('<span class="phone-narrative">Alice — Invitée — Hall — Alibi déclaré');
+  expect(html).not.toMatch(
+    /<li[^>]*class="[^"]*phone-list-line[^"]*"[^>]*>\s*<span class="phone-narrative">/,
+  );
 });
 
-test("les listes du téléphone sont à une ligne par élément dans un conteneur défilable", () => {
+test("les listes du téléphone sont dans des conteneurs défilables et les lignes simples tiennent sur une ligne", () => {
   const html = renderPhone();
   for (const heading of ["Suspects", "Lieux connus", "Dossier de preuves", "Carnet"]) {
     expect(html).toContain(heading);
   }
   expect(html.match(/class="phone-list"/g)?.length).toBeGreaterThanOrEqual(4);
   expect(html).not.toContain("<br");
-  expect(html).toContain("Alice — Invitée — Hall — Alibi déclaré");
+  expect(html).toContain(
+    '<li class="phone-list-line" title="Hall — lieu actuel — POIs découverts : Tableau">',
+  );
+  expect(html).toContain('<li class="phone-list-line phone-list-row">');
 });
 
-test("la feuille de style borne les blocs narratifs à 3 lignes et fige les listes scrollables", async () => {
+test("la feuille de style borne les blocs narratifs à 3 lignes sans les forcer sur une seule ligne et fige les listes simples", async () => {
   const css = await Bun.file(new URL("../src/styles.css", import.meta.url)).text();
+
   const narrative = css.match(/\.phone-narrative\s*\{[^}]*\}/)?.[0] ?? "";
   expect(narrative).toContain("-webkit-line-clamp: 3;");
+  expect(narrative).toContain("line-clamp: 3;");
   expect(narrative).toContain("overflow: hidden;");
   expect(narrative).toContain("overflow-wrap: anywhere;");
+  expect(narrative).not.toContain("white-space: nowrap;");
+  expect(narrative).not.toContain("height:");
 
   const list = css.match(/\.phone-list\s*\{[^}]*\}/)?.[0] ?? "";
   expect(list).toContain("max-height:");
   expect(list).toContain("overflow-y: auto;");
 
-  const item = css.match(/\.phone-list > li\s*\{[^}]*\}/)?.[0] ?? "";
-  expect(item).toContain("height:");
-  expect(item).toContain("white-space: nowrap;");
-  expect(item).toContain("overflow: hidden;");
-  expect(item).toContain("text-overflow: ellipsis;");
+  const line = css.match(/\.phone-list > li\.phone-list-line\s*\{[^}]*\}/)?.[0] ?? "";
+  expect(line).toContain("height:");
+  expect(line).toContain("white-space: nowrap;");
+  expect(line).toContain("overflow: hidden;");
+  expect(line).toContain("text-overflow: ellipsis;");
+
+  const narrativeItem = css.match(/\.phone-list > li\.phone-list-narrative\s*\{[^}]*\}/)?.[0] ?? "";
+  expect(narrativeItem).toContain("display: flex;");
+  expect(narrativeItem).not.toContain("white-space: nowrap;");
+  expect(narrativeItem).not.toContain("height:");
 });
