@@ -159,8 +159,10 @@ function tryGenerate(seed: string, pack: ThemePack, rng: Prng): Investigation | 
 
   const crimeLocation = rng.pick(locations);
   const windowLength = rng.bool() ? 1 : 2;
-  const startSlot = rng.int(0, 4 - (windowLength - 1));
+  const startSlot = rng.int(0, 3);
   const endSlot = startSlot + (windowLength - 1);
+  const slotPrimary = startSlot;
+  const slotSecondary = (startSlot + 1) % 4;
 
   if (pack.secrets.length === 0) {
     return null;
@@ -186,66 +188,6 @@ function tryGenerate(seed: string, pack: ThemePack, rng: Prng): Investigation | 
     isCrime: true,
     revealText: `${culpritCharacter.name} est l'auteur du crime, avec ${chosenMobile.method}.`,
   };
-
-  const suspectStates: InvestigationSuspect[] = [];
-  for (const suspectCharacter of chosenSuspects) {
-    const isCulprit = suspectCharacter.id === culpritCharacter.id;
-    let secret: SuspectSecret;
-    if (isCulprit) {
-      secret = culpritSecret;
-    } else {
-      const secretDefinition = secretForInnocent.get(suspectCharacter.id);
-      if (secretDefinition === undefined) {
-        return null;
-      }
-      secret = {
-        id: secretDefinition.id,
-        label: secretDefinition.label,
-        isCrime: false,
-        revealText: interpolateSuspect(secretDefinition.revealTemplate, suspectCharacter.name),
-      };
-    }
-
-    const actualTimeline: string[] = [];
-    for (let slot = 0; slot < 5; slot += 1) {
-      if (isCulprit && slot >= startSlot && slot <= endSlot) {
-        actualTimeline.push(crimeLocation.id);
-      } else {
-        actualTimeline.push(rng.pick(locationIds));
-      }
-    }
-    if (!isCulprit) {
-      actualTimeline[4] = pack.startLocationId;
-    }
-    const lastLocation = actualTimeline[4];
-    if (lastLocation === undefined) {
-      return null;
-    }
-    const initialLocationId = isCulprit ? lastLocation : pack.startLocationId;
-    const declaredAlibi = [...actualTimeline];
-    if (isCulprit) {
-      const lie = pickOtherLocation(rng, locationIds, crimeLocation.id);
-      for (let slot = startSlot; slot <= endSlot; slot += 1) {
-        declaredAlibi[slot] = lie;
-      }
-    } else {
-      const actualAtStart = actualTimeline[startSlot];
-      if (actualAtStart === undefined) {
-        return null;
-      }
-      declaredAlibi[startSlot] = pickOtherLocation(rng, locationIds, actualAtStart);
-    }
-
-    suspectStates.push({
-      id: suspectCharacter.id,
-      name: suspectCharacter.name,
-      role: suspectCharacter.role,
-      initialLocationId,
-      actualTimeline,
-      declaredAlibi,
-      secret,
-    });
-  }
 
   const nonDecoyEntriesByLocation = new Map<string, PoiEntry[]>();
   for (const location of locations) {
@@ -431,6 +373,77 @@ function tryGenerate(seed: string, pack: ThemePack, rng: Prng): Investigation | 
   const pathA = selectedA;
   const pathB = selectedB;
 
+  const suspectStates: InvestigationSuspect[] = [];
+  for (const suspectCharacter of chosenSuspects) {
+    const isCulprit = suspectCharacter.id === culpritCharacter.id;
+    let secret: SuspectSecret;
+    if (isCulprit) {
+      secret = culpritSecret;
+    } else {
+      const secretDefinition = secretForInnocent.get(suspectCharacter.id);
+      if (secretDefinition === undefined) {
+        return null;
+      }
+      secret = {
+        id: secretDefinition.id,
+        label: secretDefinition.label,
+        isCrime: false,
+        revealText: interpolateSuspect(secretDefinition.revealTemplate, suspectCharacter.name),
+      };
+    }
+
+    const actualTimeline: string[] = [];
+    for (let slot = 0; slot < 5; slot += 1) {
+      if (isCulprit && slot >= startSlot && slot <= endSlot) {
+        actualTimeline.push(crimeLocation.id);
+      } else {
+        actualTimeline.push(rng.pick(locationIds));
+      }
+    }
+    if (!isCulprit) {
+      actualTimeline[4] = pack.startLocationId;
+    }
+    const declaredAlibi = [...actualTimeline];
+    if (isCulprit) {
+      const lie = pickOtherLocation(rng, locationIds, crimeLocation.id);
+      for (let slot = startSlot; slot <= endSlot; slot += 1) {
+        declaredAlibi[slot] = lie;
+      }
+    } else if (suspectCharacter.id === i1.id) {
+      const declaredLocation = pathB.contraI1.locationId;
+      declaredAlibi[slotPrimary] = declaredLocation;
+      actualTimeline[slotPrimary] = pickOtherLocation(rng, locationIds, declaredLocation);
+    } else if (suspectCharacter.id === i2.id) {
+      const aContraLocation = pathA.contraI2.locationId;
+      declaredAlibi[slotPrimary] = aContraLocation;
+      actualTimeline[slotPrimary] = pickOtherLocation(rng, locationIds, aContraLocation);
+      const bContraLocation = pathB.contraI2.locationId;
+      actualTimeline[slotSecondary] = bContraLocation;
+      declaredAlibi[slotSecondary] = pickOtherLocation(rng, locationIds, bContraLocation);
+    } else if (suspectCharacter.id === i3.id) {
+      const aContraLocation = pathA.contraI3.locationId;
+      declaredAlibi[slotPrimary] = aContraLocation;
+      actualTimeline[slotPrimary] = pickOtherLocation(rng, locationIds, aContraLocation);
+      const bContraLocation = pathB.contraI3.locationId;
+      declaredAlibi[slotSecondary] = bContraLocation;
+      actualTimeline[slotSecondary] = pickOtherLocation(rng, locationIds, bContraLocation);
+    }
+    const lastLocation = actualTimeline[4];
+    if (lastLocation === undefined) {
+      return null;
+    }
+    const initialLocationId = isCulprit ? lastLocation : pack.startLocationId;
+    suspectStates.push({
+      id: suspectCharacter.id,
+      name: suspectCharacter.name,
+      role: suspectCharacter.role,
+      initialLocationId,
+      actualTimeline,
+      declaredAlibi,
+      secret,
+    });
+  }
+
   const templatesByKind = new Map<EvidenceKind, EvidenceTemplate[]>();
   for (const template of pack.evidenceTemplates) {
     const existing = templatesByKind.get(template.kind);
@@ -458,6 +471,7 @@ function tryGenerate(seed: string, pack: ThemePack, rng: Prng): Investigation | 
     id: string,
     kind: EvidenceKind,
     role: EvidenceRole,
+    slot: number,
     subjectSuspectId: string,
     secretOf: string | null,
     family: ActionFamily,
@@ -482,7 +496,7 @@ function tryGenerate(seed: string, pack: ThemePack, rng: Prng): Investigation | 
     const values = {
       suspect: suspectName,
       lieu: locationNameById.get(locationId) ?? locationId,
-      creneau: String(startSlot),
+      creneau: String(slot),
       objet,
     };
     const text = chosenTemplate
@@ -496,6 +510,7 @@ function tryGenerate(seed: string, pack: ThemePack, rng: Prng): Investigation | 
       kind,
       templateId,
       text,
+      slot,
       role,
       subjectSuspectId,
       secretOf,
@@ -511,6 +526,7 @@ function tryGenerate(seed: string, pack: ThemePack, rng: Prng): Investigation | 
       "a-key",
       "DOCUMENT",
       "key",
+      startSlot,
       i1.id,
       i1.id,
       "Fouille",
@@ -523,6 +539,7 @@ function tryGenerate(seed: string, pack: ThemePack, rng: Prng): Investigation | 
       "a-raw",
       "TRACE_OBJECT",
       "raw_object",
+      startSlot,
       i1.id,
       i1.id,
       "Fouille",
@@ -535,6 +552,7 @@ function tryGenerate(seed: string, pack: ThemePack, rng: Prng): Investigation | 
       "a-analysis",
       "TRACE_OBJECT",
       "analysis",
+      startSlot,
       i1.id,
       i1.id,
       "Analyse",
@@ -547,6 +565,7 @@ function tryGenerate(seed: string, pack: ThemePack, rng: Prng): Investigation | 
       "a-secret-i1",
       "TESTIMONY",
       "secret_proof",
+      startSlot,
       i1.id,
       i1.id,
       "Interrogatoire",
@@ -559,6 +578,7 @@ function tryGenerate(seed: string, pack: ThemePack, rng: Prng): Investigation | 
       "a-contra-i2",
       "ABSENCE",
       "contradiction",
+      slotPrimary,
       i2.id,
       i2.id,
       "Archives",
@@ -571,6 +591,7 @@ function tryGenerate(seed: string, pack: ThemePack, rng: Prng): Investigation | 
       "a-secret-i2",
       "TESTIMONY",
       "secret_proof",
+      startSlot,
       i2.id,
       i2.id,
       "Interrogatoire",
@@ -583,6 +604,7 @@ function tryGenerate(seed: string, pack: ThemePack, rng: Prng): Investigation | 
       "a-contra-i3",
       "ABSENCE",
       "contradiction",
+      slotPrimary,
       i3.id,
       i3.id,
       "Fouille",
@@ -595,6 +617,7 @@ function tryGenerate(seed: string, pack: ThemePack, rng: Prng): Investigation | 
       "a-secret-i3",
       "TESTIMONY",
       "secret_proof",
+      startSlot,
       i3.id,
       i3.id,
       "Interrogatoire",
@@ -607,6 +630,7 @@ function tryGenerate(seed: string, pack: ThemePack, rng: Prng): Investigation | 
       "a-mobile",
       "DOCUMENT",
       "mobile_proof",
+      startSlot,
       culpritCharacter.id,
       null,
       "Archives",
@@ -619,6 +643,7 @@ function tryGenerate(seed: string, pack: ThemePack, rng: Prng): Investigation | 
       "b-contra-i1",
       "ABSENCE",
       "contradiction",
+      slotPrimary,
       i1.id,
       i1.id,
       "Archives",
@@ -631,6 +656,7 @@ function tryGenerate(seed: string, pack: ThemePack, rng: Prng): Investigation | 
       "b-secret-i1",
       "TESTIMONY",
       "secret_proof",
+      startSlot,
       i1.id,
       i1.id,
       "Interrogatoire",
@@ -643,6 +669,7 @@ function tryGenerate(seed: string, pack: ThemePack, rng: Prng): Investigation | 
       "b-contra-i2",
       "PRESENCE",
       "contradiction",
+      slotSecondary,
       i2.id,
       i2.id,
       "Fouille",
@@ -655,6 +682,7 @@ function tryGenerate(seed: string, pack: ThemePack, rng: Prng): Investigation | 
       "b-secret-i2",
       "TESTIMONY",
       "secret_proof",
+      startSlot,
       i2.id,
       i2.id,
       "Interrogatoire",
@@ -667,6 +695,7 @@ function tryGenerate(seed: string, pack: ThemePack, rng: Prng): Investigation | 
       "b-contra-i3",
       "ABSENCE",
       "contradiction",
+      slotSecondary,
       i3.id,
       i3.id,
       "Archives",
@@ -679,6 +708,7 @@ function tryGenerate(seed: string, pack: ThemePack, rng: Prng): Investigation | 
       "b-secret-i3",
       "TESTIMONY",
       "secret_proof",
+      startSlot,
       i3.id,
       i3.id,
       "Interrogatoire",
@@ -691,6 +721,7 @@ function tryGenerate(seed: string, pack: ThemePack, rng: Prng): Investigation | 
       "b-mobile",
       "DOCUMENT",
       "mobile_proof",
+      startSlot,
       culpritCharacter.id,
       null,
       "Fouille",

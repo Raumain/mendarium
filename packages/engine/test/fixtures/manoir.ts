@@ -1,14 +1,14 @@
 import type { ThemeCharacter, ThemeLocation, ThemePack } from "../../src/types";
 
 const characters: ThemeCharacter[] = [
-  { id: "amelie", name: "Amélie", role: "restauratrice" },
-  { id: "basile", name: "Basile", role: "libraire" },
-  { id: "claire", name: "Claire", role: "peintre" },
-  { id: "damien", name: "Damien", role: "violoniste" },
-  { id: "elise", name: "Élise", role: "horticultrice" },
-  { id: "fabien", name: "Fabien", role: "horloger" },
-  { id: "gaspard", name: "Gaspard", role: "majordome" },
-  { id: "henriette", name: "Henriette", role: "conservatrice" },
+  { id: "amelie", name: "Amélie", role: "restauratrice", voice: "enjouée et directe" },
+  { id: "basile", name: "Basile", role: "libraire", voice: "posée et précise" },
+  { id: "claire", name: "Claire", role: "peintre", voice: "rêveuse et attentive" },
+  { id: "damien", name: "Damien", role: "violoniste", voice: "vive et musicale" },
+  { id: "elise", name: "Élise", role: "horticultrice", voice: "douce et patiente" },
+  { id: "fabien", name: "Fabien", role: "horloger", voice: "calme et méthodique" },
+  { id: "gaspard", name: "Gaspard", role: "majordome", voice: "solennelle et discrète" },
+  { id: "henriette", name: "Henriette", role: "conservatrice", voice: "assurée et chaleureuse" },
 ];
 
 const locations: ThemeLocation[] = [

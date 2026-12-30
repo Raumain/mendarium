@@ -1,13 +1,18 @@
 import { buildTravelInfo, UNREACHABLE } from "./graph";
 import {
   type ActionFamily,
+  CREDITS,
   type Evidence,
   type EvidenceKind,
   type EvidenceRole,
   type Investigation,
   type InvestigationPoi,
+  type InvestigationSuspect,
+  MOVEMENT_MARGIN_TURNS,
+  QUESTIONS_PER_SUSPECT,
   RESOLUTION_MAX_TURNS,
   type RedundancyMode,
+  TOTAL_TURNS,
   type ValidationCheck,
   type ValidationReport,
 } from "./types";
@@ -46,7 +51,6 @@ const ACTION_FAMILIES: readonly ActionFamily[] = [
   "Analyse",
   "Archives",
 ];
-const PATIENCE_LIMIT = 2;
 
 function isIntegerValue(value: unknown): value is number {
   return typeof value === "number" && Number.isSafeInteger(value);
@@ -138,6 +142,10 @@ function collectStructuralErrors(investigation: Investigation): string[] {
   if (!suspectIdSet.has(investigation.culpritId)) {
     errors.push("coupable inconnu");
   }
+  const suspectById = new Map<string, InvestigationSuspect>();
+  for (const suspect of investigation.suspects) {
+    suspectById.set(suspect.id, suspect);
+  }
   for (const suspect of investigation.suspects) {
     if (suspect.actualTimeline.length !== 5) {
       errors.push(`timeline réelle invalide pour ${suspect.id}`);
@@ -145,14 +153,28 @@ function collectStructuralErrors(investigation: Investigation): string[] {
     if (suspect.declaredAlibi.length !== 5) {
       errors.push(`alibi déclaré invalide pour ${suspect.id}`);
     }
-    if (!suspectIdSet.has(suspect.id)) {
-      errors.push("suspect incohérent");
-    }
     if (typeof suspect.secret.isCrime !== "boolean") {
       errors.push(`secret invalide pour ${suspect.id}`);
+    } else if (suspect.id === investigation.culpritId) {
+      if (suspect.secret.isCrime !== true) {
+        errors.push("secret du coupable non criminel");
+      }
+    } else if (suspect.secret.isCrime !== false) {
+      errors.push(`secret d'innocent criminel pour ${suspect.id}`);
     }
     if (typeof suspect.secret.id !== "string" || suspect.secret.id.length === 0) {
       errors.push(`identifiant de secret manquant pour ${suspect.id}`);
+    }
+    if (suspect.id !== investigation.culpritId) {
+      if (suspect.initialLocationId !== investigation.startLocationId) {
+        errors.push(`position initiale d'innocent incohérente pour ${suspect.id}`);
+      }
+      if (
+        suspect.actualTimeline.length === 5 &&
+        suspect.actualTimeline[4] !== investigation.startLocationId
+      ) {
+        errors.push(`créneau final d'innocent incohérent pour ${suspect.id}`);
+      }
     }
   }
 
@@ -220,6 +242,36 @@ function collectStructuralErrors(investigation: Investigation): string[] {
         break;
       }
     }
+    for (let slot = investigation.crime.startSlot; slot <= investigation.crime.endSlot; slot += 1) {
+      const actual = culprit.actualTimeline[slot];
+      const declared = culprit.declaredAlibi[slot];
+      if (actual !== undefined && declared === actual) {
+        errors.push("le coupable ne ment pas pendant la fenêtre du crime");
+        break;
+      }
+    }
+  }
+
+  for (const suspect of investigation.suspects) {
+    if (suspect.id === investigation.culpritId) {
+      continue;
+    }
+    let hasLie = false;
+    for (
+      let slot = 0;
+      slot < suspect.actualTimeline.length && slot < suspect.declaredAlibi.length;
+      slot += 1
+    ) {
+      const actual = suspect.actualTimeline[slot];
+      const declared = suspect.declaredAlibi[slot];
+      if (actual !== undefined && declared !== undefined && actual !== declared) {
+        hasLie = true;
+        break;
+      }
+    }
+    if (!hasLie) {
+      errors.push(`aucun mensonge pour l'innocent ${suspect.id}`);
+    }
   }
 
   const edgeKeys = new Set<string>();
@@ -248,28 +300,35 @@ function collectStructuralErrors(investigation: Investigation): string[] {
     !isIntegerValue(budget.totalTurns) ||
     !isIntegerValue(budget.resolutionMaxTurns) ||
     !isIntegerValue(budget.movementMarginTurns) ||
-    !isIntegerValue(budget.questionsPerSuspect) ||
-    budget.totalTurns <= 0 ||
-    budget.resolutionMaxTurns <= 0 ||
-    budget.movementMarginTurns < 0 ||
-    budget.questionsPerSuspect <= 0
+    !isIntegerValue(budget.questionsPerSuspect)
   ) {
     errors.push("budget non entier ou invalide");
+  } else if (
+    budget.totalTurns !== TOTAL_TURNS ||
+    budget.resolutionMaxTurns !== RESOLUTION_MAX_TURNS ||
+    budget.movementMarginTurns !== MOVEMENT_MARGIN_TURNS ||
+    budget.questionsPerSuspect !== QUESTIONS_PER_SUSPECT
+  ) {
+    errors.push("budget non conforme aux règles");
   }
   for (const family of ACTION_FAMILIES) {
     const credit = budget.credits[family];
-    if (!isIntegerValue(credit) || credit < 0) {
+    if (!isIntegerValue(credit) || credit !== CREDITS[family]) {
       errors.push(`crédit invalide pour ${family}`);
     }
   }
 
   const poiIds = new Set<string>();
+  const poiLocationById = new Map<string, string>();
   for (const location of investigation.locations) {
     for (const poi of location.pois) {
       if (poiIds.has(poi.id)) {
         errors.push("identifiants de POI dupliqués");
       }
       poiIds.add(poi.id);
+      if (!poiLocationById.has(poi.id)) {
+        poiLocationById.set(poi.id, location.id);
+      }
     }
   }
 
@@ -286,6 +345,9 @@ function collectStructuralErrors(investigation: Investigation): string[] {
     if (!EVIDENCE_ROLES.includes(evidence.role)) {
       errors.push(`rôle de preuve inconnu pour ${evidence.id}`);
     }
+    if (!isIntegerValue(evidence.slot) || evidence.slot < 0 || evidence.slot > 4) {
+      errors.push(`créneau de preuve invalide pour ${evidence.id}`);
+    }
     if (!suspectIdSet.has(evidence.subjectSuspectId)) {
       errors.push(`sujet inconnu pour ${evidence.id}`);
     }
@@ -300,25 +362,85 @@ function collectStructuralErrors(investigation: Investigation): string[] {
     }
     const target = evidence.action.target;
     if (target.type === "poi") {
-      if (!poiIds.has(target.poiId)) {
+      const poiLocation = poiLocationById.get(target.poiId);
+      if (poiLocation === undefined) {
         errors.push(`POI cible inconnu pour ${evidence.id}`);
+      } else if (evidence.action.locationId !== poiLocation) {
+        errors.push(`lieu d'action incohérent avec le POI cible pour ${evidence.id}`);
       }
     } else if (target.type === "suspect") {
-      if (!suspectIdSet.has(target.suspectId) || target.question !== "confront") {
+      const targetSuspect = suspectById.get(target.suspectId);
+      if (targetSuspect === undefined || target.question !== "confront") {
         errors.push(`suspect cible invalide pour ${evidence.id}`);
+      } else if (evidence.action.locationId !== targetSuspect.initialLocationId) {
+        errors.push(`lieu d'action incohérent avec le suspect cible pour ${evidence.id}`);
       }
       if (evidence.action.family !== "Interrogatoire") {
         errors.push(`cible suspect hors interrogatoire pour ${evidence.id}`);
       }
     } else if (target.type === "analysis") {
-      if (!evidenceIdSet.has(target.itemId)) {
+      const analyzed = investigation.evidence.find((item) => item.id === target.itemId);
+      if (analyzed === undefined) {
         errors.push(`preuve analysée inconnue pour ${evidence.id}`);
+      } else if (evidence.action.locationId !== analyzed.action.locationId) {
+        errors.push(`lieu d'action incohérent avec la preuve analysée pour ${evidence.id}`);
       }
     } else {
       errors.push(`cible d'action invalide pour ${evidence.id}`);
     }
     if (evidence.action.family === "Interrogatoire" && target.type !== "suspect") {
       errors.push(`interrogatoire sans cible suspect pour ${evidence.id}`);
+    }
+    if (evidence.role === "secret_proof") {
+      if (evidence.secretOf === null) {
+        errors.push(`secret manquant pour la preuve ${evidence.id}`);
+      } else {
+        if (evidence.secretOf === investigation.culpritId) {
+          errors.push(`preuve de secret visant le coupable ${evidence.id}`);
+        }
+        if (evidence.subjectSuspectId !== evidence.secretOf) {
+          errors.push(`sujet incohérent pour la preuve de secret ${evidence.id}`);
+        }
+        if (target.type !== "suspect" || target.suspectId !== evidence.secretOf) {
+          errors.push(`cible incohérente pour la preuve de secret ${evidence.id}`);
+        }
+      }
+    }
+    if (evidence.role === "contradiction") {
+      const subject = suspectById.get(evidence.subjectSuspectId);
+      if (subject === undefined) {
+        errors.push(`sujet inconnu pour la contradiction ${evidence.id}`);
+      } else {
+        if (subject.id === investigation.culpritId) {
+          errors.push(`contradiction visant le coupable ${evidence.id}`);
+        }
+        if (isIntegerValue(evidence.slot) && evidence.slot >= 0 && evidence.slot <= 4) {
+          const declared = subject.declaredAlibi[evidence.slot];
+          const actual = subject.actualTimeline[evidence.slot];
+          if (declared === undefined || actual === undefined) {
+            errors.push(`timeline incomplète pour la contradiction ${evidence.id}`);
+          } else {
+            if (declared === actual) {
+              errors.push(`contradiction sans mensonge pour ${evidence.id}`);
+            }
+            if (evidence.kind === "ABSENCE") {
+              if (
+                declared !== evidence.action.locationId ||
+                actual === evidence.action.locationId
+              ) {
+                errors.push(`contradiction ABSENCE incohérente pour ${evidence.id}`);
+              }
+            } else if (evidence.kind === "PRESENCE") {
+              if (
+                actual !== evidence.action.locationId ||
+                declared === evidence.action.locationId
+              ) {
+                errors.push(`contradiction PRESENCE incohérente pour ${evidence.id}`);
+              }
+            }
+          }
+        }
+      }
     }
     if (hasDuplicates(evidence.requires)) {
       errors.push(`prérequis dupliqués pour ${evidence.id}`);
@@ -766,6 +888,7 @@ export function validateInvestigation(investigation: Investigation): ValidationR
       Archives: 0,
     };
     const questions = new Map<string, number>();
+    const locationIndexByEvidence = new Map<number, number>();
     let allSuspectActionsAtStart = true;
     let locationMask = 0;
     for (const globalIndex of setIndices) {
@@ -778,12 +901,41 @@ export function validateInvestigation(investigation: Investigation): ValidationR
       if (locationIndex === undefined) {
         return { feasible: false, turns: UNREACHABLE };
       }
+      locationIndexByEvidence.set(globalIndex, locationIndex);
       locationMask |= 1 << locationIndex;
       if (current.action.target.type === "suspect") {
         const suspectId = current.action.target.suspectId;
         questions.set(suspectId, (questions.get(suspectId) ?? 0) + 1);
         if (current.action.locationId !== investigation.startLocationId) {
           allSuspectActionsAtStart = false;
+        }
+      }
+    }
+    let prerequisitesCompatible = true;
+    for (const globalIndex of setIndices) {
+      const current = evidence[globalIndex];
+      const dependencyLocation = locationIndexByEvidence.get(globalIndex);
+      if (current === undefined || dependencyLocation === undefined) {
+        prerequisitesCompatible = false;
+        continue;
+      }
+      for (const requiredId of current.requires) {
+        const requiredGlobal = evidenceIndexById.get(requiredId);
+        if (requiredGlobal === undefined) {
+          prerequisitesCompatible = false;
+          continue;
+        }
+        const requiredLocation = locationIndexByEvidence.get(requiredGlobal);
+        if (requiredLocation === undefined) {
+          prerequisitesCompatible = false;
+          continue;
+        }
+        if (
+          requiredLocation !== dependencyLocation &&
+          requiredLocation !== startLocationIndex &&
+          dependencyLocation !== startLocationIndex
+        ) {
+          prerequisitesCompatible = false;
         }
       }
     }
@@ -795,12 +947,12 @@ export function validateInvestigation(investigation: Investigation): ValidationR
     }
     let patienceOk = true;
     for (const count of questions.values()) {
-      if (count > investigation.budget.questionsPerSuspect || count > PATIENCE_LIMIT) {
+      if (count > QUESTIONS_PER_SUSPECT) {
         patienceOk = false;
       }
     }
     let turns: number;
-    if (allSuspectActionsAtStart) {
+    if (allSuspectActionsAtStart && prerequisitesCompatible) {
       const tour = travel.tourCosts[locationMask] ?? UNREACHABLE;
       turns = setIndices.length + tour;
     } else {
@@ -1057,7 +1209,7 @@ export function validateInvestigation(investigation: Investigation): ValidationR
   let patienceOk = feasibleEvaluations.length > 0;
   for (const suspect of suspects) {
     const total = interrogationTotals.get(suspect.id) ?? 0;
-    if (total > PATIENCE_LIMIT || total > investigation.budget.questionsPerSuspect) {
+    if (total > QUESTIONS_PER_SUSPECT) {
       patienceOk = false;
     }
   }
@@ -1081,7 +1233,7 @@ export function validateInvestigation(investigation: Investigation): ValidationR
       index += 1;
     }
     for (const count of counts.values()) {
-      if (count > PATIENCE_LIMIT || count > investigation.budget.questionsPerSuspect) {
+      if (count > QUESTIONS_PER_SUSPECT) {
         patienceOk = false;
       }
     }

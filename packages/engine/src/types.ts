@@ -17,6 +17,8 @@ export interface ThemeCharacter {
   id: string;
   name: string;
   role: string;
+  voice: string;
+  portrait?: string;
 }
 
 export interface EvidenceTemplate {
@@ -88,6 +90,7 @@ export interface Evidence {
   kind: EvidenceKind;
   templateId: string;
   text: string;
+  slot: number;
   role: EvidenceRole;
   subjectSuspectId: string;
   secretOf: string | null;
