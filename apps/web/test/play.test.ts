@@ -1,6 +1,6 @@
 import { expect, test } from "bun:test";
 import { errorText } from "../src/new-game";
-import { buildJoinRoomMessage, buildResumePlayerMessage } from "../src/play";
+import { buildJoinRoomMessage, buildResumePlayerMessage, canSubmitJoinCode } from "../src/play";
 import {
   clearPlayerSession,
   loadPlayerSession,
@@ -40,6 +40,14 @@ test("buildResumePlayerMessage construit resume_player avec le code normalisé",
     roomCode: "ABCDE",
     playerToken: "jeton-joueur",
   });
+});
+
+test("canSubmitJoinCode refuse la soumission sans connexion ouverte ou avec un code vide", () => {
+  expect(canSubmitJoinCode("ABCDE", true, false)).toBe(true);
+  expect(canSubmitJoinCode(" abcde ", true, false)).toBe(true);
+  expect(canSubmitJoinCode("ABCDE", false, false)).toBe(false);
+  expect(canSubmitJoinCode("ABCDE", true, true)).toBe(false);
+  expect(canSubmitJoinCode("   ", true, false)).toBe(false);
 });
 
 test("la session joueur se sauvegarde, se recharge et s'efface ; une session incomplète est ignorée", () => {

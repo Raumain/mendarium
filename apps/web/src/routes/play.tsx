@@ -1,11 +1,10 @@
 import type { PublicState } from "@enquete/protocol";
 import { type FormEvent, useEffect, useRef, useState } from "react";
 import { errorText } from "../new-game";
-import { buildJoinRoomMessage, buildResumePlayerMessage } from "../play";
+import { buildJoinRoomMessage, buildResumePlayerMessage, canSubmitJoinCode } from "../play";
 import {
   clearPlayerSession,
   loadPlayerSession,
-  normalizeRoomCode,
   type PlayerSession,
   savePlayerSession,
 } from "../session";
@@ -20,12 +19,15 @@ export function PlayPage() {
   const [state, setState] = useState<PublicState | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [joining, setJoining] = useState(false);
+  const [connected, setConnected] = useState(false);
   const [connectionLost, setConnectionLost] = useState(false);
   const [reconnectKey, setReconnectKey] = useState(0);
   const connectionRef = useRef<WsConnection | null>(null);
 
   useEffect(() => {
     if (reconnectKey > 0) {
+      setConnected(false);
+      setJoining(false);
       setConnectionLost(false);
     }
     let active = true;
@@ -34,6 +36,8 @@ export function PlayPage() {
         if (!active) {
           return;
         }
+        setConnected(true);
+        setConnectionLost(false);
         const stored = loadPlayerSession(browserStorage());
         if (stored !== null) {
           connection.send(buildResumePlayerMessage(stored));
@@ -71,6 +75,7 @@ export function PlayPage() {
       },
       onConnectionError: () => {
         if (active) {
+          setConnected(false);
           setJoining(false);
           setConnectionLost(true);
           setError("Connexion au serveur impossible.");
@@ -78,6 +83,7 @@ export function PlayPage() {
       },
       onClose: () => {
         if (active) {
+          setConnected(false);
           setJoining(false);
           setConnectionLost(true);
           setError("Connexion au serveur perdue.");
@@ -95,7 +101,7 @@ export function PlayPage() {
   const submit = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     const connection = connectionRef.current;
-    if (connection === null || joining || normalizeRoomCode(codeInput) === "") {
+    if (connection === null || !canSubmitJoinCode(codeInput, connected, joining)) {
       return;
     }
     setJoining(true);
@@ -133,6 +139,7 @@ export function PlayPage() {
             type="button"
             onClick={() => {
               setError(null);
+              setJoining(false);
               setReconnectKey((key) => key + 1);
             }}
           >
@@ -153,8 +160,12 @@ export function PlayPage() {
                 setCodeInput(event.target.value);
               }}
             />
-            <button type="submit" disabled={joining || normalizeRoomCode(codeInput) === ""}>
-              {joining ? "Connexion…" : "Rejoindre la partie"}
+            <button type="submit" disabled={!canSubmitJoinCode(codeInput, connected, joining)}>
+              {!connected
+                ? "Connexion au serveur…"
+                : joining
+                  ? "Connexion…"
+                  : "Rejoindre la partie"}
             </button>
           </form>
         ) : null}

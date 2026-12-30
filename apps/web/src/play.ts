@@ -12,3 +12,7 @@ export function buildResumePlayerMessage(session: PlayerSession): ResumePlayerMe
     playerToken: session.playerToken,
   };
 }
+
+export function canSubmitJoinCode(code: string, connected: boolean, joining: boolean): boolean {
+  return connected && !joining && normalizeRoomCode(code) !== "";
+}
