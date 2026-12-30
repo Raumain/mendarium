@@ -3,8 +3,8 @@ import {
   generateInvestigation,
   type Investigation,
   NoValidInvestigationError,
-  TOTAL_TURNS,
   type ThemePack,
+  TOTAL_TURNS,
 } from "@enquete/engine";
 import {
   type ActionFamily,
@@ -62,6 +62,7 @@ export interface Room extends RoomPrivacyState {
   readonly heldEvidenceIds: Readonly<Record<string, readonly string[]>>;
   readonly questionsBySuspect: Readonly<Record<string, number>>;
   readonly publishedReadingIds: readonly string[];
+  readonly discoveredPoiIds: readonly string[];
 }
 
 export interface RoomManagerOptions {
@@ -139,6 +140,22 @@ export type RoleCardUpdateResult =
 
 function countConnected(players: readonly PlayerSeat[]): number {
   return players.filter((player) => player.connected).length;
+}
+
+function discoveredPoiIdForTurn(investigation: Investigation, turn: RoundTurn): string | null {
+  if (turn.kind !== "action") {
+    return null;
+  }
+  if (turn.target?.type === "poi") {
+    return turn.target.poiId;
+  }
+  if (turn.target === undefined && turn.evidenceId !== undefined) {
+    const evidence = investigation.evidence.find((candidate) => candidate.id === turn.evidenceId);
+    if (evidence?.action.target.type === "poi") {
+      return evidence.action.target.poiId;
+    }
+  }
+  return null;
 }
 
 export function listThemeSummaries(): ThemeSummary[] {
@@ -238,6 +255,7 @@ export class RoomManager {
       heldEvidenceIds: {},
       questionsBySuspect: {},
       publishedReadingIds: [],
+      discoveredPoiIds: [],
     };
     this.rooms.set(roomCode, room);
     return { ok: true, room };
@@ -490,6 +508,11 @@ export class RoomManager {
         : { ok: false, code: result.code, message: result.message };
     }
     const next = result.state;
+    const discoveredPoiId = discoveredPoiIdForTurn(room.investigation, input.turn);
+    const discoveredPoiIds =
+      discoveredPoiId === null || room.discoveredPoiIds.includes(discoveredPoiId)
+        ? room.discoveredPoiIds
+        : [...room.discoveredPoiIds, discoveredPoiId];
     const nextPosition = next.positions[input.turn.actorId];
     const players: readonly PlayerSeat[] =
       input.turn.kind === "move" && nextPosition !== undefined
@@ -517,6 +540,7 @@ export class RoomManager {
       heldEvidenceIds: next.heldEvidenceIds,
       questionsBySuspect: next.questionsBySuspect,
       publishedReadingIds: room.publishedReadingIds,
+      discoveredPoiIds,
     };
     this.rooms.set(updated.roomCode, updated);
     return { ok: true, room: updated, state: next };

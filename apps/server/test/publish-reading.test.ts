@@ -237,6 +237,9 @@ test("verser une lecture la publie sur l'écran hôte, gratuitement et irrévers
   );
   const state = stateOf(published);
   const fact = state.journal.find((entry) => entry.readingId === "reading-1");
+  if (fact === undefined) {
+    throw new Error("la lecture versée doit produire un fait public");
+  }
   expect(fact).toEqual({
     id: `fact-${before.journal.length + 1}`,
     round: lastRound,

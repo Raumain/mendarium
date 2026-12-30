@@ -168,8 +168,7 @@ test("verser une lecture privée la diffuse sur l'hôte et aux joueurs sans cons
 
   const stateBefore = expectType(
     await host.waitFor(
-      (message) =>
-        message.type === "state" && message.state.journal.length === 1,
+      (message) => message.type === "state" && message.state.journal.length === 1,
       "hôte voit le fait d'action",
     ),
     "state",

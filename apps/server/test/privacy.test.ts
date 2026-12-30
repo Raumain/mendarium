@@ -15,8 +15,8 @@ canarySuspect.secret.revealText = "CANARY-SECRET-REVEAL";
 investigation.method = "CANARY-METHOD";
 
 const READINGS: readonly PrivateReading[] = [
-  { id: "reading-a", actorId: "player-a", text: "CANARY-READING-A-texte" },
-  { id: "reading-b", actorId: "player-b", text: "CANARY-READING-B-secret" },
+  { id: "reading-a", actorId: "player-a", round: 1, text: "CANARY-READING-A-texte" },
+  { id: "reading-b", actorId: "player-b", round: 2, text: "CANARY-READING-B-secret" },
 ];
 
 const HOST: Viewer = { role: "host" };
@@ -116,7 +116,12 @@ test("avant la révélation, aucun payload client ne contient la solution ni la 
   expect(privateReadingsOf(filterOutboundMessages(room, PLAYER_A))).toEqual([
     {
       type: "private_reading",
-      reading: { id: "reading-a", actorId: "player-a", text: "CANARY-READING-A-texte" },
+      reading: {
+        id: "reading-a",
+        actorId: "player-a",
+        round: 1,
+        text: "CANARY-READING-A-texte",
+      },
     },
   ]);
   expect(JSON.stringify(filterOutboundMessages(room, PLAYER_A))).not.toContain(
@@ -125,7 +130,12 @@ test("avant la révélation, aucun payload client ne contient la solution ni la 
   expect(privateReadingsOf(filterOutboundMessages(room, PLAYER_B))).toEqual([
     {
       type: "private_reading",
-      reading: { id: "reading-b", actorId: "player-b", text: "CANARY-READING-B-secret" },
+      reading: {
+        id: "reading-b",
+        actorId: "player-b",
+        round: 2,
+        text: "CANARY-READING-B-secret",
+      },
     },
   ]);
   expect(JSON.stringify(filterOutboundMessages(room, PLAYER_B))).not.toContain(
@@ -160,7 +170,12 @@ test("l'écran hôte ne reçoit jamais les lectures privées, même après la r�
   expect(privateReadingsOf(playerAMessages)).toEqual([
     {
       type: "private_reading",
-      reading: { id: "reading-a", actorId: "player-a", text: "CANARY-READING-A-texte" },
+      reading: {
+        id: "reading-a",
+        actorId: "player-a",
+        round: 1,
+        text: "CANARY-READING-A-texte",
+      },
     },
   ]);
 
@@ -173,7 +188,12 @@ test("l'écran hôte ne reçoit jamais les lectures privées, même après la r�
   expect(privateReadingsOf(playerBMessages)).toEqual([
     {
       type: "private_reading",
-      reading: { id: "reading-b", actorId: "player-b", text: "CANARY-READING-B-secret" },
+      reading: {
+        id: "reading-b",
+        actorId: "player-b",
+        round: 2,
+        text: "CANARY-READING-B-secret",
+      },
     },
   ]);
 });
@@ -186,7 +206,12 @@ test("après la révélation, un joueur ne reçoit toujours que ses propres lect
   expect(privateReadings).toEqual([
     {
       type: "private_reading",
-      reading: { id: "reading-a", actorId: "player-a", text: "CANARY-READING-A-texte" },
+      reading: {
+        id: "reading-a",
+        actorId: "player-a",
+        round: 1,
+        text: "CANARY-READING-A-texte",
+      },
     },
   ]);
   expect(JSON.stringify(messages)).not.toContain("CANARY-READING-B-secret");
@@ -198,13 +223,23 @@ test("avant la révélation, les lectures privées ne partent qu'à leur acteur"
   expect(privateReadingsOf(filterOutboundMessages(room, PLAYER_A))).toEqual([
     {
       type: "private_reading",
-      reading: { id: "reading-a", actorId: "player-a", text: "CANARY-READING-A-texte" },
+      reading: {
+        id: "reading-a",
+        actorId: "player-a",
+        round: 1,
+        text: "CANARY-READING-A-texte",
+      },
     },
   ]);
   expect(privateReadingsOf(filterOutboundMessages(room, PLAYER_B))).toEqual([
     {
       type: "private_reading",
-      reading: { id: "reading-b", actorId: "player-b", text: "CANARY-READING-B-secret" },
+      reading: {
+        id: "reading-b",
+        actorId: "player-b",
+        round: 2,
+        text: "CANARY-READING-B-secret",
+      },
     },
   ]);
   for (const viewer of [HOST, PLAYER_A, PLAYER_B]) {

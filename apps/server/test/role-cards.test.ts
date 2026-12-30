@@ -457,8 +457,14 @@ test("les lectures privées restent au joueur qui les a obtenues quand la carte 
     throw new Error("room introuvable");
   }
   expect(room.roleCardHolders.Fouille).toBe("player-2");
+  const expectedRound = action.room.movesUsed + 1;
   expect(room.readings).toEqual([
-    { id: "reading-1", actorId: "player-1", text: "LECTURE-PRIVEE-PLAYER-1" },
+    {
+      id: "reading-1",
+      actorId: "player-1",
+      round: expectedRound,
+      text: "LECTURE-PRIVEE-PLAYER-1",
+    },
   ]);
   expect(room.heldEvidenceIds).toEqual({ "player-1": [evidence.id] });
   expect(room.heldEvidenceIds["player-2"]).toBeUndefined();
@@ -469,7 +475,12 @@ test("les lectures privées restent au joueur qui les a obtenues quand la carte 
   });
   expect(player1Messages).toContainEqual({
     type: "private_reading",
-    reading: { id: "reading-1", actorId: "player-1", text: "LECTURE-PRIVEE-PLAYER-1" },
+    reading: {
+      id: "reading-1",
+      actorId: "player-1",
+      round: expectedRound,
+      text: "LECTURE-PRIVEE-PLAYER-1",
+    },
   });
 
   const player2Messages = filterOutboundMessages(room, {

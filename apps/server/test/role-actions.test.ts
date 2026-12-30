@@ -218,11 +218,13 @@ test("chaque rôle exige sa carte et consomme exactement 1 crédit de sa famille
       id: "fact-1",
       round: 1,
       text: `Action ${testCase.family} d'alice.`,
-      ...(evidence.role === "contradiction" ? { kind: "contradiction" as const } : {}),
+      ...(evidence.role === "contradiction"
+        ? { kind: "contradiction" as const, suspectId: evidence.subjectSuspectId }
+        : {}),
     });
     expect(next.frise).toContainEqual({ factId: "fact-1", round: 1 });
     expect(next.readings).toEqual([
-      { id: "reading-1", actorId: "alice", text: "Lecture privée de alice." },
+      { id: "reading-1", actorId: "alice", round: 1, text: "Lecture privée de alice." },
     ]);
   }
 });
@@ -260,7 +262,7 @@ test("chaque rôle produit un fait public dans journal et frise et une lecture p
     const aliceMessages = filterOutboundMessages(room, { role: "player", playerId: "alice" });
     expect(aliceMessages).toContainEqual({
       type: "private_reading",
-      reading: { id: "reading-1", actorId: "alice", text: "Lecture privée de alice." },
+      reading: { id: "reading-1", actorId: "alice", round: 1, text: "Lecture privée de alice." },
     });
   }
 });
@@ -384,7 +386,13 @@ test("analyser une pièce prouvant un secret émet secret_revealed et publie le 
 
   expect(next.journal).toEqual([
     { id: "fact-1", round: 1, text: "Action Analyse d'alice." },
-    { id: "fact-2", round: 1, text: innocent.secret.revealText, kind: "secret" },
+    {
+      id: "fact-2",
+      round: 1,
+      text: innocent.secret.revealText,
+      kind: "secret",
+      suspectId: innocent.id,
+    },
   ]);
   expect(next.frise).toEqual([
     { factId: "fact-1", round: 1 },
@@ -416,6 +424,7 @@ test("analyser une pièce prouvant un secret émet secret_revealed et publie le 
       round: 1,
       text: innocent.secret.revealText,
       kind: "secret",
+      suspectId: innocent.id,
     });
     expect(stateMessage.state.frise).toContainEqual({ factId: "fact-2", round: 1 });
     expect(messages).toContainEqual({
@@ -430,7 +439,7 @@ test("analyser une pièce prouvant un secret émet secret_revealed et publie le 
   const aliceMessages = filterOutboundMessages(room, { role: "player", playerId: "alice" });
   expect(aliceMessages).toContainEqual({
     type: "private_reading",
-    reading: { id: "reading-1", actorId: "alice", text: "Lecture privée de alice." },
+    reading: { id: "reading-1", actorId: "alice", round: 1, text: "Lecture privée de alice." },
   });
   const bobMessages = filterOutboundMessages(room, { role: "player", playerId: "bob" });
   expect(bobMessages.some((message) => message.type === "private_reading")).toBe(false);

@@ -43,6 +43,8 @@ const state: PublicState = {
     { id: "poi-1", name: "Tableau", locationId: "hall" },
     { id: "poi-2", name: "Coffre", locationId: "salon" },
   ],
+  lockedPois: [],
+  mobiles: [],
   roleCards: [
     { family: "Fouille", holderId: "player-1", creditsRemaining: 4 },
     { family: "Interrogatoire", holderId: null, creditsRemaining: 5 },

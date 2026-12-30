@@ -7,8 +7,13 @@ import {
   buildDropRoleCardMessage,
   buildJoinRoomMessage,
   buildMoveMessage,
+  buildPhoneAccusationView,
+  buildPhoneFriseEntries,
+  buildPhoneLocationViews,
+  buildPhoneNotebookEntries,
   buildPhoneResourcesView,
   buildPhoneRoleCardViews,
+  buildPhoneSuspectViews,
   buildPublishReadingMessage,
   buildResumePlayerMessage,
   buildTakeRoleCardMessage,
@@ -98,10 +103,16 @@ test("errorText fournit les textes français de code inconnu et de jeton joueur 
 });
 
 test("addPrivateReading ajoute les lectures dans l'ordre sans muter le tableau reçu", () => {
-  const first: PrivateReading = { id: "reading-1", actorId: "player-1", text: "Première lecture." };
+  const first: PrivateReading = {
+    id: "reading-1",
+    actorId: "player-1",
+    round: 1,
+    text: "Première lecture.",
+  };
   const second: PrivateReading = {
     id: "reading-2",
     actorId: "player-1",
+    round: 2,
     text: "Deuxième lecture.",
   };
   const initial: readonly PrivateReading[] = [];
@@ -141,6 +152,8 @@ function makeInvestigationState(overrides: Partial<PublicState> = {}): PublicSta
       { id: "player-2", label: "Joueur 2", connected: true, locationId: "salon" },
     ],
     discoveredPois: [],
+    lockedPois: [],
+    mobiles: [],
     roleCards: [],
     turns: { total: 20, remaining: 20 },
     narration: {
@@ -275,6 +288,8 @@ test("buildPhoneResourcesView expose les manches et les crédits par rôle dans 
     edges: [],
     players: [{ id: "player-1", label: "Joueur 1", connected: true, locationId: "hall" }],
     discoveredPois: [],
+    lockedPois: [],
+    mobiles: [],
     roleCards: [
       { family: "Fouille", holderId: "player-1", creditsRemaining: 4 },
       { family: "Interrogatoire", holderId: null, creditsRemaining: 5 },
@@ -380,10 +395,16 @@ test("verser une lecture construit publish_reading et se lit dans le journal pub
 });
 
 test("addPrivateReading déduplique par id lors du rejeu de reconnexion", () => {
-  const first: PrivateReading = { id: "reading-1", actorId: "player-1", text: "Première lecture." };
+  const first: PrivateReading = {
+    id: "reading-1",
+    actorId: "player-1",
+    round: 1,
+    text: "Première lecture.",
+  };
   const second: PrivateReading = {
     id: "reading-2",
     actorId: "player-1",
+    round: 2,
     text: "Deuxième lecture.",
   };
   const existing: readonly PrivateReading[] = [first, second];
@@ -396,4 +417,201 @@ test("addPrivateReading déduplique par id lors du rejeu de reconnexion", () => 
   const replayFirstOnly = addPrivateReading(onlyFirst, { ...first });
   expect(replayFirstOnly).toBe(onlyFirst);
   expect(replayFirstOnly).toEqual([first]);
+});
+
+function makePhoneState() {
+  return makeInvestigationState({
+    suspects: [
+      {
+        id: "suspect-1",
+        name: "Alice",
+        role: "Invitée",
+        declaredAlibi: ["salon", "hall"],
+        locationId: "hall",
+        questionsRemaining: 1,
+      },
+      {
+        id: "suspect-2",
+        name: "Bruno",
+        role: "Majordome",
+        declaredAlibi: ["cuisine"],
+        locationId: "salon",
+        questionsRemaining: 2,
+      },
+    ],
+    journal: [
+      { id: "fact-1", round: 1, text: "Déplacement vers Salon" },
+      {
+        id: "fact-2",
+        round: 2,
+        text: "Contradiction : l'alibi déclaré de Alice ne tient pas au créneau 1.",
+        kind: "contradiction",
+        suspectId: "suspect-1",
+      },
+      {
+        id: "fact-3",
+        round: 3,
+        text: "Alice cachait une dette importante.",
+        kind: "secret",
+        suspectId: "suspect-1",
+      },
+      {
+        id: "fact-4",
+        round: 3,
+        text: "Contradiction : l'alibi déclaré de Bruno ne tient pas au créneau 0.",
+        kind: "contradiction",
+        suspectId: "suspect-2",
+      },
+    ],
+    frise: [
+      { factId: "fact-1", round: 1 },
+      { factId: "fact-2", round: 2 },
+      { factId: "fact-manquant", round: 4 },
+    ],
+    notebook: [
+      {
+        suspectId: "suspect-1",
+        secretId: "secret-1",
+        factId: "fact-3",
+        round: 3,
+        text: "Secret découvert : dette",
+      },
+    ],
+    discoveredPois: [
+      { id: "poi-1", name: "Tableau", locationId: "hall" },
+      { id: "poi-2", name: "Coffre", locationId: "salon" },
+    ],
+    lockedPois: [{ id: "poi-3", name: "Trappe de cave", locationId: "cuisine" }],
+    mobiles: [
+      { id: "mobile-1", label: "Héritage" },
+      { id: "mobile-2", label: "Jalousie" },
+    ],
+  });
+}
+
+test("buildPhoneSuspectViews expose nom, fonction, alibi déclaré et faits objectifs par suspect", () => {
+  const views = buildPhoneSuspectViews(makePhoneState());
+
+  expect(views).toEqual([
+    {
+      id: "suspect-1",
+      name: "Alice",
+      role: "Invitée",
+      locationId: "hall",
+      locationName: "Hall",
+      declaredAlibi: [
+        { slot: 0, locationName: "Salon" },
+        { slot: 1, locationName: "Hall" },
+      ],
+      objectiveFacts: [
+        "Contradiction : l'alibi déclaré de Alice ne tient pas au créneau 1.",
+        "Secret découvert : dette",
+      ],
+      questionsRemaining: 1,
+    },
+    {
+      id: "suspect-2",
+      name: "Bruno",
+      role: "Majordome",
+      locationId: "salon",
+      locationName: "Salon",
+      declaredAlibi: [{ slot: 0, locationName: "Cuisine" }],
+      objectiveFacts: ["Contradiction : l'alibi déclaré de Bruno ne tient pas au créneau 0."],
+      questionsRemaining: 2,
+    },
+  ]);
+});
+
+test("buildPhoneLocationViews expose lieux connus, verrous et POIs découverts par lieu", () => {
+  const state = makePhoneState();
+
+  expect(buildPhoneLocationViews(state, "player-1")).toEqual([
+    {
+      id: "hall",
+      name: "Hall",
+      isCurrent: true,
+      discoveredPois: ["Tableau"],
+      lockedPois: [],
+    },
+    {
+      id: "salon",
+      name: "Salon",
+      isCurrent: false,
+      discoveredPois: ["Coffre"],
+      lockedPois: [],
+    },
+    {
+      id: "cuisine",
+      name: "Cuisine",
+      isCurrent: false,
+      discoveredPois: [],
+      lockedPois: ["Trappe de cave"],
+    },
+    {
+      id: "jardin",
+      name: "Jardin",
+      isCurrent: false,
+      discoveredPois: [],
+      lockedPois: [],
+    },
+  ]);
+  expect(
+    buildPhoneLocationViews(makePhoneState(), undefined).every((view) => !view.isCurrent),
+  ).toBe(true);
+});
+
+test("buildPhoneFriseEntries joint le journal et reste en lecture seule", () => {
+  expect(buildPhoneFriseEntries(makePhoneState())).toEqual([
+    { factId: "fact-1", round: 1, text: "Déplacement vers Salon" },
+    {
+      factId: "fact-2",
+      round: 2,
+      text: "Contradiction : l'alibi déclaré de Alice ne tient pas au créneau 1.",
+    },
+    { factId: "fact-manquant", round: 4, text: "fact-manquant" },
+  ]);
+});
+
+test("buildPhoneNotebookEntries ordonne faits publics, annotations et lectures par manche", () => {
+  const readings: readonly PrivateReading[] = [
+    { id: "reading-1", actorId: "player-1", round: 1, text: "Première lecture." },
+    { id: "reading-2", actorId: "player-1", round: 3, text: "Troisième manche." },
+  ];
+
+  expect(buildPhoneNotebookEntries(makePhoneState(), readings)).toEqual([
+    { id: "fact-1", round: 1, kind: "public", text: "Déplacement vers Salon" },
+    { id: "reading-1", round: 1, kind: "private", text: "Première lecture." },
+    {
+      id: "fact-2",
+      round: 2,
+      kind: "public",
+      text: "Contradiction : l'alibi déclaré de Alice ne tient pas au créneau 1.",
+    },
+    {
+      id: "fact-4",
+      round: 3,
+      kind: "public",
+      text: "Contradiction : l'alibi déclaré de Bruno ne tient pas au créneau 0.",
+    },
+    {
+      id: "annotation-fact-3",
+      round: 3,
+      kind: "annotation",
+      text: "Secret découvert : dette",
+    },
+    { id: "reading-2", round: 3, kind: "private", text: "Troisième manche." },
+  ]);
+});
+
+test("buildPhoneAccusationView expose suspects et mobiles disponibles", () => {
+  expect(buildPhoneAccusationView(makePhoneState())).toEqual({
+    suspects: [
+      { id: "suspect-1", name: "Alice", role: "Invitée" },
+      { id: "suspect-2", name: "Bruno", role: "Majordome" },
+    ],
+    mobiles: [
+      { id: "mobile-1", label: "Héritage" },
+      { id: "mobile-2", label: "Jalousie" },
+    ],
+  });
 });
