@@ -1,6 +1,19 @@
 export type Phase = "lobby" | "investigation" | "reveal";
 
-export type ErrorCode = "PHASE_CLOSED";
+export type ErrorCode =
+  | "PHASE_CLOSED"
+  | "UNKNOWN_THEME"
+  | "NO_VALID_INVESTIGATION"
+  | "ROOM_NOT_FOUND"
+  | "INVALID_HOST_TOKEN"
+  | "ROOM_CODE_EXHAUSTED"
+  | "INVALID_MESSAGE";
+
+export interface ThemeSummary {
+  readonly themeId: string;
+  readonly title: string;
+  readonly subtitle: string;
+}
 
 export type Viewer =
   { readonly role: "host" } | { readonly role: "player"; readonly playerId: string };
@@ -104,14 +117,49 @@ export interface RevealMessage {
 export interface ErrorMessage {
   readonly type: "error";
   readonly code: ErrorCode;
+  readonly message?: string;
+}
+
+export interface ThemesMessage {
+  readonly type: "themes";
+  readonly themes: readonly ThemeSummary[];
+}
+
+export interface RoomCreatedMessage {
+  readonly type: "room_created";
+  readonly roomCode: string;
+  readonly hostToken: string;
 }
 
 export type ServerMessage =
-  StateMessage | SecretRevealedMessage | PrivateReadingMessage | RevealMessage | ErrorMessage;
+  | StateMessage
+  | SecretRevealedMessage
+  | PrivateReadingMessage
+  | RevealMessage
+  | ErrorMessage
+  | ThemesMessage
+  | RoomCreatedMessage;
 
 export interface SubmitMessage {
   readonly type: "submit";
   readonly actionId: string;
 }
 
-export type ClientMessage = SubmitMessage;
+export interface ListThemesMessage {
+  readonly type: "list_themes";
+}
+
+export interface CreateRoomMessage {
+  readonly type: "create_room";
+  readonly themeId: string;
+  readonly seed?: string;
+}
+
+export interface ResumeHostMessage {
+  readonly type: "resume_host";
+  readonly roomCode: string;
+  readonly hostToken: string;
+}
+
+export type ClientMessage =
+  SubmitMessage | ListThemesMessage | CreateRoomMessage | ResumeHostMessage;

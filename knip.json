@@ -19,7 +19,8 @@
       "project": ["src/**/*.ts", "test/**/*.ts"]
     },
     "apps/web": {
-      "project": ["src/**/*.ts"]
+      "entry": ["test/**/*.test.ts"],
+      "project": ["src/**/*.{ts,tsx}", "test/**/*.ts"]
     }
   }
 }

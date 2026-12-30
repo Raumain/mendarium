@@ -7,6 +7,7 @@
   "dependencies": {
     "@enquete/content": "workspace:*",
     "@enquete/engine": "workspace:*",
-    "@enquete/protocol": "workspace:*"
+    "@enquete/protocol": "workspace:*",
+    "elysia": "1.4.34"
   }
 }
